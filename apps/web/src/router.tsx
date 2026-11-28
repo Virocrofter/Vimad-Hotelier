@@ -209,6 +209,7 @@ export const router = createBrowserRouter([
       { path: 'users', ...page(() => import('./app/admin/users/page')) },
       { path: 'webhooks', ...page(() => import('./app/admin/webhooks/page')) },
       { path: 'crm', ...page(() => import('./app/admin/crm/page')) },
+      { path: 'onboarding', ...page(() => import('./app/admin/onboarding/page')) },
       {
         path: 'billing',
         ...page(() => import('./app/admin/billing/layout')),

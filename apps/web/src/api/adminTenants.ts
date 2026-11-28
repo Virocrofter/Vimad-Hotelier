@@ -122,3 +122,19 @@ export async function updateLead(id: string, patch: Record<string, unknown>): Pr
 export async function convertLead(id: string): Promise<any> {
   return client.post('/admin/crm/leads/' + encodeURIComponent(id) + '/convert', {});
 }
+
+/* 5-gate cutover tracker (Phase 3, blueprint Pillar 4). */
+export async function listCutovers(): Promise<any> {
+  return client.get('/admin/cutover');
+}
+
+export async function setCutoverGate(
+  tenantId: string,
+  key: string,
+  patch: Record<string, unknown>
+): Promise<any> {
+  return client.put(
+    '/admin/cutover/' + encodeURIComponent(tenantId) + '/gates/' + encodeURIComponent(key),
+    patch
+  );
+}
