@@ -5,6 +5,37 @@
  * Append-only and chaining are enforced by triggers - this file only reads. */
 import { prisma } from '../../common/prisma.js';
 
+/* Entity-based scope classification (ground-truthed 2026-11-29 from the
+ * live audit_logs vocabulary): these entities are control-plane actions.
+ * Everything else (reservation/guest_consent/task/room/inventory/exception/
+ * folio_item/payment/night_audit/user) is hotel operations. */
+export const CONTROL_PLANE_ENTITIES = [
+  'contract',
+  'plan',
+  'plan_catalog',
+  'saas_invoice',
+  'impersonation_session',
+  'internal_admin_user',
+  'tenant',
+  'announcement',
+  'lead',
+  'feature_flag',
+  'webhook_dispatch',
+  'demo_session',
+] as const;
+
+export function scopeCondition(scope?: string): string {
+  if (scope === 'platform') {
+    const list = CONTROL_PLANE_ENTITIES.map((e) => `'${e}'`).join(',');
+    return `entity IN (${list})`;
+  }
+  if (scope === 'hotel') {
+    const list = CONTROL_PLANE_ENTITIES.map((e) => `'${e}'`).join(',');
+    return `entity NOT IN (${list})`;
+  }
+  return '';
+}
+
 export async function verifyAuditChain(): Promise<{
   verified: boolean;
   checked: number;
@@ -56,6 +87,8 @@ export async function exportAuditCsv(q: Record<string, string>): Promise<string>
     params.push(new Date(q.dateTo + 'T23:59:59.999Z'));
     cond.push(`"createdAt" <= $${params.length}`);
   }
+  const scope = scopeCondition(String(q.scope ?? 'all'));
+  if (scope) cond.push(scope);
   const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const rows = (await prisma.$queryRawUnsafe(
     `SELECT "createdAt"::text AS ts, action, entity, "entityId", "userId",

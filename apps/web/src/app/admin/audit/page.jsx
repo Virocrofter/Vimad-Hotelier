@@ -44,6 +44,7 @@ export default function AuditPage() {
     category: '',
     dateFrom: '',
     dateTo: '',
+    scope: 'platform',
   });
 
   const {

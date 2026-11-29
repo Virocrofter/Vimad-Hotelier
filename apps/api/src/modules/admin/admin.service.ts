@@ -1,6 +1,7 @@
 /* apps/api/src/modules/admin/admin.service.ts */
 import { resolvePlanFee, getPlan } from './plan-catalog.service.js';
 import { createSarsInvoice } from './sars-invoicing.service.js';
+import { CONTROL_PLANE_ENTITIES } from './audit-log.service.js';
 import { resolveMonthlyFee } from './contracts.service.js';
 import { prisma } from '../../common/prisma.js';
 import { logger } from '../../common/logger.js';
@@ -473,6 +474,7 @@ export async function getAdminAuditLogs(params: {
   search?: string;
   dateFrom?: string;
   dateTo?: string;
+  scope?: string;
 }): Promise<AdminAuditLogsResult> {
   const page = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 25));
@@ -490,6 +492,8 @@ export async function getAdminAuditLogs(params: {
   }
   if (params.dateFrom) and.push({ createdAt: { gte: new Date(params.dateFrom) } });
   if (params.dateTo) and.push({ createdAt: { lte: new Date(params.dateTo + 'T23:59:59.999Z') } });
+  if (params.scope === 'platform') and.push({ entity: { in: [...CONTROL_PLANE_ENTITIES] } });
+  if (params.scope === 'hotel') and.push({ entity: { notIn: [...CONTROL_PLANE_ENTITIES] } });
   const baseWhere = and.length ? { AND: and } : {};
   const withSeverity =
     params.severity && params.severity !== 'all'

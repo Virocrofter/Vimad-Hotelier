@@ -113,6 +113,24 @@ export async function runDunningDay0(): Promise<number> {
         { invoiceId: inv.id, tenantId: inv.tenantId },
         'dunning day-21: tenant -> past_due'
       );
+      try {
+        await prisma.auditLog.create({
+          data: {
+            action: 'tenant.grace_entered',
+            tenant: { connect: { id: inv.tenantId } },
+            entity: 'tenant',
+            entityId: inv.tenantId,
+            metadata: {
+              invoiceId: inv.id,
+              daysOverdue,
+              actor: 'dunning-sweep',
+              invoiceNumber: (inv.items as any)?.sars?.number ?? null,
+            },
+          },
+        });
+      } catch {
+        /* audit failure never blocks the sweep */
+      }
     }
     sent++;
   }

@@ -151,6 +151,31 @@ export async function startImpersonation(input: {
     { admin: input.adminEmail, tenantId: input.tenantId, mode: input.mode, ticket: input.ticket },
     'impersonation started'
   );
+  // Blueprint: impersonation is ALWAYS audited (append-only chain applies).
+  try {
+    const actor = await prisma.user.findFirst({
+      where: { email: input.adminEmail },
+      orderBy: { createdAt: 'asc' },
+    });
+    await prisma.auditLog.create({
+      data: {
+        action: 'impersonation.start',
+        tenant: { connect: { id: input.tenantId } },
+        entity: 'impersonation_session',
+        entityId: rows[0].id,
+        userId: actor?.id ?? null,
+        ipAddress: input.ip,
+        metadata: {
+          admin: input.adminEmail,
+          tenantId: input.tenantId,
+          mode: input.mode,
+          ticket: input.ticket,
+        },
+      },
+    });
+  } catch {
+    /* audit failure never blocks the session */
+  }
   return rows[0];
 }
 
@@ -167,6 +192,21 @@ export async function endImpersonation(
     isFounder,
     adminEmail
   )) as any[];
+  if (rows[0]) {
+    try {
+      await prisma.auditLog.create({
+        data: {
+          action: 'impersonation.end',
+          tenant: { connect: { id: rows[0].tenantId } },
+          entity: 'impersonation_session',
+          entityId: rows[0].id,
+          metadata: { admin: adminEmail, isFounder },
+        },
+      });
+    } catch {
+      /* audit failure never blocks */
+    }
+  }
   return rows[0] ?? null;
 }
 
