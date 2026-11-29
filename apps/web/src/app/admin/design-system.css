@@ -1,0 +1,74 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&family=JetBrains+Mono:wght@500&display=swap');
+
+/* ─── VIMAD CONTROL PLANE — Blueprint section 1 (Day-Ops design system) ───
+ * Scoped to .vimad-admin (the admin layout root). The Tailwind v4 theme
+ * maps color utilities to these bare vars, so every existing admin page
+ * flips to the blueprint palette/typography/density without page edits.
+ * Crimson (--danger) is reserved for impersonation + critical per spec. */
+
+.vimad-admin {
+  /* 1.1 Color science — Day Ops */
+  --background: #f8fafc; /* Alabaster canvas */
+  --surface: #ffffff; /* Pure white surfaces */
+  --surface-elevated: #eef1f6; /* +1 rim surfaces */
+  --border: #e2e8f0; /* hairline 1px */
+  --text-primary: #0b0e14;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+
+  --accent: #7c3aed; /* sa-accent-supreme: Electric Purple (CTAs, active) */
+  --accent-foreground: #ffffff;
+  --secondary: #f453a4; /* sa-accent-revenue: Vimad Magenta */
+  --secondary-foreground: #ffffff;
+
+  --danger: #be123c; /* Crimson — impersonation + critical ONLY */
+  --danger-foreground: #ffffff;
+  --warning: #f59e0b; /* Amber — pilot/expiring/stalled */
+  --warning-foreground: #1f2937;
+  --info: #0284c7;
+  --info-foreground: #ffffff;
+  --neutral: #64748b;
+  --neutral-foreground: #ffffff;
+
+  --healthy: #10b981; /* sa-status-healthy: Emerald */
+  --ring: #7c3aed;
+
+  /* 1.2 Typography */
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+
+  background-color: var(--background);
+  color: var(--text-primary);
+}
+
+/* Display font + tight tracking for titles/KPI figures */
+.vimad-admin h1,
+.vimad-admin h2,
+.vimad-admin .text-2xl.font-bold {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* 1.2 Tabular numerals on every figure/id/latency column */
+.vimad-admin .font-mono,
+.vimad-admin .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1.2 Compact density: ~34px table rows (py-3 => py-2 equivalent) */
+.vimad-admin td,
+.vimad-admin th {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* Hairline rims instead of heavy drop shadows (drawers, modals) */
+.vimad-admin .shadow-2xl,
+.vimad-admin .shadow-xl,
+.vimad-admin .shadow-lg {
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* Tighter section rhythm */
+.vimad-admin .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.25rem;
+}
