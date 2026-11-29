@@ -36,16 +36,18 @@ const SEVERITY_COLORS = {
   info: 'default',
 };
 
+const DEFAULT_FILTERS = {
+  search: '',
+  severity: '',
+  category: '',
+  dateFrom: '',
+  dateTo: '',
+  scope: 'platform',
+};
+
 export default function AuditPage() {
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({
-    search: '',
-    severity: '',
-    category: '',
-    dateFrom: '',
-    dateTo: '',
-    scope: 'platform',
-  });
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   const {
     data: logs,
@@ -190,6 +192,19 @@ export default function AuditPage() {
               </div>
             </div>
             <Select
+              value={filters.scope}
+              onValueChange={(value) => handleFilterChange('scope', value)}
+            >
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Scope" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="platform">Control Plane</SelectItem>
+                <SelectItem value="hotel">Hotel Operations</SelectItem>
+                <SelectItem value="all">All Events</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
               value={filters.severity}
               onValueChange={(value) => handleFilterChange('severity', value)}
             >
@@ -326,7 +341,7 @@ export default function AuditPage() {
               description="Try adjusting your filters or check back later."
               actionLabel="Clear Filters"
               onAction={() => {
-                setFilters({ search: '', severity: '', category: '', dateFrom: '', dateTo: '' });
+                setFilters(DEFAULT_FILTERS);
                 setPage(1);
               }}
             />
