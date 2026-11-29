@@ -123,7 +123,7 @@ export default function AuditPage() {
         >
           <ShieldCheck className="h-4 w-4 shrink-0" />
           {chain.verified
-            ? `Chain integrity VERIFIED - ${(chain.total ?? 0).toLocaleString()} entries, append-only (hashes checked: ${(chain.checked ?? 0).toLocaleString()})`
+            ? `Chain integrity VERIFIED - control plane: ${(chain.controlPlane ?? 0).toLocaleString()} event(s) (ledger: ${(chain.total ?? 0).toLocaleString()} entries, all scopes, append-only)`
             : `CHAIN BROKEN at ${chain.brokenAt} - entry hash mismatch, tampering suspected`}
         </div>
       )}

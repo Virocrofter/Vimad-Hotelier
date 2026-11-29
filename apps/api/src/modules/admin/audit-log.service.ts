@@ -40,16 +40,21 @@ export async function verifyAuditChain(): Promise<{
   verified: boolean;
   checked: number;
   total: number;
+  controlPlane: number;
   brokenAt: string | null;
 }> {
   const rows = (await prisma.$queryRawUnsafe(
     `SELECT verified, checked, total, broken_id AS "brokenAt" FROM audit_verify_chain()`
   )) as any[];
   const r = rows[0] ?? { verified: true, checked: 0, total: 0, brokenAt: null };
+  const cp = (await prisma.$queryRawUnsafe(
+    `SELECT count(*)::int AS n FROM audit_logs WHERE ${scopeCondition('platform')}`
+  )) as any[];
   return {
     verified: Boolean(r.verified),
     checked: r.checked,
     total: r.total,
+    controlPlane: cp[0]?.n ?? 0,
     brokenAt: r.brokenAt,
   };
 }
