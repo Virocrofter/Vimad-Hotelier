@@ -164,3 +164,8 @@ export async function getAdminHealthMetrics(): Promise<any> {
 export async function getTenantHealthScores(): Promise<any> {
   return client.get('/admin/health/tenants');
 }
+
+/* Audit chain integrity (PMS-grade append-only verification). */
+export async function getAuditChainVerify(): Promise<any> {
+  return client.get('/admin/audit-logs/verify');
+}

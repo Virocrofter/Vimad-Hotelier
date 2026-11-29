@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useApiFetch } from '@/hooks/useApiFetch';
 import { fetchAuditLogs, fetchAuditStats } from '@/api/audit';
+import { getAuditChainVerify } from '@/api/adminTenants';
 import { LoadingSkeleton, TableSkeleton } from '@/components/ui/LoadingSkeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -25,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ScrollText, Search, Filter, Download } from 'lucide-react';
+import { ScrollText, Search, Filter, Download, ShieldCheck } from 'lucide-react';
 
 const SEVERITY_COLORS = {
   critical: 'destructive',
@@ -53,15 +54,34 @@ export default function AuditPage() {
   } = useApiFetch(() => fetchAuditLogs({ page, pageSize: 20, ...filters }), [page, filters]);
 
   const { data: stats } = useApiFetch(fetchAuditStats, []);
+  const { data: chain } = useApiFetch(getAuditChainVerify, []);
 
   const handleFilterChange = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
     setPage(1); // Reset to first page on filter change
   };
 
-  const handleExport = () => {
-    // TODO: Implement export functionality
-    console.log('Export audit logs');
+  const handleExport = async () => {
+    try {
+      const token = (await import('@/stores/authStores')).getAccessToken();
+      const qs = new URLSearchParams(
+        Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
+      ).toString();
+      const base = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
+      const res = await fetch(`${base}/admin/audit-logs/export.csv?${qs}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('export failed: ' + res.status);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vimad-audit-log.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   if (logsError) {
@@ -88,6 +108,22 @@ export default function AuditPage() {
           Export
         </Button>
       </div>
+
+      {chain && (
+        <div
+          className={
+            'flex items-center gap-3 rounded-lg border px-4 py-3 text-sm ' +
+            (chain.verified
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300')
+          }
+        >
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          {chain.verified
+            ? `Chain integrity VERIFIED - ${(chain.total ?? 0).toLocaleString()} entries, append-only (hashes checked: ${(chain.checked ?? 0).toLocaleString()})`
+            : `CHAIN BROKEN at ${chain.brokenAt} - entry hash mismatch, tampering suspected`}
+        </div>
+      )}
 
       {/* Stats Cards */}
       {stats && (
@@ -229,20 +265,29 @@ export default function AuditPage() {
                           {log.severity}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-medium">{log.action}</TableCell>
+                      <TableCell className="font-medium">
+                        {log.action?.label || log.action?.type}
+                      </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          <div className="font-medium">{log.actor?.name}</div>
-                          <div className="text-xs text-muted-foreground">{log.actor?.role}</div>
+                          <div className="font-medium">{log.user?.name}</div>
+                          <div className="text-xs text-muted-foreground">{log.user?.role}</div>
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          <div className="font-medium">{log.target?.type}</div>
-                          <div className="text-xs text-muted-foreground">{log.target?.name}</div>
+                          <div className="font-medium">{log.resource?.type}</div>
+                          <div className="text-xs text-muted-foreground">{log.resource?.name}</div>
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-xs truncate">{log.description}</TableCell>
+                      <TableCell className="max-w-xs truncate">
+                        {log.description}
+                        {Array.isArray(log.changes) && log.changes.length > 0 && (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {log.changes.length} change(s)
+                          </span>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

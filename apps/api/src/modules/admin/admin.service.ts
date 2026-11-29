@@ -470,16 +470,31 @@ export async function getAdminAuditLogs(params: {
   severity?: string;
   category?: string;
   userId?: string;
+  search?: string;
+  dateFrom?: string;
+  dateTo?: string;
 }): Promise<AdminAuditLogsResult> {
   const page = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 25));
-  const where: any = {};
-  if (params.userId) where.userId = params.userId;
-  if (params.category) where.entity = params.category;
+  const and: any[] = [];
+  if (params.userId) and.push({ userId: params.userId });
+  if (params.category) and.push({ entity: params.category });
+  if (params.search) {
+    and.push({
+      OR: [
+        { action: { contains: params.search, mode: 'insensitive' } },
+        { entity: { contains: params.search, mode: 'insensitive' } },
+        { entityId: { contains: params.search, mode: 'insensitive' } },
+      ],
+    });
+  }
+  if (params.dateFrom) and.push({ createdAt: { gte: new Date(params.dateFrom) } });
+  if (params.dateTo) and.push({ createdAt: { lte: new Date(params.dateTo + 'T23:59:59.999Z') } });
+  const baseWhere = and.length ? { AND: and } : {};
   const withSeverity =
     params.severity && params.severity !== 'all'
-      ? { AND: [where, { metadata: { path: ['severity'], equals: params.severity } }] }
-      : where;
+      ? { AND: [baseWhere, { metadata: { path: ['severity'], equals: params.severity } }] }
+      : baseWhere;
 
   const [rows, total] = await Promise.all([
     prisma.auditLog.findMany({

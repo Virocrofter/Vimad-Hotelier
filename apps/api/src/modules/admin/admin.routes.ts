@@ -48,6 +48,7 @@ import { crmRouter } from './crm.routes.js';
 import { cutoverRouter } from './cutover.routes.js';
 import { popiaRouter } from './popia-portal.routes.js';
 import { announcementsRouter } from './announcements.routes.js';
+import { auditLogRouter } from './audit-log.routes.js';
 import { analyticsRouter } from './analytics.routes.js';
 import {
   listInternalAdmins,
@@ -170,6 +171,7 @@ adminRouter.use('/crm', crmRouter);
 adminRouter.use('/cutover', cutoverRouter);
 adminRouter.use('/popia', popiaRouter);
 adminRouter.use('/announcements', announcementsRouter);
+adminRouter.use('/audit-logs', auditLogRouter);
 adminRouter.use('/analytics', analyticsRouter);
 
 /* ─── GET /admin/kpis ─── */

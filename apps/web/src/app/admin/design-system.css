@@ -134,3 +134,24 @@
 .vimad-admin .space-y-6 > :not([hidden]) ~ :not([hidden]) {
   margin-top: 1.25rem;
 }
+
+/* ─── vb2 billing suite + components/ui library ───
+ * Both are var-driven with shadcn-style names (--card, --foreground,
+ * --primary, --accent, --muted-foreground, --ring). The app dark theme
+ * redefines those as dark values; rebind them to the design-system
+ * tokens. --color-* flips with Day/Night, so these track automatically.
+ * Note: vb2 uses --accent as a HOVER WASH (light gray), not brand color. */
+
+.vimad-admin,
+.vimad-admin * {
+  --card: var(--color-surface);
+  --background: var(--color-background);
+  --foreground: var(--color-text-primary);
+  --muted-foreground: var(--color-text-muted);
+  --muted: var(--color-surface-elevated);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-accent-foreground);
+  --accent: var(--color-surface-elevated);
+  --ring: var(--color-ring);
+  --border: var(--color-border);
+}

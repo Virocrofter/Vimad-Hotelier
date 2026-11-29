@@ -1,0 +1,72 @@
+/* apps/api/src/modules/admin/audit-log.service.ts
+ * PMS-grade audit (Phase 3, 2026-11-29). Integrity verification runs the
+ * migration's audit_verify_chain() IN the database (same engine that wrote
+ * the hashes - no cross-language parity risk). Export streams filtered CSV.
+ * Append-only and chaining are enforced by triggers - this file only reads. */
+import { prisma } from '../../common/prisma.js';
+
+export async function verifyAuditChain(): Promise<{
+  verified: boolean;
+  checked: number;
+  total: number;
+  brokenAt: string | null;
+}> {
+  const rows = (await prisma.$queryRawUnsafe(
+    `SELECT verified, checked, total, broken_id AS "brokenAt" FROM audit_verify_chain()`
+  )) as any[];
+  const r = rows[0] ?? { verified: true, checked: 0, total: 0, brokenAt: null };
+  return {
+    verified: Boolean(r.verified),
+    checked: r.checked,
+    total: r.total,
+    brokenAt: r.brokenAt,
+  };
+}
+
+const csvCell = (v: unknown): string => {
+  const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  return '"' + s.replace(/"/g, '""') + '"';
+};
+
+export async function exportAuditCsv(q: Record<string, string>): Promise<string> {
+  const cond: string[] = [];
+  const params: any[] = [];
+  if (q.userId) {
+    params.push(q.userId);
+    cond.push(`"userId" = $${params.length}`);
+  }
+  if (q.category) {
+    params.push(q.category);
+    cond.push(`entity = $${params.length}`);
+  }
+  if (q.severity && q.severity !== 'all') {
+    params.push(q.severity);
+    cond.push(`metadata->>'severity' = $${params.length}`);
+  }
+  if (q.search) {
+    params.push(`%${q.search}%`);
+    const p = `$${params.length}`;
+    cond.push(`(action ILIKE ${p} OR entity ILIKE ${p} OR "entityId" ILIKE ${p})`);
+  }
+  if (q.dateFrom) {
+    params.push(new Date(q.dateFrom));
+    cond.push(`"createdAt" >= $${params.length}`);
+  }
+  if (q.dateTo) {
+    params.push(new Date(q.dateTo + 'T23:59:59.999Z'));
+    cond.push(`"createdAt" <= $${params.length}`);
+  }
+  const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
+  const rows = (await prisma.$queryRawUnsafe(
+    `SELECT "createdAt"::text AS ts, action, entity, "entityId", "userId",
+            "ipAddress", metadata::text AS metadata
+     FROM audit_logs ${where} ORDER BY "createdAt" DESC LIMIT 10000`,
+    ...params
+  )) as any[];
+
+  const head = ['timestamp', 'action', 'entity', 'entityId', 'userId', 'ipAddress', 'metadata'];
+  const lines = rows.map((r) =>
+    [r.ts, r.action, r.entity, r.entityId, r.userId, r.ipAddress, r.metadata].map(csvCell).join(',')
+  );
+  return head.map(csvCell).join(',') + '\n' + lines.join('\n') + '\n';
+}
