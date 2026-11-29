@@ -373,6 +373,10 @@ adminRouter.get('/audit-logs', async (req: Request, res: Response, next: NextFun
       severity: q.severity,
       category: q.category,
       userId: q.userId,
+      search: q.search,
+      dateFrom: q.dateFrom,
+      dateTo: q.dateTo,
+      scope: q.scope,
     });
     return res.json(result);
   } catch (err) {
