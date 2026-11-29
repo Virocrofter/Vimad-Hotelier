@@ -131,6 +131,31 @@ async function audit(
   const ip = req.ip || req.socket.remoteAddress || '';
   await run`INSERT INTO "platform_audit_events" ("id","actorEmail","action","entity","entityId","reason","source","ipAddress","createdAt")
     VALUES (${randomUUID()}, ${email}, ${action}, ${entity}, ${entityId}, ${reason ?? null}, ${'admin_console'}, ${ip}, ${now()})`;
+  // Mirror into the append-only, hash-chained audit_logs so backup actions
+  // appear in the control-plane audit view.
+  try {
+    const fallback =
+      (await q`SELECT "id" FROM "tenants" ORDER BY "createdAt" ASC LIMIT 1`) as Array<{
+        id: string;
+      }>;
+    const actor = (await prisma.$queryRawUnsafe(
+      `SELECT id FROM users WHERE lower(email) = lower($1) ORDER BY "createdAt" ASC LIMIT 1`,
+      email
+    )) as Array<{ id: string }>;
+    await prisma.auditLog.create({
+      data: {
+        action,
+        entity: entity === 'tenant' ? 'tenant' : 'backup_run',
+        entityId,
+        userId: actor[0]?.id ?? null,
+        ipAddress: ip || null,
+        metadata: { reason: reason ?? null, source: 'backups_dr' },
+        tenant: { connect: { id: fallback[0].id } },
+      },
+    });
+  } catch {
+    /* audit mirror failure never blocks the action */
+  }
 }
 
 // ─────────────────────────── executor ─────────────────────────
@@ -1033,6 +1058,28 @@ backupsDrRouter.delete('/backups/:id', async (req: Request, res: Response, next:
   }
 });
 
+/* Retention enforcement: completed runs past retentionDays are purged
+ * (file + row). The audit_logs chain preserves the fact they existed. */
+async function purgeOldBackups(): Promise<number> {
+  const rows = (await q`SELECT "id","destination","retentionDays","finishedAt" FROM "backup_runs"
+    WHERE "status"='completed' AND "finishedAt" IS NOT NULL`) as Array<{
+    id: string;
+    destination: string;
+    retentionDays: number | null;
+    finishedAt: Date;
+  }>;
+  let purged = 0;
+  for (const r of rows) {
+    const keepMs = (r.retentionDays ?? 30) * 86_400_000;
+    if (Date.now() - new Date(r.finishedAt).getTime() <= keepMs) continue;
+    if (r.destination && existsSync(r.destination)) await unlink(r.destination).catch(() => {});
+    await run`DELETE FROM "backup_runs" WHERE "id"=${r.id}`;
+    purged++;
+  }
+  if (purged) logger.info({ purged }, 'backup retention purge complete');
+  return purged;
+}
+
 // ─────────────────────── schedulers ───────────────────────────
 
 let started = false;
@@ -1051,6 +1098,7 @@ export function startBackupsDrSchedulers() {
   }, 30_000);
   cron.schedule('*/10 * * * *', () => {
     void detectStale().catch((e) => logger.error({ err: e }, 'stale detect failed'));
+    void purgeOldBackups().catch((e) => logger.error({ err: e }, 'retention purge failed'));
   });
   logger.info('Backups & DR schedulers started (30s schedule sweep, 10min stale detector)');
 }

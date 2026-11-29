@@ -22,6 +22,7 @@ export const CONTROL_PLANE_ENTITIES = [
   'feature_flag',
   'webhook_dispatch',
   'demo_session',
+  'backup_run',
 ] as const;
 
 export function scopeCondition(scope?: string): string {
