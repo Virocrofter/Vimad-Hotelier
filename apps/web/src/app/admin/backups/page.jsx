@@ -210,7 +210,7 @@ export default function BackupsDrPage() {
       const r = await api.detectStaleBackups();
       notify(
         r.stale
-          ? `STALE: last backup ${r.ageMin} min ago (target ${r.targetMin}). Exception raised.`
+          ? `STALE: no successful backup yet (target ${r.targetMin} min). Exception raised.`
           : `Fresh: last backup ${r.ageMin} min ago.`,
         r.stale ? 'warn' : 'ok'
       );
