@@ -1,41 +1,68 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&family=JetBrains+Mono:wght@500&display=swap');
 
-/* ─── VIMAD CONTROL PLANE — Blueprint section 1 (Day-Ops design system) ───
- * Scoped to .vimad-admin (the admin layout root). The Tailwind v4 theme
- * maps color utilities to these bare vars, so every existing admin page
- * flips to the blueprint palette/typography/density without page edits.
- * Crimson (--danger) is reserved for impersonation + critical per spec. */
+/* ─── VIMAD CONTROL PLANE — Blueprint §1 (Day/Night design system) ───
+ * Vars are declared on .vimad-admin AND every descendant (*) so no inherited
+ * theme value (e.g. :root.dark) can win underneath. Night Ops overrides
+ * via [data-sa-theme='night'] set from the sidebar toggle. */
 
-.vimad-admin {
-  /* 1.1 Color science — Day Ops */
-  --background: #f8fafc; /* Alabaster canvas */
-  --surface: #ffffff; /* Pure white surfaces */
-  --surface-elevated: #eef1f6; /* +1 rim surfaces */
-  --border: #e2e8f0; /* hairline 1px */
+.vimad-admin,
+.vimad-admin * {
+  /* 1.1 Day Ops — Alabaster canvas */
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --surface-elevated: #eef1f6;
+  --border: #e2e8f0;
   --text-primary: #0b0e14;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
 
-  --accent: #7c3aed; /* sa-accent-supreme: Electric Purple (CTAs, active) */
+  --accent: #7c3aed; /* Electric Purple — supreme/CTA/active */
   --accent-foreground: #ffffff;
-  --secondary: #f453a4; /* sa-accent-revenue: Vimad Magenta */
+  --secondary: #f453a4; /* Vimad Magenta — revenue */
   --secondary-foreground: #ffffff;
 
-  --danger: #be123c; /* Crimson — impersonation + critical ONLY */
+  --danger: #be123c; /* Crimson — impersonation + critical only */
   --danger-foreground: #ffffff;
-  --warning: #f59e0b; /* Amber — pilot/expiring/stalled */
+  --warning: #f59e0b;
   --warning-foreground: #1f2937;
   --info: #0284c7;
   --info-foreground: #ffffff;
   --neutral: #64748b;
   --neutral-foreground: #ffffff;
-
-  --healthy: #10b981; /* sa-status-healthy: Emerald */
+  --healthy: #10b981;
   --ring: #7c3aed;
 
-  /* 1.2 Typography */
   --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
 
+  font-variant-numeric: tabular-nums;
+}
+
+.vimad-admin[data-sa-theme='night'],
+.vimad-admin[data-sa-theme='night'] * {
+  /* 1.1 Night Ops — Obsidian */
+  --background: #0b0e14;
+  --surface: #12161f;
+  --surface-elevated: #1e2532;
+  --border: #1e2532;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --accent: #8b5cf6; /* Luminous violet */
+  --accent-foreground: #ffffff;
+  --secondary: #f453a4;
+  --secondary-foreground: #ffffff;
+
+  --danger: #e11d48;
+  --warning: #fbbe24;
+  --warning-foreground: #1f2937;
+  --info: #38bdf8;
+  --info-foreground: #0b0e14;
+  --healthy: #34d399;
+  --ring: #8b5cf6;
+}
+
+.vimad-admin {
   background-color: var(--background);
   color: var(--text-primary);
 }
@@ -48,20 +75,18 @@
   letter-spacing: -0.02em;
 }
 
-/* 1.2 Tabular numerals on every figure/id/latency column */
-.vimad-admin .font-mono,
-.vimad-admin .tabular-nums {
-  font-variant-numeric: tabular-nums;
+.vimad-admin .font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
-/* 1.2 Compact density: ~34px table rows (py-3 => py-2 equivalent) */
+/* 1.2 Compact density: ~34px table rows */
 .vimad-admin td,
 .vimad-admin th {
   padding-top: 8px;
   padding-bottom: 8px;
 }
 
-/* Hairline rims instead of heavy drop shadows (drawers, modals) */
+/* Hairline rims instead of heavy drop shadows */
 .vimad-admin .shadow-2xl,
 .vimad-admin .shadow-xl,
 .vimad-admin .shadow-lg {
@@ -71,24 +96,4 @@
 /* Tighter section rhythm */
 .vimad-admin .space-y-6 > :not([hidden]) ~ :not([hidden]) {
   margin-top: 1.25rem;
-}
-
-/* ─── Night Ops (blueprint §1.1 dark column) ───
- * Toggle: .vimad-admin[data-sa-theme='night'] — flipped from the sidebar. */
-.vimad-admin[data-sa-theme='night'] {
-  --background: #0b0e14; /* Obsidian canvas */
-  --surface: #12161f; /* Slate charcoal */
-  --surface-elevated: #1e2532;
-  --border: #1e2532;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-
-  --accent: #8b5cf6; /* Luminous violet (night supreme) */
-  --secondary: #f453a4; /* Vimad Magenta (unchanged) */
-  --danger: #e11d48; /* Crimson alert (night) */
-  --warning: #fbbe24; /* Warm amber (night) */
-  --info: #38bdf8;
-  --healthy: #34d399; /* Mint emerald (night) */
-  --ring: #8b5cf6;
 }
