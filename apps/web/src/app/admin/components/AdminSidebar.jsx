@@ -40,6 +40,7 @@ import {
   Webhook,
   Rocket,
   ShieldCheck,
+  Target,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { useState } from 'react';
