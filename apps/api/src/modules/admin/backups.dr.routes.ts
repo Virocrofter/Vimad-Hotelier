@@ -127,7 +127,7 @@ async function audit(
   entityId: string,
   reason?: string
 ) {
-  const email = (req as unknown as { user?: { email?: string } }).user?.email || 'unknown';
+  const email = ((req as any).auth?.user?.email ?? 'unknown') || 'unknown';
   const ip = req.ip || req.socket.remoteAddress || '';
   await run`INSERT INTO "platform_audit_events" ("id","actorEmail","action","entity","entityId","reason","source","ipAddress","createdAt")
     VALUES (${randomUUID()}, ${email}, ${action}, ${entity}, ${entityId}, ${reason ?? null}, ${'admin_console'}, ${ip}, ${now()})`;
@@ -638,7 +638,7 @@ backupsDrRouter.post('/backups', async (req: Request, res: Response, next: NextF
       res.status(400).json({ error: 'tables must be an array of snake_case table names' });
       return;
     }
-    const email = (req as unknown as { user?: { email?: string } }).user?.email;
+    const email = (req as any).auth?.user?.email ?? 'unknown';
     bk('POST pre-exec');
     const id = await executeBackup({
       name: name as string,
@@ -865,7 +865,7 @@ backupsDrRouter.post(
         });
         return;
       }
-      const email = (req as unknown as { user?: { email?: string } }).user?.email;
+      const email = (req as any).auth?.user?.email ?? 'unknown';
       const r = await verifyBackup(backupId as string, email);
       res.status(202).json({ data: r });
     } catch (e) {
@@ -877,7 +877,7 @@ backupsDrRouter.post(
   '/backups/test-restore',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const email = (req as unknown as { user?: { email?: string } }).user?.email;
+      const email = (req as any).auth?.user?.email ?? 'unknown';
       const r = await verifyBackup(
         (req.body as Record<string, unknown>)?.backupId as string,
         email
