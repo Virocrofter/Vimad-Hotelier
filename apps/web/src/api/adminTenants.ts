@@ -8,13 +8,12 @@ import { getApiClient } from './client';
 export interface AdminTenant {
   id: string;
   name: string;
+  slug: string;
   plan: string;
   status: string;
-  region: string | null;
-  rooms: number | null;
-  properties: number | null;
+  userCount: number | null;
+  propertyCount: number | null;
   createdAt: string | null;
-  lastActiveAt: string | null;
 }
 
 const client = getApiClient();
@@ -29,16 +28,17 @@ function pick(raw: any, keys: string[]): any {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeAdminTenant(raw: any): AdminTenant {
+  // Exact getAdminTenants contract (2026-11-29 verified): no rooms/region/
+  // last-active exist server-side - we do not render dead columns.
   return {
     id: String(raw.id ?? ''),
-    name: String(pick(raw, ['name', 'propertyName', 'tenantName']) ?? 'Unnamed'),
-    plan: String(pick(raw, ['plan', 'planCode', 'tier', 'saasPlan']) ?? 'unknown'),
-    status: String(pick(raw, ['status', 'state', 'lifecycle']) ?? 'unknown'),
-    region: pick(raw, ['region', 'regionCode', 'region_code', 'datacenter']) ?? null,
-    rooms: pick(raw, ['rooms', 'roomCount', 'totalRooms']) ?? null,
-    properties: pick(raw, ['properties', 'propertyCount']) ?? null,
-    createdAt: pick(raw, ['createdAt', 'created_at']) ?? null,
-    lastActiveAt: pick(raw, ['lastActiveAt', 'last_active_at', 'lastSeenAt']) ?? null,
+    name: String(raw.name ?? 'Unnamed'),
+    slug: String(raw.slug ?? ''),
+    plan: String(raw.plan ?? 'unknown'),
+    status: String(raw.status ?? 'unknown'),
+    userCount: typeof raw.userCount === 'number' ? raw.userCount : null,
+    propertyCount: typeof raw.propertyCount === 'number' ? raw.propertyCount : null,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : null,
   };
 }
 
@@ -158,4 +158,9 @@ export async function getAdminAlerts(): Promise<any> {
 
 export async function getAdminHealthMetrics(): Promise<any> {
   return client.get('/admin/health/metrics');
+}
+
+/* Tenant health scores (v2) for directory health-band column. */
+export async function getTenantHealthScores(): Promise<any> {
+  return client.get('/admin/health/tenants');
 }
