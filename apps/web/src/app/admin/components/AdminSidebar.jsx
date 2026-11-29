@@ -3,18 +3,15 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   Shield,
   Building2,
-  ToggleLeft,
   Users,
   BarChart3,
-  Settings,
-  Activity,
   LogOut,
   ChevronLeft,
   ChevronRight,
   LayoutDashboard,
   Megaphone,
+  Activity,
   Database,
-  HardDrive,
   HeartPulse,
   Gauge,
   CreditCard,
@@ -23,20 +20,14 @@ import {
   AlertTriangle,
   DollarSign,
   Landmark,
-  Lock,
-  Globe,
   CircleDollarSign,
-  UserPlus,
   Sparkles,
   TicketCheck,
-  MessageSquare,
   FileBarChart,
-  Download,
   Plug,
-  Flag,
+  ToggleLeft,
   ChevronDown,
   ChevronRightIcon,
-  Zap,
   Webhook,
   Rocket,
   ShieldCheck,
@@ -45,7 +36,10 @@ import {
 import { cn } from '../../../lib/utils';
 import { useState } from 'react';
 
-/* ─── Navigation Groups ─── */
+/* Navigation Groups — sweep-verified 2026-11-29: every destination has a
+ * mounted backend. Removed from nav (no backend; pages remain on disk,
+ * unlinked): RBAC & Roles, Regions, Quotas, Feedback, Data Export,
+ * Security, Settings. Platform RBAC = Admin Users; audit = Ops > Audit Log. */
 const navGroups = [
   {
     label: 'Overview',
@@ -83,37 +77,18 @@ const navGroups = [
     ],
   },
   {
-    label: 'Tenants & Access',
+    label: 'Platform',
     items: [
-      { to: '/admin/rbac', label: 'RBAC & Roles', icon: Lock },
-      { to: '/admin/regions', label: 'Regions', icon: Globe },
-      { to: '/admin/quotas', label: 'Quotas', icon: CircleDollarSign },
-      { to: '/admin/onboarding', label: 'Onboarding', icon: UserPlus },
+      { to: '/admin/ticket', label: 'Tickets', icon: TicketCheck },
+      { to: '/admin/reports', label: 'Reports', icon: FileBarChart },
+      { to: '/admin/integrations', label: 'Integrations', icon: Plug },
+      { to: '/admin/feature-flags', label: 'Feature Flags', icon: ToggleLeft },
       { to: '/admin/demo-access', label: 'Demo Access', icon: Sparkles },
       { to: '/admin/users', label: 'Admin Users', icon: Users },
     ],
   },
-  {
-    label: 'Operations',
-    items: [
-      { to: '/admin/ticket', label: 'Tickets', icon: TicketCheck },
-      { to: '/admin/feedback', label: 'Feedback', icon: MessageSquare },
-      { to: '/admin/reports', label: 'Reports', icon: FileBarChart },
-      { to: '/admin/data-export', label: 'Data Export', icon: Download },
-      { to: '/admin/integrations', label: 'Integrations', icon: Plug },
-      { to: '/admin/feature-flags', label: 'Feature Flags', icon: ToggleLeft },
-    ],
-  },
-  {
-    label: 'Security',
-    items: [
-      { to: '/admin/security', label: 'Security', icon: Shield },
-      { to: '/admin/settings', label: 'Settings', icon: Settings },
-    ],
-  },
 ];
 
-/* ─── Nav Item ─── */
 function SidebarItem({ to, label, icon: Icon, exact, collapsed }) {
   const location = useLocation();
   const isActive = exact ? location.pathname === to : location.pathname.startsWith(to);
@@ -137,12 +112,10 @@ function SidebarItem({ to, label, icon: Icon, exact, collapsed }) {
   );
 }
 
-/* ─── Collapsible Group ─── */
 function NavGroup({ group, collapsed, hasActiveChild }) {
   const [isOpen, setIsOpen] = useState(hasActiveChild);
 
   if (collapsed) {
-    // When collapsed, show all items flat (no grouping)
     return (
       <div className="space-y-1">
         {group.items.map((item) => (
@@ -186,7 +159,6 @@ export default function AdminSidebar() {
         collapsed ? 'w-16' : 'w-64'
       )}
     >
-      {/* Logo */}
       <div className="flex h-16 items-center gap-3 border-b border-border px-4">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger text-white">
           <Shield className="h-5 w-5" />
@@ -199,7 +171,6 @@ export default function AdminSidebar() {
         )}
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 overflow-auto px-2 py-4 space-y-3">
         {navGroups.map((group) => {
           const hasActiveChild = group.items.some((item) =>
@@ -216,7 +187,6 @@ export default function AdminSidebar() {
         })}
       </nav>
 
-      {/* Footer */}
       <div className="border-t border-border p-2">
         <button
           onClick={() => setCollapsed(!collapsed)}
