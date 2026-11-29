@@ -192,19 +192,6 @@ export default function AuditPage() {
               </div>
             </div>
             <Select
-              value={filters.scope}
-              onValueChange={(value) => handleFilterChange('scope', value)}
-            >
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="Scope" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="platform">Control Plane</SelectItem>
-                <SelectItem value="hotel">Hotel Operations</SelectItem>
-                <SelectItem value="all">All Events</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select
               value={filters.severity}
               onValueChange={(value) => handleFilterChange('severity', value)}
             >
