@@ -208,9 +208,31 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
       });
       if (code !== 0) throw new Error(`pg_dump exited ${code}`);
 
-      const checksum = await hashFile(gzPath);
-      const sizeBytes = BigInt((await stat(gzPath)).size);
-      let destination = gzPath;
+      let finalPath = gzPath;
+      if (process.env.BACKUP_PASSPHRASE) {
+        // PMS-grade: guest PII at rest. aes-256-cbc via openssl (universal).
+        const encPath = `${gzPath}.enc`;
+        await new Promise<void>((res, rej) => {
+          const p = spawn('openssl', [
+            'enc',
+            '-aes-256-cbc',
+            '-pbkdf2',
+            '-salt',
+            '-in',
+            gzPath,
+            '-out',
+            encPath,
+            '-pass',
+            `pass:${process.env.BACKUP_PASSPHRASE}`,
+          ]);
+          p.on('close', (c) => (c === 0 ? res() : rej(new Error(`openssl enc exited ${c}`))));
+        });
+        await unlink(gzPath).catch(() => {});
+        finalPath = encPath;
+      }
+      const checksum = await hashFile(finalPath);
+      const sizeBytes = BigInt((await stat(finalPath)).size);
+      let destination = finalPath;
       if (storage === 's3' && process.env.BACKUP_S3_BUCKET) {
         const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
         const s3 = new S3Client({
@@ -334,7 +356,35 @@ async function verifyBackup(
     if (!dest || !existsSync(dest))
       throw new Error('backup file missing (S3-hosted files must be re-downloaded to verify)');
 
-    const { checks } = await restoreIntoScratch(dest);
+    let verifyPath = dest;
+    let tmpDecrypted: string | null = null;
+    if (dest.endsWith('.enc')) {
+      if (!process.env.BACKUP_PASSPHRASE)
+        throw new Error('encrypted backup: set BACKUP_PASSPHRASE to verify');
+      tmpDecrypted = `${dest}.verify.tmp`;
+      await new Promise<void>((res, rej) => {
+        const p = spawn('openssl', [
+          'enc',
+          '-d',
+          '-aes-256-cbc',
+          '-pbkdf2',
+          '-in',
+          dest,
+          '-out',
+          tmpDecrypted!,
+          '-pass',
+          `pass:${process.env.BACKUP_PASSPHRASE}`,
+        ]);
+        p.on('close', (c) => (c === 0 ? res() : rej(new Error(`openssl dec exited ${c}`))));
+      });
+      verifyPath = tmpDecrypted;
+    }
+    let checks;
+    try {
+      checks = (await restoreIntoScratch(verifyPath)).checks;
+    } finally {
+      if (tmpDecrypted) await unlink(tmpDecrypted).catch(() => {});
+    }
     const passed = checks.every((c) => c.passed);
     const status = passed ? 'passed' : 'failed';
     const log = checks
