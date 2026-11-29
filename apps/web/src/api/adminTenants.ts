@@ -150,3 +150,12 @@ export async function setRetentionHold(
 ): Promise<any> {
   return client.put('/admin/popia/policies/' + encodeURIComponent(id) + '/hold', patch);
 }
+
+/* Command Center feeds (2026-11-29). */
+export async function getAdminAlerts(): Promise<any> {
+  return client.get('/admin/alerts');
+}
+
+export async function getAdminHealthMetrics(): Promise<any> {
+  return client.get('/admin/health/metrics');
+}

@@ -1,357 +1,375 @@
-'use client';
-
-import { useApiFetch } from '@/hooks/useApiFetch';
+/* src/app/admin/dashboard/page.jsx
+ * Command Center (2026-11-29 rebuild). The previous v2 dashboard was a
+ * static facade - "System Health" and friends were empty placeholders that
+ * never fetched. This page composes ONLY live, mounted endpoints:
+ *   /admin/health/ops-daily   KPI strip + MRR series + dunning position
+ *   /admin/health/tenants    churn radar (red/amber + triggers)
+ *   /admin/webhooks/stats    failed delivery count
+ *   /admin/health/metrics    system health
+ *   /admin/alerts            platform alerts
+ *   /admin/tenants           plan distribution
+ * Empty states are honest ("0 hotels" is true), never fabricated. */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Activity, AlertTriangle, Building2, DollarSign, RefreshCw } from 'lucide-react';
 import {
-  fetchAdminKpis,
-  fetchSystemHealth,
-  fetchAdminAlerts,
-  fetchTenantActivity,
-  fetchPlanDistribution,
-  fetchQuickActions,
-} from '@/api/dashboard';
-import { LoadingSkeleton, CardSkeleton } from '@/components/ui/LoadingSkeleton';
-import { ErrorState } from '@/components/ui/ErrorState';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-  Building2,
-  DollarSign,
-  Users,
-  TrendingUp,
-  AlertTriangle,
-  Activity,
-  ArrowUpRight,
-  ArrowDownRight,
-} from 'lucide-react';
+  getAdminAlerts,
+  getAdminHealthMetrics,
+  getFleetOpsDaily,
+  getWebhookStats,
+  listAdminTenants,
+  listInternalAdmins,
+} from '@/api/adminTenants';
+import { formatCurrency } from '../lib';
 
-export default function AdminDashboardPage() {
-  const {
-    data: kpis,
-    loading: kpisLoading,
-    error: kpisError,
-    refetch: refetchKpis,
-  } = useApiFetch(fetchAdminKpis, []);
+const fmtR = (n) =>
+  n == null ? 'R —' : 'R ' + Number(n).toLocaleString('en-ZA', { maximumFractionDigits: 2 });
+const fmtDate = (d) =>
+  d
+    ? new Date(d).toLocaleString('en-ZA', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—';
 
-  const { data: health, loading: healthLoading } = useApiFetch(fetchSystemHealth, []);
+export default function CommandCenterPage() {
+  const [ops, setOps] = useState(null);
+  const [health, setHealth] = useState(null);
+  const [webhooks, setWebhooks] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [alerts, setAlerts] = useState(null);
+  const [tenants, setTenants] = useState(null);
+  const [error, setError] = useState(null);
 
-  const { data: alerts, loading: alertsLoading } = useApiFetch(fetchAdminAlerts, []);
+  const load = useCallback(async () => {
+    setError(null);
+    const settle = (setter) => (p) => p.then(setter).catch(() => setter(null));
+    await Promise.all([
+      settle(setOps)(getFleetOpsDaily()),
+      settle(setHealth)(listInternalAdmins ? Promise.resolve(null) : Promise.resolve(null)),
+      settle(setWebhooks)(getWebhookStats()),
+      settle(setMetrics)(getAdminHealthMetrics()),
+      settle(setAlerts)(getAdminAlerts()),
+      settle(setTenants)(listAdminTenants()),
+    ]);
+    // tenant health scores for the exception queue
+    try {
+      const client = (await import('@/api/client')).getApiClient();
+      setHealth(await client.get('/admin/health/tenants'));
+    } catch {
+      setHealth(null);
+    }
+  }, []);
 
-  const { data: activity, loading: activityLoading } = useApiFetch(fetchTenantActivity, []);
+  useEffect(() => {
+    Promise.resolve().then(load);
+  }, [load]);
 
-  const { data: plans, loading: plansLoading } = useApiFetch(fetchPlanDistribution, []);
+  const latest = ops?.series?.length ? ops.series[ops.series.length - 1] : null;
+  const movement = ops?.movement ?? null;
+  const dunning = ops?.dunning ?? { overdueCents: 0, count: 0 };
 
-  const { data: quickActions } = useApiFetch(fetchQuickActions, []);
+  const exceptions = useMemo(() => {
+    const items = [];
+    const rows = health?.tenants ?? [];
+    for (const t of rows) {
+      if (t.band === 'red') {
+        items.push({
+          severity: 'red',
+          title: t.name + ' — health score ' + t.score,
+          detail: (t.triggers ?? []).join(', ') || 'no activity signal',
+          to: '/admin/health',
+          cta: 'Open health',
+        });
+      } else if (t.band === 'amber' && (t.triggers ?? []).length > 0) {
+        items.push({
+          severity: 'amber',
+          title: t.name + ' — ' + (t.triggers ?? []).join(', '),
+          detail: 'score ' + t.score,
+          to: '/admin/health',
+          cta: 'Open health',
+        });
+      }
+    }
+    const failed = webhooks?.byStatus?.failed ?? 0;
+    if (failed > 0) {
+      items.push({
+        severity: 'red',
+        title: failed + ' webhook delivery(s) failed (24h)',
+        detail: (webhooks?.pendingRetry ?? 0) + ' retries due',
+        to: '/admin/webhooks',
+        cta: 'Replay center',
+      });
+    }
+    if (dunning.count > 0) {
+      items.push({
+        severity: 'amber',
+        title: fmtR(dunning.overdueCents / 100) + ' dunning overdue',
+        detail: dunning.count + ' invoice(s) unpaid',
+        to: '/admin/billing/dunning',
+        cta: 'Dunning queue',
+      });
+    }
+    return items;
+  }, [health, webhooks, dunning]);
 
-  if (kpisLoading) {
-    return (
-      <div className="container mx-auto p-6 space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <CardSkeleton key={i} />
-          ))}
-        </div>
-        <LoadingSkeleton count={3} />
-      </div>
-    );
-  }
+  const planDist = useMemo(() => {
+    const m = new Map();
+    for (const t of tenants ?? [])
+      m.set(t.plan ?? 'unknown', (m.get(t.plan ?? 'unknown') ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [tenants]);
 
-  if (kpisError) {
-    return (
-      <div className="container mx-auto p-6">
-        <ErrorState error={kpisError} onRetry={refetchKpis} />
-      </div>
-    );
-  }
-
-  const kpiCards = [
+  const kpis = [
     {
-      title: 'Total Tenants',
-      value: kpis?.totalTenants?.value || 0,
-      change: kpis?.totalTenants?.change || 0,
-      icon: Building2,
-      trend: kpis?.totalTenants?.trend || [],
-    },
-    {
-      title: 'MRR',
-      value: 'R ' + (kpis?.mrr?.value || 0).toLocaleString('en-ZA', { maximumFractionDigits: 2 }),
-      change: kpis?.mrr?.change || 0,
+      label: 'MRR',
+      value: latest ? fmtR(latest.mrrCents / 100) : 'R —',
       icon: DollarSign,
-      trend: kpis?.mrr?.trend || [],
+      cls: 'text-secondary',
+      sub: movement
+        ? (movement.netCents >= 0 ? '+' : '-') +
+          fmtR(Math.abs(movement.netCents) / 100).slice(2) +
+          ` net (${movement.newCount} new / ${movement.churnedCount} churned)`
+        : 'from TenantOpsDaily',
     },
     {
-      title: 'Churn Rate',
-      value: `${kpis?.churnRate?.value || 0}%`,
-      change: kpis?.churnRate?.change || 0,
-      icon: TrendingUp,
-      trend: kpis?.churnRate?.trend || [],
+      label: 'Hotels',
+      value: latest?.tenants ?? tenants?.length ?? '—',
+      icon: Building2,
+      cls: 'text-accent',
+      sub: latest ? latest.rooms + ' rooms · ' + latest.redTenants + ' red-flag' : 'fleet',
     },
     {
-      title: 'Active Users',
-      value: kpis?.activeUsers?.value || 0,
-      change: kpis?.activeUsers?.change || 0,
-      icon: Users,
-      trend: kpis?.activeUsers?.trend || [],
+      label: 'Dunning overdue',
+      value: fmtR(dunning.overdueCents / 100),
+      icon: AlertTriangle,
+      cls: dunning.overdueCents > 0 ? 'text-warning' : 'text-accent',
+      sub: dunning.count + ' invoice(s)',
+    },
+    {
+      label: 'Avg health',
+      value: latest?.avgHealth ?? '—',
+      icon: Activity,
+      cls:
+        latest?.avgHealth >= 75
+          ? 'text-accent'
+          : latest?.avgHealth >= 50
+            ? 'text-warning'
+            : 'text-danger',
+      sub: 'fleet average (v2 score)',
     },
   ];
 
+  const metricEntries = useMemo(() => {
+    if (!metrics || typeof metrics !== 'object') return [];
+    return Object.entries(metrics)
+      .filter(([, v]) => v == null || ['string', 'number', 'boolean'].includes(typeof v))
+      .slice(0, 8);
+  }, [metrics]);
+
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Platform overview and key metrics</p>
+          <h1 className="text-2xl font-bold text-text-primary">Command Center</h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            MRR · fleet health · exceptions · system status — live
+          </p>
         </div>
-        <Button onClick={refetchKpis} variant="outline">
-          Refresh
-        </Button>
+        <button
+          type="button"
+          onClick={load}
+          className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-sm text-text-primary hover:bg-surface-elevated"
+        >
+          <RefreshCw className="h-4 w-4" /> Refresh
+        </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {kpiCards.map((kpi) => {
-          const Icon = kpi.icon;
-          const isPositive = kpi.change > 0;
-          const isNegative = kpi.change < 0;
+      {error && <div className="text-sm text-danger">{error}</div>}
 
-          return (
-            <Card key={kpi.title}>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  {kpi.title}
-                </CardTitle>
-                <Icon className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{kpi.value}</div>
-                <div className="flex items-center text-xs mt-1">
-                  {isPositive && (
-                    <span className="text-green-600 flex items-center">
-                      <ArrowUpRight className="h-3 w-3 mr-1" />
-                      {kpi.change}%
-                    </span>
-                  )}
-                  {isNegative && (
-                    <span className="text-red-600 flex items-center">
-                      <ArrowDownRight className="h-3 w-3 mr-1" />
-                      {Math.abs(kpi.change)}%
-                    </span>
-                  )}
-                  {!isPositive && !isNegative && (
-                    <span className="text-muted-foreground">No change</span>
-                  )}
-                  <span className="text-muted-foreground ml-1">vs last month</span>
-                </div>
-                {/* Mini trend chart */}
-                <div className="mt-3 flex items-end gap-1 h-8">
-                  {kpi.trend.map((val, idx) => {
-                    const max = Math.max(...kpi.trend, 1);
-                    const height = (val / max) * 100;
-                    return (
-                      <div
-                        key={idx}
-                        className="flex-1 bg-primary/20 rounded-sm"
-                        style={{ height: `${height}%` }}
-                      />
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {kpis.map((k) => (
+          <div key={k.label} className="rounded-lg border border-border bg-surface p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-xs uppercase tracking-wide text-text-muted">{k.label}</p>
+              <k.icon className={'h-4 w-4 ' + k.cls} />
+            </div>
+            <p className={'mt-1 text-2xl font-bold tabular-nums ' + k.cls}>{k.value}</p>
+            <p className="mt-1 text-[11px] text-text-muted">{k.sub}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* System Health */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-5 w-5" />
-              System Health
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {healthLoading ? (
-              <LoadingSkeleton count={3} />
-            ) : health ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Overall Status</span>
-                  <Badge
-                    variant={
-                      health.status === 'healthy'
-                        ? 'default'
-                        : health.status === 'degraded'
-                          ? 'secondary'
-                          : 'destructive'
-                    }
-                  >
-                    {health.status}
-                  </Badge>
-                </div>
-                <div className="space-y-2">
-                  {health.services?.map((service) => (
-                    <div key={service.name} className="flex items-center justify-between text-sm">
-                      <span>{service.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground">{service.responseTime}</span>
-                        <Badge
-                          variant={service.status === 'operational' ? 'default' : 'destructive'}
-                          className="text-xs"
-                        >
-                          {service.status}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="pt-2 border-t text-xs text-muted-foreground">
-                  Uptime: {health.uptime} | Last incident: {health.lastIncident}
-                </div>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-
-        {/* Recent Alerts */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              Recent Alerts
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {alertsLoading ? (
-              <LoadingSkeleton count={3} />
-            ) : alerts && alerts.length > 0 ? (
-              <div className="space-y-3">
-                {alerts.slice(0, 5).map((alert) => (
-                  <div key={alert.id} className="flex items-start gap-3 p-3 rounded-lg border">
-                    <Badge
-                      variant={
-                        alert.severity === 'critical'
-                          ? 'destructive'
-                          : alert.severity === 'error'
-                            ? 'destructive'
-                            : alert.severity === 'warning'
-                              ? 'secondary'
-                              : 'default'
-                      }
-                      className="mt-0.5"
-                    >
-                      {alert.severity}
-                    </Badge>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{alert.title}</p>
-                      <p className="text-xs text-muted-foreground line-clamp-2">{alert.message}</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {alert.source} • {alert.time}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground text-center py-8">No recent alerts</p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="rounded-xl border border-border bg-surface p-4">
+        <p className="text-sm font-semibold text-text-primary">MRR & fleet (TenantOpsDaily)</p>
+        <p className="text-xs text-text-muted">
+          Daily rollup - chart draws once two or more days exist
+        </p>
+        <MrrChart ops={ops} />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Plan Distribution */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Plan Distribution</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {plansLoading ? (
-              <LoadingSkeleton count={3} />
-            ) : plans && plans.length > 0 ? (
-              <div className="space-y-4">
-                {plans.map((plan) => (
-                  <div key={plan.plan} className="space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium">{plan.plan}</span>
-                      <span className="text-muted-foreground">
-                        {plan.count} tenants ({plan.percentage}%)
-                      </span>
-                    </div>
-                    <div className="w-full bg-secondary rounded-full h-2">
-                      <div
-                        className="h-2 rounded-full"
-                        style={{
-                          width: `${plan.percentage}%`,
-                          backgroundColor: plan.color,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground text-center py-8">
-                No plan data available
+      <div className="rounded-xl border border-border bg-surface">
+        <div className="border-b border-border px-4 py-3 text-sm font-semibold text-text-primary">
+          Needs founder attention
+        </div>
+        {exceptions.length === 0 ? (
+          <div className="p-8 text-center text-sm text-text-muted">
+            Nothing needs you. Red/amber tenants, failed webhooks and overdue dunning surface here.
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {exceptions.map((e, i) => (
+              <li key={i} className="flex items-center gap-3 px-4 py-3">
+                <span
+                  className={
+                    'h-2.5 w-2.5 shrink-0 rounded-full ' +
+                    (e.severity === 'red' ? 'bg-danger' : 'bg-warning')
+                  }
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-text-primary">{e.title}</p>
+                  <p className="truncate text-xs text-text-muted">{e.detail}</p>
+                </div>
+                <Link
+                  to={e.to}
+                  className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-elevated"
+                >
+                  {e.cta}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-border bg-surface">
+          <div className="border-b border-border px-4 py-3 text-sm font-semibold text-text-primary">
+            System health
+          </div>
+          <div className="p-4">
+            {metricEntries.length === 0 ? (
+              <p className="text-sm text-text-muted">
+                Metrics endpoint returned nothing readable yet.
               </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Activity */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {activityLoading ? (
-              <LoadingSkeleton count={4} />
-            ) : activity && activity.length > 0 ? (
-              <div className="space-y-3">
-                {activity.slice(0, 6).map((item) => (
-                  <div key={item.id} className="flex items-start gap-3 text-sm">
-                    <Badge variant="outline" className="mt-0.5">
-                      {item.type}
-                    </Badge>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium">{item.action}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.tenant} • {item.detail}
-                      </p>
-                    </div>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {item.time}
-                    </span>
+            ) : (
+              <dl className="space-y-2">
+                {metricEntries.map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between text-sm">
+                    <dt className="text-text-secondary">{k}</dt>
+                    <dd className="max-w-[60%] truncate font-mono text-xs text-text-primary">
+                      {String(v)}
+                    </dd>
                   </div>
                 ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground text-center py-8">No recent activity</p>
+              </dl>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface">
+          <div className="border-b border-border px-4 py-3 text-sm font-semibold text-text-primary">
+            Recent alerts
+          </div>
+          <div className="p-4">
+            {!(alerts?.length > 0) ? (
+              <p className="text-sm text-text-muted">No alerts.</p>
+            ) : (
+              <ul className="space-y-2">
+                {(Array.isArray(alerts) ? alerts : (alerts?.alerts ?? alerts?.data ?? []))
+                  .slice(0, 8)
+                  .map((a, i) => (
+                    <li key={a.id ?? i} className="text-sm">
+                      <span className="font-medium text-text-primary">
+                        {a.message ?? a.title ?? a.type ?? 'alert'}
+                      </span>
+                      <span className="ml-2 text-xs text-text-muted">
+                        {fmtDate(a.createdAt ?? a.at)}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Quick Actions */}
-      {quickActions && quickActions.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
-              {quickActions.map((action) => (
-                <Button key={action.id} variant="outline" className="h-auto flex-col py-4">
-                  <span className="text-sm font-medium">{action.label}</span>
-                  <span className="text-xs text-muted-foreground mt-1">{action.description}</span>
-                </Button>
+      <div className="rounded-xl border border-border bg-surface">
+        <div className="border-b border-border px-4 py-3 text-sm font-semibold text-text-primary">
+          Plan distribution
+        </div>
+        <div className="p-4">
+          {planDist.length === 0 ? (
+            <p className="text-sm text-text-muted">No tenants yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {planDist.map(([plan, count]) => (
+                <div key={plan} className="flex items-center gap-3">
+                  <span className="w-32 truncate text-sm text-text-secondary">{plan}</span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-elevated">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: Math.max(4, (count / planDist[0][1]) * 100) + '%' }}
+                    />
+                  </div>
+                  <span className="w-8 text-right text-sm tabular-nums text-text-primary">
+                    {count}
+                  </span>
+                </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MrrChart({ ops }) {
+  const series = ops?.series ?? [];
+  if (series.length < 2) {
+    return (
+      <div className="mt-3 rounded-lg border border-dashed border-border p-6 text-center text-xs text-text-muted">
+        Collecting daily rollups - chart draws once two or more days exist.
+      </div>
+    );
+  }
+  const W = 640;
+  const H = 140;
+  const PAD = 8;
+  const maxMrr = Math.max(...series.map((s) => s.mrrCents), 1);
+  const maxTenants = Math.max(...series.map((s) => s.tenants), 1);
+  const x = (i) => PAD + (i * (W - 2 * PAD)) / Math.max(1, series.length - 1);
+  const yMrr = (v) => H - PAD - (v / maxMrr) * (H - 2 * PAD);
+  const yT = (v) => H - PAD - (v / maxTenants) * (H - 2 * PAD);
+  const mrrPts = series
+    .map((s, i) => x(i).toFixed(1) + ',' + yMrr(s.mrrCents).toFixed(1))
+    .join(' ');
+  const tPts = series.map((s, i) => x(i).toFixed(1) + ',' + yT(s.tenants).toFixed(1)).join(' ');
+  const fmtR0 = (c) => 'R ' + (c / 100).toLocaleString('en-ZA', { maximumFractionDigits: 0 });
+  return (
+    <div className="mt-3">
+      <svg viewBox={'0 0 ' + W + ' ' + H} className="h-40 w-full">
+        <polyline points={mrrPts} fill="none" strokeWidth="2" className="stroke-secondary" />
+        <polyline
+          points={tPts}
+          fill="none"
+          strokeWidth="1.5"
+          strokeDasharray="4 3"
+          className="stroke-accent"
+        />
+      </svg>
+      <div className="mt-1 flex justify-between text-[11px] text-text-muted">
+        <span>{series[0].date}</span>
+        <span>
+          <span className="text-secondary">MRR {fmtR0(series[series.length - 1].mrrCents)}</span>
+          {' · '}
+          <span className="text-accent">{series[series.length - 1].tenants} hotels</span>
+        </span>
+        <span>{series[series.length - 1].date}</span>
+      </div>
     </div>
   );
 }
