@@ -524,18 +524,26 @@ export async function getAdminAuditLogs(params: {
   return { data, meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } };
 }
 
-export async function getAdminAuditStats(): Promise<{
+export async function getAdminAuditStats(params?: { scope?: string }): Promise<{
   totalEvents: number;
   criticalEvents: number;
   eventsLast24h: number;
   uniqueUsers: number;
 }> {
+  // Default scope matches the audit table view: control-plane only. The
+  // ledger-wide total lives in the integrity banner.
+  const scope = params?.scope ?? 'platform';
+  const scopeWhere: any = {};
+  if (scope === 'platform') scopeWhere.entity = { in: [...CONTROL_PLANE_ENTITIES] };
+  if (scope === 'hotel') scopeWhere.entity = { notIn: [...CONTROL_PLANE_ENTITIES] };
   const dayAgo = new Date(Date.now() - 24 * 3600_000);
   const [totalEvents, criticalEvents, eventsLast24h, userGroups] = await Promise.all([
-    prisma.auditLog.count(),
-    prisma.auditLog.count({ where: { metadata: { path: ['severity'], equals: 'critical' } } }),
-    prisma.auditLog.count({ where: { createdAt: { gte: dayAgo } } }),
-    prisma.auditLog.groupBy({ by: ['userId'], where: { userId: { not: null } } }),
+    prisma.auditLog.count({ where: scopeWhere }),
+    prisma.auditLog.count({
+      where: { AND: [scopeWhere, { metadata: { path: ['severity'], equals: 'critical' } }] },
+    }),
+    prisma.auditLog.count({ where: { AND: [scopeWhere, { createdAt: { gte: dayAgo } }] } }),
+    prisma.auditLog.groupBy({ by: ['userId'], where: { ...scopeWhere, userId: { not: null } } }),
   ]);
   return { totalEvents, criticalEvents, eventsLast24h, uniqueUsers: userGroups.length };
 }

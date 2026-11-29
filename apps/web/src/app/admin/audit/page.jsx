@@ -134,7 +134,7 @@ export default function AuditPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Ledger total (all scopes)
+                Control-plane events
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -143,9 +143,7 @@ export default function AuditPage() {
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                Critical (all scopes)
-              </CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Critical</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">
@@ -155,9 +153,7 @@ export default function AuditPage() {
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                Last 24h (all scopes)
-              </CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Last 24h</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{stats.eventsLast24h?.toLocaleString()}</div>
@@ -165,9 +161,7 @@ export default function AuditPage() {
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                Ledger actors (all scopes)
-              </CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Actors</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{stats.uniqueUsers?.toLocaleString()}</div>
