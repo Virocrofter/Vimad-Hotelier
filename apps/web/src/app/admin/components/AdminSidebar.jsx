@@ -32,9 +32,11 @@ import {
   Rocket,
   ShieldCheck,
   Target,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /* Navigation Groups — sweep-verified 2026-11-29: every destination has a
  * mounted backend. Removed from nav (no backend; pages remain on disk,
@@ -150,7 +152,24 @@ function NavGroup({ group, collapsed, hasActiveChild }) {
 
 export default function AdminSidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [night, setNight] = useState(() => {
+    try {
+      return localStorage.getItem('sa-theme') === 'night';
+    } catch {
+      return false;
+    }
+  });
   const location = useLocation();
+
+  useEffect(() => {
+    const root = document.querySelector('.vimad-admin');
+    if (root) root.setAttribute('data-sa-theme', night ? 'night' : 'day');
+    try {
+      localStorage.setItem('sa-theme', night ? 'night' : 'day');
+    } catch {
+      /* ignore */
+    }
+  }, [night]);
 
   return (
     <aside
@@ -188,6 +207,14 @@ export default function AdminSidebar() {
       </nav>
 
       <div className="border-t border-border p-2">
+        <button
+          onClick={() => setNight(!night)}
+          className="flex w-full items-center justify-center gap-2 rounded-lg p-2 text-text-muted hover:bg-surface-elevated hover:text-text-primary transition-colors"
+          title={night ? 'Switch to Day Ops' : 'Switch to Night Ops'}
+        >
+          {night ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {!collapsed && <span className="text-xs">{night ? 'Day Ops' : 'Night Ops'}</span>}
+        </button>
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="flex w-full items-center justify-center gap-2 rounded-lg p-2 text-text-muted hover:bg-surface-elevated hover:text-text-primary transition-colors"

@@ -72,3 +72,23 @@
 .vimad-admin .space-y-6 > :not([hidden]) ~ :not([hidden]) {
   margin-top: 1.25rem;
 }
+
+/* ─── Night Ops (blueprint §1.1 dark column) ───
+ * Toggle: .vimad-admin[data-sa-theme='night'] — flipped from the sidebar. */
+.vimad-admin[data-sa-theme='night'] {
+  --background: #0b0e14; /* Obsidian canvas */
+  --surface: #12161f; /* Slate charcoal */
+  --surface-elevated: #1e2532;
+  --border: #1e2532;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --accent: #8b5cf6; /* Luminous violet (night supreme) */
+  --secondary: #f453a4; /* Vimad Magenta (unchanged) */
+  --danger: #e11d48; /* Crimson alert (night) */
+  --warning: #fbbe24; /* Warm amber (night) */
+  --info: #38bdf8;
+  --healthy: #34d399; /* Mint emerald (night) */
+  --ring: #8b5cf6;
+}
