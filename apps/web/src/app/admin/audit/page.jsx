@@ -134,7 +134,7 @@ export default function AuditPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Total Events
+                Ledger total (all scopes)
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -144,7 +144,7 @@ export default function AuditPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Critical Events
+                Critical (all scopes)
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -156,7 +156,7 @@ export default function AuditPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Events (24h)
+                Last 24h (all scopes)
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -166,7 +166,7 @@ export default function AuditPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Unique Users
+                Ledger actors (all scopes)
               </CardTitle>
             </CardHeader>
             <CardContent>
