@@ -60,7 +60,8 @@ export default function AnalyticsPage() {
   const metrics = [
     {
       title: 'Total Revenue',
-      value: `$${(overview?.totalRevenue || 0).toLocaleString()}`,
+      value:
+        'R ' + (overview?.totalRevenue || 0).toLocaleString('en-ZA', { maximumFractionDigits: 2 }),
       change: overview?.revenueChange || 0,
       icon: DollarSign,
     },
@@ -78,7 +79,7 @@ export default function AnalyticsPage() {
     },
     {
       title: 'Avg. Revenue per Tenant',
-      value: `$${(overview?.avgRevenuePerTenant || 0).toFixed(2)}`,
+      value: 'R ' + (overview?.avgRevenuePerTenant || 0).toFixed(2),
       change: overview?.avgRevenueChange || 0,
       icon: TrendingUp,
     },
@@ -159,7 +160,7 @@ export default function AnalyticsPage() {
                   <YAxis />
                   <Tooltip
                     labelFormatter={(date) => new Date(date).toLocaleDateString()}
-                    formatter={(value) => [`$${value}`, 'Revenue']}
+                    formatter={(value) => ['R ' + Number(value).toLocaleString('en-ZA'), 'Revenue']}
                   />
                   <Line
                     type="monotone"

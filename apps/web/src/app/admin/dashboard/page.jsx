@@ -74,7 +74,7 @@ export default function AdminDashboardPage() {
     },
     {
       title: 'MRR',
-      value: `$${(kpis?.mrr?.value || 0).toLocaleString()}`,
+      value: 'R ' + (kpis?.mrr?.value || 0).toLocaleString('en-ZA', { maximumFractionDigits: 2 }),
       change: kpis?.mrr?.change || 0,
       icon: DollarSign,
       trend: kpis?.mrr?.trend || [],
