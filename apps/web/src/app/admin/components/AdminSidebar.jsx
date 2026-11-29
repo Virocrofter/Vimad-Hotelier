@@ -162,7 +162,10 @@ export default function AdminSidebar() {
   const location = useLocation();
 
   useEffect(() => {
-    const root = document.querySelector('.vimad-admin');
+    const root =
+      document.querySelector('.vimad-admin') ??
+      document.querySelector('aside')?.parentElement ??
+      null;
     if (root) root.setAttribute('data-sa-theme', night ? 'night' : 'day');
     try {
       localStorage.setItem('sa-theme', night ? 'night' : 'day');

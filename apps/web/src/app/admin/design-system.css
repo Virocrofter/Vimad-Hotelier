@@ -1,13 +1,37 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&family=JetBrains+Mono:wght@500&display=swap');
-
 /* ─── VIMAD CONTROL PLANE — Blueprint §1 (Day/Night design system) ───
- * Vars are declared on .vimad-admin AND every descendant (*) so no inherited
- * theme value (e.g. :root.dark) can win underneath. Night Ops overrides
- * via [data-sa-theme='night'] set from the sidebar toggle. */
+ * Tailwind v4 @theme bakes --color-*: var(--bare) at :root, so overriding
+ * the bare vars downstream is a no-op for utility classes. The fix: override
+ * the --color-* tokens themselves on every admin element. Night Ops via
+ * [data-sa-theme='night'] from the sidebar toggle. */
 
 .vimad-admin,
 .vimad-admin * {
-  /* 1.1 Day Ops — Alabaster canvas */
+  /* 1.1 Day Ops */
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #eef1f6;
+  --color-border: #e2e8f0;
+  --color-text-primary: #0b0e14;
+  --color-text-secondary: #475569;
+  --color-text-muted: #94a3b8;
+
+  --color-accent: #7c3aed; /* Electric Purple — supreme/CTA/active */
+  --color-accent-foreground: #ffffff;
+  --color-secondary: #f453a4; /* Vimad Magenta — revenue */
+  --color-secondary-foreground: #ffffff;
+
+  --color-danger: #be123c; /* Crimson — impersonation + critical only */
+  --color-danger-foreground: #ffffff;
+  --color-warning: #f59e0b;
+  --color-warning-foreground: #1f2937;
+  --color-info: #0284c7;
+  --color-info-foreground: #ffffff;
+  --color-neutral: #64748b;
+  --color-neutral-foreground: #ffffff;
+  --color-healthy: #10b981;
+  --color-ring: #7c3aed;
+
+  /* Bare vars too (direct references like background-color: var(--background)) */
   --background: #f8fafc;
   --surface: #ffffff;
   --surface-elevated: #eef1f6;
@@ -15,31 +39,46 @@
   --text-primary: #0b0e14;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
-
-  --accent: #7c3aed; /* Electric Purple — supreme/CTA/active */
+  --accent: #7c3aed;
   --accent-foreground: #ffffff;
-  --secondary: #f453a4; /* Vimad Magenta — revenue */
+  --secondary: #f453a4;
   --secondary-foreground: #ffffff;
-
-  --danger: #be123c; /* Crimson — impersonation + critical only */
-  --danger-foreground: #ffffff;
+  --danger: #be123c;
   --warning: #f59e0b;
-  --warning-foreground: #1f2937;
   --info: #0284c7;
-  --info-foreground: #ffffff;
   --neutral: #64748b;
-  --neutral-foreground: #ffffff;
   --healthy: #10b981;
   --ring: #7c3aed;
 
   --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-
   font-variant-numeric: tabular-nums;
 }
 
 .vimad-admin[data-sa-theme='night'],
 .vimad-admin[data-sa-theme='night'] * {
   /* 1.1 Night Ops — Obsidian */
+  --color-background: #0b0e14;
+  --color-surface: #12161f;
+  --color-surface-elevated: #1e2532;
+  --color-border: #1e2532;
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-text-muted: #64748b;
+  --color-accent: #8b5cf6;
+  --color-accent-foreground: #ffffff;
+  --color-secondary: #f453a4;
+  --color-secondary-foreground: #ffffff;
+  --color-danger: #e11d48;
+  --color-danger-foreground: #ffffff;
+  --color-warning: #fbbe24;
+  --color-warning-foreground: #1f2937;
+  --color-info: #38bdf8;
+  --color-info-foreground: #0b0e14;
+  --color-neutral: #94a3b8;
+  --color-neutral-foreground: #0b0e14;
+  --color-healthy: #34d399;
+  --color-ring: #8b5cf6;
+
   --background: #0b0e14;
   --surface: #12161f;
   --surface-elevated: #1e2532;
@@ -47,24 +86,22 @@
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-
-  --accent: #8b5cf6; /* Luminous violet */
+  --accent: #8b5cf6;
   --accent-foreground: #ffffff;
   --secondary: #f453a4;
   --secondary-foreground: #ffffff;
-
   --danger: #e11d48;
   --warning: #fbbe24;
-  --warning-foreground: #1f2937;
   --info: #38bdf8;
-  --info-foreground: #0b0e14;
+  --neutral: #94a3b8;
+  --neutral-foreground: #0b0e14;
   --healthy: #34d399;
   --ring: #8b5cf6;
 }
 
 .vimad-admin {
-  background-color: var(--background);
-  color: var(--text-primary);
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
 }
 
 /* Display font + tight tracking for titles/KPI figures */
@@ -90,7 +127,7 @@
 .vimad-admin .shadow-2xl,
 .vimad-admin .shadow-xl,
 .vimad-admin .shadow-lg {
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow: 0 0 0 1px var(--color-border);
 }
 
 /* Tighter section rhythm */
