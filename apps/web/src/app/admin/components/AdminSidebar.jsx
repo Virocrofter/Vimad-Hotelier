@@ -39,6 +39,7 @@ import {
   Zap,
   Webhook,
   Rocket,
+  ShieldCheck,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { useState } from 'react';
@@ -64,6 +65,7 @@ const navGroups = [
       { to: '/admin/webhooks', label: 'Webhooks', icon: Webhook },
       { to: '/admin/crm', label: 'CRM / Funnel', icon: Target },
       { to: '/admin/onboarding', label: 'Onboarding', icon: Rocket },
+      { to: '/admin/popia', label: 'POPIA', icon: ShieldCheck },
     ],
   },
   {

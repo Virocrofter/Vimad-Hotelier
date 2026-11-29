@@ -138,3 +138,15 @@ export async function setCutoverGate(
     patch
   );
 }
+
+/* POPIA erasure & retention monitor (Phase 3, blueprint Pillar 7). */
+export async function getPopiaOverview(): Promise<any> {
+  return client.get('/admin/popia/overview');
+}
+
+export async function setRetentionHold(
+  id: string,
+  patch: { legalHold: boolean; holdReason?: string | null }
+): Promise<any> {
+  return client.put('/admin/popia/policies/' + encodeURIComponent(id) + '/hold', patch);
+}

@@ -46,6 +46,7 @@ import { impersonationRouter } from './impersonation.routes.js';
 import { webhookCenterRouter } from './webhook-center.routes.js';
 import { crmRouter } from './crm.routes.js';
 import { cutoverRouter } from './cutover.routes.js';
+import { popiaRouter } from './popia-portal.routes.js';
 import {
   listInternalAdmins,
   setInternalAdminActive,
@@ -165,6 +166,7 @@ adminRouter.use('/impersonation', impersonationRouter);
 adminRouter.use('/webhooks', webhookCenterRouter);
 adminRouter.use('/crm', crmRouter);
 adminRouter.use('/cutover', cutoverRouter);
+adminRouter.use('/popia', popiaRouter);
 
 /* ─── GET /admin/kpis ─── */
 registry.registerPath({
