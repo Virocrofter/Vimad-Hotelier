@@ -174,6 +174,13 @@ export default function AdminTenantsPage() {
           <StatCard key={k.label} {...k} />
         ))}
       </div>
+      <div className="rounded-xl border border-border bg-surface p-4">
+        <p className="text-sm font-semibold text-text-primary">MRR & fleet (TenantOpsDaily)</p>
+        <p className="text-xs text-text-muted">
+          Daily rollup - first points appear after the 05:10 run
+        </p>
+        <MrrChart ops={ops} />
+      </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1 sm:max-w-md">
@@ -410,6 +417,53 @@ export default function AdminTenantsPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function MrrChart({ ops }) {
+  const series = ops?.series ?? [];
+  if (series.length < 2) {
+    return (
+      <div className="mt-3 rounded-lg border border-dashed border-border p-6 text-center text-xs text-text-muted">
+        Collecting daily rollups - chart draws once two or more days exist.
+      </div>
+    );
+  }
+  const W = 640;
+  const H = 140;
+  const PAD = 8;
+  const maxMrr = Math.max(...series.map((s) => s.mrrCents), 1);
+  const maxTenants = Math.max(...series.map((s) => s.tenants), 1);
+  const x = (i) => PAD + (i * (W - 2 * PAD)) / Math.max(1, series.length - 1);
+  const yMrr = (v) => H - PAD - (v / maxMrr) * (H - 2 * PAD);
+  const yT = (v) => H - PAD - (v / maxTenants) * (H - 2 * PAD);
+  const mrrPts = series
+    .map((s, i) => x(i).toFixed(1) + ',' + yMrr(s.mrrCents).toFixed(1))
+    .join(' ');
+  const tPts = series.map((s, i) => x(i).toFixed(1) + ',' + yT(s.tenants).toFixed(1)).join(' ');
+  const fmtR = (c) => 'R ' + (c / 100).toLocaleString('en-ZA', { maximumFractionDigits: 0 });
+  return (
+    <div className="mt-3">
+      <svg viewBox={'0 0 ' + W + ' ' + H} className="h-40 w-full">
+        <polyline points={mrrPts} fill="none" strokeWidth="2" className="stroke-secondary" />
+        <polyline
+          points={tPts}
+          fill="none"
+          strokeWidth="1.5"
+          strokeDasharray="4 3"
+          className="stroke-accent"
+        />
+      </svg>
+      <div className="mt-1 flex justify-between text-[11px] text-text-muted">
+        <span>{series[0].date}</span>
+        <span>
+          <span className="text-secondary">MRR {fmtR(series[series.length - 1].mrrCents)}</span>
+          {' · '}
+          <span className="text-accent">{series[series.length - 1].tenants} hotels</span>
+        </span>
+        <span>{series[series.length - 1].date}</span>
+      </div>
     </div>
   );
 }

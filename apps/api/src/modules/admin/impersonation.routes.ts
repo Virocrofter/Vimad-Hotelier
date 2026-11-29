@@ -24,7 +24,7 @@ const StartSchema = z.object({
 
 impersonationRouter.post(
   '/start',
-  requireInternalRole('FOUNDER'),
+  requireInternalRole('FOUNDER', 'SUPPORT_AGENT'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = StartSchema.parse(req.body ?? {});
@@ -32,7 +32,8 @@ impersonationRouter.post(
       const session = await startImpersonation({
         adminEmail: admin.email,
         tenantId: body.tenantId,
-        mode: body.mode,
+        // Support agents impersonate READ_ONLY, always (blueprint §04).
+        mode: admin.role === 'FOUNDER' ? body.mode : 'READ_ONLY',
         ticket: body.ticket,
         ip: req.ip ?? null,
       });

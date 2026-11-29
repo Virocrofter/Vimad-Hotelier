@@ -930,6 +930,32 @@ export async function getAdminInvoiceById(id: string) {
 }
 
 export async function createAdminInvoice(data: any) {
+  // The CreateInvoiceModal still sends the legacy shape
+  // {tenantId, billingPeriod('YYYY-MM'), dueInDays, vatRate, items}; a blind
+  // create would explode on unknown fields. Route known shapes through the
+  // SARS builder (list price + VAT + overages computed there); full invoice
+  // payloads from other callers keep the raw create.
+  if (data?.tenantId && typeof data?.billingPeriod === 'string' && data.billingPeriod) {
+    const p = data.billingPeriod;
+    const start = new Date(p.length === 7 ? p + '-01T00:00:00Z' : p);
+    if (!Number.isNaN(start.getTime())) {
+      const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+      return createSarsInvoice({
+        tenantId: data.tenantId,
+        periodStart: start,
+        periodEnd: end,
+        source: 'admin',
+      });
+    }
+  }
+  if (data?.tenantId && data?.periodStart && data?.periodEnd) {
+    return createSarsInvoice({
+      tenantId: data.tenantId,
+      periodStart: new Date(data.periodStart),
+      periodEnd: new Date(data.periodEnd),
+      source: 'admin',
+    });
+  }
   return prisma.invoice.create({ data: { ...data, status: data.status ?? 'draft' } });
 }
 

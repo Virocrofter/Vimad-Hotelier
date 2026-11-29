@@ -5,6 +5,7 @@
   return this.toString();
 };
 
+import { pastDueGuard } from './common/past-due.guard.js';
 import 'dotenv/config';
 import './common/zod.js';
 import { createServer } from 'http';
@@ -426,6 +427,7 @@ async function bootstrap() {
   app.use('/v1/public/status', publicLimiter, publicStatusRouter);
   app.use('/v1/public/leads', publicLimiter, leadsRouter);
   app.use('/v1', tieredLimiter);
+  app.use('/v1', pastDueGuard);
 
   // [PAYMENTS] Webhook is PUBLIC (HMAC-signed, no JWT) — must mount BEFORE
   // the auth'd payments router, otherwise it would 401.
