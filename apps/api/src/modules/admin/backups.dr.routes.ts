@@ -219,8 +219,13 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
       if (type === 'schema') args.push('--schema-only');
       if (opts.tables?.length) for (const t of opts.tables) args.push('-t', t);
       args.push(c.db);
+      bk('DUMP resolving pg binary');
       const dump = pg('pg_dump', args);
+      dump.on('error', (e) => bk(`DUMP spawn error: ${(e as Error).message}`));
+      dump.on('spawn', () => bk(`DUMP spawned pid=${dump.pid ?? '?'}`));
+      bk('DUMP pipeline start');
       await pipeline(dump.stdout as NodeJS.ReadableStream, createGzip(), createWriteStream(gzPath));
+      bk('DUMP pipeline done');
       let settled = false;
       const watchdog = setTimeout(() => {
         bk('WATCHDOG killing hung dump');
