@@ -306,6 +306,30 @@ export function startProfilerCollection(opts: { snapshotFn?: () => Promise<unkno
     })();
   });
 
+  /* Alert evaluation: rules x buckets -> deduplicated incidents (§8/§12). */
+  cron.schedule('*/5 * * * *', () => {
+    void (async () => {
+      if (!(await acquireLease('profiler-alerts', 600_000))) return;
+      const t0 = Date.now();
+      try {
+        const out = await evaluateAlertRules();
+        await recordCollectorRun({
+          collector: 'alert-evaluation',
+          durationMs: Date.now() - t0,
+          status: 'ok',
+          records: out.fired + out.linked,
+        });
+      } catch (err: any) {
+        await recordCollectorRun({
+          collector: 'alert-evaluation',
+          durationMs: Date.now() - t0,
+          status: 'error',
+          error: String(err?.message ?? err),
+        });
+      }
+    })();
+  });
+
   if (opts.snapshotFn) {
     cron.schedule('7 * * * *', () => {
       void (async () => {
@@ -337,4 +361,69 @@ export function startProfilerCollection(opts: { snapshotFn?: () => Promise<unkno
 
 export function newTraceId(): string {
   return randomUUID();
+}
+
+/* ── Phase 4: alert evaluation (multi-window burn-rate v1) ──
+ * v1: 1-hour success-rate window vs the rule SLO with minimum-sample
+ * suppression and 24h per-rule dedupe into the existing incidents table.
+ * Burn-rate fast/slow windows come next; this never pages on low traffic. */
+export async function evaluateAlertRules(): Promise<{
+  evaluated: number;
+  fired: number;
+  linked: number;
+  skippedLowSamples: number;
+}> {
+  const rules = (await prisma.$queryRawUnsafe(
+    `SELECT * FROM "profiler_alert_rules" WHERE enabled`
+  )) as any[];
+  let fired = 0;
+  let linked = 0;
+  let skippedLowSamples = 0;
+  for (const rule of rules) {
+    const rows = (await prisma.$queryRawUnsafe(
+      `SELECT count::int AS count, "errorCount"::int AS errors, buckets
+       FROM "profiler_metric_buckets"
+       WHERE kind = 'http' AND workload = $1 AND "bucketStart" >= now() - interval '1 hour'`,
+      rule.workload
+    )) as any[];
+    const count = rows.reduce((a, r) => a + (r.count ?? 0), 0);
+    if (count < (rule.minSamples ?? 30)) {
+      skippedLowSamples++;
+      continue; /* §8: a single low-traffic failure is not a fleet event */
+    }
+    const errors = rows.reduce((a, r) => a + (r.errors ?? 0), 0);
+    const successPct = ((count - errors) / count) * 100;
+    if (successPct >= (rule.sloSuccessPct ?? 99.9)) continue;
+
+    const title = `SLO breach: ${rule.workload} success ${successPct.toFixed(2)}% < ${rule.sloSuccessPct}% (1h, ${count} samples)`;
+    const existing = (await prisma.$queryRawUnsafe(
+      `SELECT id FROM "incidents"
+       WHERE "createdBy" = 'profiler' AND status <> 'resolved'
+         AND title LIKE $1 AND "startedAt" > now() - interval '24 hours'
+       LIMIT 1`,
+      `SLO breach: ${rule.workload}%`
+    )) as any[];
+    const evidence = {
+      at: new Date().toISOString(),
+      event: `${title} | successful ${count - errors}/${count}`,
+    };
+    if (existing.length) {
+      await prisma.$executeRawUnsafe(
+        `UPDATE "incidents" SET timeline = timeline || $1::jsonb, "updatedAt" = now() WHERE id = $2`,
+        JSON.stringify([evidence]),
+        existing[0].id
+      );
+      linked++;
+      continue;
+    }
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "incidents" (id, severity, title, status, "affectedTenantIds", timeline, "startedAt", "createdBy", "createdAt", "updatedAt")
+       VALUES (gen_random_uuid()::text, $1, $2, 'investigating', '[]'::jsonb, $3::jsonb, now(), 'profiler', now(), now())`,
+      rule.severity ?? 'warning',
+      title,
+      JSON.stringify([evidence])
+    );
+    fired++;
+  }
+  return { evaluated: rules.length, fired, linked, skippedLowSamples };
 }
