@@ -294,17 +294,34 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
       let destination = finalPath;
       if (storage === 's3' && process.env.BACKUP_S3_BUCKET) {
         const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+        const { NodeHttpHandler } = await import('@smithy/node-http-handler');
+        const region = process.env.S3_REGION || process.env.AWS_REGION || 'af-south-1';
+        const key = `backups/${new Date().toISOString().slice(0, 10)}/${path.basename(finalPath)}`;
+        bk(`S3 uploading ${sizeBytes} bytes to ${region}/${process.env.BACKUP_S3_BUCKET}/${key}`);
         const s3 = new S3Client({
-          region: process.env.S3_REGION || process.env.AWS_REGION || 'af-south-1',
+          region,
+          requestHandler: new NodeHttpHandler({
+            connectionTimeout: 30_000,
+            socketTimeout: 180_000,
+            requestTimeout: 600_000,
+          }),
+          maxAttempts: 5,
         });
-        const key = `backups/${new Date().toISOString().slice(0, 10)}/${path.basename(gzPath)}`;
-        await s3.send(
-          new PutObjectCommand({
-            Bucket: process.env.BACKUP_S3_BUCKET!,
-            Key: key,
-            Body: await readFile(gzPath),
-          })
-        );
+        try {
+          await s3.send(
+            new PutObjectCommand({
+              Bucket: process.env.BACKUP_S3_BUCKET!,
+              Key: key,
+              Body: await readFile(finalPath),
+            })
+          );
+        } catch (e: any) {
+          const msg = `S3 upload failed: ${e?.name ?? 'Error'}: ${e?.message ?? e}`;
+          bk(msg);
+          // Keep the local file (do not unlink) so the backup is not lost;
+          // the outer catch records status=failed with this message.
+          throw new Error(msg);
+        }
         destination = `s3://${process.env.BACKUP_S3_BUCKET}/${key}`;
         await unlink(gzPath).catch(() => {});
       }
