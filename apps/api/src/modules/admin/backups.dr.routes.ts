@@ -1110,41 +1110,97 @@ backupsDrRouter.post(
         return;
       }
       const out = path.join(BACKUP_DIR, `tenant-${ten[0].slug}-${Date.now()}.json`);
-      const tables = [
-        'properties',
-        'users',
-        'guests',
-        'guest_preferences',
-        'guest_documents',
-        'guest_notes',
-        'room_types',
-        'rooms',
-        'rate_plans',
-        'reservations',
-        'reservation_stays',
-        'folios',
-        'folio_items',
-        'payments',
-        'payment_requests',
-        'loyalty_transactions',
-      ];
+      // Complete by construction: every base table that carries a tenantId
+      // column, not a hardcoded shortlist.
+      const tnames = (await q`SELECT DISTINCT table_name FROM information_schema.columns
+        WHERE table_schema='public' AND column_name='tenantId'
+          AND table_name IN (SELECT table_name FROM information_schema.tables
+            WHERE table_schema='public' AND table_type='BASE TABLE')`) as Array<{
+        table_name: string;
+      }>;
       const dump: Record<string, unknown> = {};
-      for (const t of tables) {
+      for (const { table_name } of tnames) {
         try {
-          dump[t] = await q`SELECT * FROM ${Prisma.raw(`"${t}"`)} WHERE "tenantId"=${tenantId}`;
+          dump[table_name] =
+            await q`SELECT * FROM ${Prisma.raw(`"${table_name}"`)} WHERE "tenantId"=${tenantId}`;
         } catch {
-          /* tables without tenantId column are skipped */
+          /* defensive */
         }
       }
+      const payload = JSON.stringify({
+        tenant: ten[0],
+        exportedAt: new Date().toISOString(),
+        tables: dump,
+      });
       const fs = await import('node:fs/promises');
-      await fs.writeFile(
-        out,
-        JSON.stringify({ tenant: ten[0], exportedAt: new Date().toISOString(), tables: dump })
+      await fs.writeFile(out, payload);
+      let destination = out;
+      if (process.env.BACKUP_S3_BUCKET) {
+        // Offsite copy like real backups; the local JSON is kept too.
+        try {
+          const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+          const { NodeHttpHandler } = await import('@smithy/node-http-handler');
+          const region = process.env.S3_REGION || process.env.AWS_REGION || 'af-south-1';
+          const key = `tenant-exports/${ten[0].slug}/${path.basename(out)}`;
+          const s3 = new S3Client({
+            region,
+            requestHandler: new NodeHttpHandler({
+              connectionTimeout: 30_000,
+              socketTimeout: 180_000,
+              requestTimeout: 600_000,
+            }),
+            maxAttempts: 5,
+          });
+          await s3.send(
+            new PutObjectCommand({ Bucket: process.env.BACKUP_S3_BUCKET!, Key: key, Body: payload })
+          );
+          destination = `s3://${process.env.BACKUP_S3_BUCKET}/${key}`;
+        } catch (e) {
+          logger.warn({ err: e }, 'tenant export S3 upload failed; local copy kept');
+        }
+      }
+      await audit(
+        req,
+        'tenant_export',
+        'tenant',
+        tenantId,
+        `Logical export of ${ten[0].slug} (${tnames.length} tables, ${payload.length} bytes)${destination.startsWith('s3://') ? ' + S3 copy' : ''}`
       );
-      await audit(req, 'tenant_export', 'tenant', tenantId, `Logical export of ${ten[0].slug}`);
-      res
-        .status(201)
-        .json({ data: { file: path.basename(out), path: out, tables: Object.keys(dump).length } });
+      res.status(201).json({
+        data: {
+          file: path.basename(out),
+          path: out,
+          s3: destination.startsWith('s3://') ? destination : null,
+          tables: Object.keys(dump).length,
+          size: payload.length,
+        },
+      });
+    } catch (e) {
+      next(e);
+    }
+  }
+);
+
+/* Download a tenant logical export (validated filename, traversal-safe). */
+backupsDrRouter.get(
+  '/backups/tenant-exports/:file/download',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const name = path.basename(req.params.file);
+      if (!/^tenant-[a-z0-9-]+-\d+\.json$/.test(name)) {
+        res.status(400).json({ error: 'invalid export filename' });
+        return;
+      }
+      const full = path.join(BACKUP_DIR, name);
+      if (!existsSync(full)) {
+        res
+          .status(404)
+          .json({ error: 'export not found on local storage (purged after 30 days?)' });
+        return;
+      }
+      await audit(req, 'tenant_export_download', 'tenant', name, `Downloaded ${name}`);
+      res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+      createReadStream(full).pipe(res);
     } catch (e) {
       next(e);
     }
@@ -1259,6 +1315,19 @@ async function purgeOldBackups(): Promise<number> {
     if (r.destination && existsSync(r.destination)) await unlink(r.destination).catch(() => {});
     await run`DELETE FROM "backup_runs" WHERE "id"=${r.id}`;
     purged++;
+  }
+  // Tenant logical exports are not tracked in backup_runs - purge stale JSON.
+  try {
+    for (const f of readdirSync(BACKUP_DIR)) {
+      if (!/^tenant-.*\.json$/.test(f)) continue;
+      const st = statSync(path.join(BACKUP_DIR, f));
+      if (Date.now() - st.mtimeMs > 30 * 86_400_000) {
+        await unlink(path.join(BACKUP_DIR, f)).catch(() => {});
+        purged++;
+      }
+    }
+  } catch {
+    /* ignore */
   }
   if (purged) logger.info({ purged }, 'backup retention purge complete');
   return purged;
