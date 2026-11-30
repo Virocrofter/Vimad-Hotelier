@@ -22,6 +22,20 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 
+/* Local Card family (bk-panel wrappers) - the whole backups UI builds on these. */
+function Card({ className = '', children }) {
+  return <div className={`bk-panel ${className}`.trim()}>{children}</div>;
+}
+function CardHeader({ children }) {
+  return <div style={{ marginBottom: 10 }}>{children}</div>;
+}
+function CardTitle({ className = '', children }) {
+  return <h3 className={className}>{children}</h3>;
+}
+function CardContent({ children }) {
+  return <div>{children}</div>;
+}
+
 export const fmtBytes = (n) => {
   if (n == null) return '—';
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
