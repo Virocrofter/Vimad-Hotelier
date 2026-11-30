@@ -541,3 +541,97 @@ export async function getCollectorHealth() {
     generatedAt: new Date().toISOString(),
   };
 }
+
+/* ── Phase 3: selected-window aggregation (§10.6, §12) ──
+ * Percentiles are computed from MERGED bucket distributions - never by
+ * averaging pre-computed percentiles. Previous-period comparison uses the
+ * equal-length window immediately before the selected one. */
+
+function percentileFromDist(dist: Record<string, number>, pct: number): number | null {
+  const edges: Array<[number, string]> = [
+    [50, '50'],
+    [100, '100'],
+    [200, '200'],
+    [400, '400'],
+    [800, '800'],
+    [1500, '1500'],
+    [3000, '3000'],
+    [6000, '6000'],
+  ];
+  const total = Object.values(dist).reduce((a, b) => a + (b as number), 0);
+  if (!total) return null;
+  const target = total * (pct / 100);
+  let cum = 0;
+  for (const [edge, key] of edges) {
+    cum += (dist[key] as number) ?? 0;
+    if (cum >= target) return edge;
+  }
+  return (dist['inf'] ?? 0) > 0 ? 10000 : 6000;
+}
+
+export async function getEndpointWindows(rangeH = 24) {
+  const range = Math.min(168, Math.max(1, rangeH));
+  const from = new Date(Date.now() - range * 3600_000);
+  const prevFrom = new Date(Date.now() - 2 * range * 3600_000);
+
+  const [cur, distRows, prev] = await Promise.all([
+    prisma.$queryRawUnsafe<any[]>(
+      `SELECT label, workload, sum(count)::int AS count, sum("errorCount")::int AS errors,
+              sum("sumMs")::float AS summs, sum("queryCount")::int AS qc, sum("queryTimeMs")::float AS qt
+       FROM "profiler_metric_buckets"
+       WHERE kind = 'http' AND "bucketStart" >= $1
+       GROUP BY label, workload ORDER BY summs DESC LIMIT 100`,
+      from
+    ),
+    prisma.$queryRawUnsafe<any[]>(
+      `SELECT label, buckets FROM "profiler_metric_buckets" WHERE kind = 'http' AND "bucketStart" >= $1`,
+      from
+    ),
+    prisma.$queryRawUnsafe<any[]>(
+      `SELECT label, sum(count)::int AS count, sum("sumMs")::float AS summs
+       FROM "profiler_metric_buckets"
+       WHERE kind = 'http' AND "bucketStart" >= $1 AND "bucketStart" < $2
+       GROUP BY label`,
+      prevFrom,
+      from
+    ),
+  ]);
+
+  /* Merge histogram distributions per route across buckets and instances. */
+  const distByLabel = new Map<string, Record<string, number>>();
+  for (const r of distRows) {
+    const m = distByLabel.get(r.label) ?? {};
+    const b = typeof r.buckets === 'string' ? JSON.parse(r.buckets) : (r.buckets ?? {});
+    for (const [k, v] of Object.entries(b)) m[k] = (m[k] ?? 0) + (v as number);
+    distByLabel.set(r.label, m);
+  }
+  const prevMap = new Map(prev.map((r) => [r.label, r]));
+
+  return {
+    rangeHours: range,
+    generatedAt: new Date().toISOString(),
+    totals: {
+      requests: cur.reduce((a, r) => a + (r.count ?? 0), 0),
+      errors: cur.reduce((a, r) => a + (r.errors ?? 0), 0),
+    },
+    endpoints: cur.map((r) => {
+      const dist = distByLabel.get(r.label) ?? {};
+      const p = prevMap.get(r.label);
+      return {
+        route: r.label,
+        workload: r.workload,
+        requests: r.count,
+        errors: r.errors,
+        errorRatePct: r.count ? +(((r.errors ?? 0) / r.count) * 100).toFixed(3) : 0,
+        avgMs: r.count ? +((r.summs ?? 0) / r.count).toFixed(1) : 0,
+        p50: percentileFromDist(dist, 50),
+        p95: percentileFromDist(dist, 95),
+        p99: percentileFromDist(dist, 99),
+        queriesAvg: r.count ? +((r.qc ?? 0) / r.count).toFixed(2) : 0,
+        queryMsAvg: r.count ? +((r.qt ?? 0) / r.count).toFixed(1) : 0,
+        impactMs: Math.round(r.summs ?? 0),
+        deltaPct: p && p.count > 0 ? pctDelta(r.summs ?? 0, p.summs ?? 0) : null,
+      };
+    }),
+  };
+}
