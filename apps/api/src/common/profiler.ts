@@ -12,6 +12,7 @@ import {
   decideSample,
   newTraceId,
   pushRequestSample,
+  pushSpanSample,
   tickHttpBucket,
 } from './profiler-collection.js';
 
@@ -22,6 +23,7 @@ interface ReqCtx {
   queryTimeMs: number;
   traceId: string;
   requestId: string | null;
+  queries: Array<{ op: string; ms: number }>;
 }
 const als = new AsyncLocalStorage<ReqCtx>();
 
@@ -130,6 +132,7 @@ export function profilerMiddleware(req: Request, res: Response, next: NextFuncti
     queryTimeMs: 0,
     traceId: (req.headers['x-trace-id'] as string | undefined) || newTraceId(),
     requestId: (req as any).requestId ?? null,
+    queries: [],
   };
   als.run(ctx, () => {
     res.on('finish', () => {
@@ -153,6 +156,7 @@ export function profilerMiddleware(req: Request, res: Response, next: NextFuncti
         });
         const reason = decideSample({ workload, statusCode, durationMs: ms });
         if (reason) {
+          const rootSpanId = newTraceId();
           pushRequestSample({
             method: req.method ?? 'GET',
             route,
@@ -165,9 +169,46 @@ export function profilerMiddleware(req: Request, res: Response, next: NextFuncti
             tenantId: ctx.tenantId ?? null,
             requestId: ctx.requestId ?? null,
             traceId: ctx.traceId ?? null,
-            spanId: null,
+            spanId: rootSpanId,
             sampleReason: reason,
           });
+          pushSpanSample({
+            traceId: ctx.traceId,
+            parentSpanId: null,
+            spanId: rootSpanId,
+            kind: 'http',
+            operation: `${req.method ?? 'GET'} ${route}`,
+            durationMs: ms,
+            status: String(statusCode),
+            tenantId: ctx.tenantId ?? null,
+            requestId: ctx.requestId ?? null,
+          });
+          if (ctx.queryCount > 0) {
+            pushSpanSample({
+              traceId: ctx.traceId,
+              parentSpanId: rootSpanId,
+              spanId: newTraceId(),
+              kind: 'db',
+              operation: `${ctx.queryCount} queries (aggregate)`,
+              durationMs: ctx.queryTimeMs,
+              status: null,
+              tenantId: ctx.tenantId ?? null,
+              requestId: ctx.requestId ?? null,
+            });
+          }
+          for (const q of ctx.queries.filter((x) => x.ms > 300).slice(0, 10)) {
+            pushSpanSample({
+              traceId: ctx.traceId,
+              parentSpanId: rootSpanId,
+              spanId: newTraceId(),
+              kind: 'db',
+              operation: q.op,
+              durationMs: q.ms,
+              status: null,
+              tenantId: ctx.tenantId ?? null,
+              requestId: ctx.requestId ?? null,
+            });
+          }
         }
       } catch {
         /* telemetry must never break a request */
@@ -200,6 +241,13 @@ export function attachPrismaProfiler(): void {
       if (ctx) {
         ctx.queryCount += 1;
         ctx.queryTimeMs += ms;
+      }
+      if (ctx && ctx.queries.length < 50) {
+        try {
+          ctx.queries.push({ op: summarize(params), ms });
+        } catch {
+          /* ignore */
+        }
       }
       tenantBump(ctx?.tenantId ?? null, ms);
       if (slow(ms)) {

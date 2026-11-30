@@ -659,3 +659,112 @@ export async function getQueryWindowStats() {
       'pg_stat_statements is cumulative; deltaCalls/deltaTotalMs are the hourly window. A null delta means new or reset identity.',
   };
 }
+
+/* ── Phase 4: traces ── */
+export async function getTrace(id: string) {
+  const req = (await prisma
+    .$queryRawUnsafe<any[]>(
+      `SELECT * FROM "profiler_request_samples" WHERE "requestId" = $1 OR "traceId" = $1 ORDER BY "timestamp" DESC LIMIT 1`,
+      id
+    )
+    .catch(() => [])) as any[];
+  if (!req.length) return null;
+  const spans = (await prisma
+    .$queryRawUnsafe<any[]>(
+      `SELECT "spanId", "parentSpanId", kind, operation, "durationMs", status, "timestamp"
+       FROM "profiler_span_samples" WHERE "traceId" = $1 ORDER BY "timestamp" ASC`,
+      req[0].traceId
+    )
+    .catch(() => [])) as any[];
+  return {
+    request: req[0],
+    spans,
+    partial: true, // sampled traces are inherently partial (§10.2)
+  };
+}
+
+export async function getRecentTraces(limit = 50) {
+  const rows = (await prisma
+    .$queryRawUnsafe<any[]>(
+      `SELECT "traceId", "requestId", route, workload, "statusCode", "durationMs",
+              "tenantId", "sampleReason", "timestamp", "instanceId", release
+       FROM "profiler_request_samples" ORDER BY "timestamp" DESC LIMIT $1`,
+      Math.min(200, Math.max(1, limit))
+    )
+    .catch(() => [])) as any[];
+  return { traces: rows, generatedAt: new Date().toISOString() };
+}
+
+/* ── Phase 4: alert rules (reads: any admin; writes: FOUNDER, audited) ── */
+export async function getAlertRules() {
+  return prisma.$queryRawUnsafe<any[]>(
+    `SELECT * FROM "profiler_alert_rules" ORDER BY workload ASC`
+  );
+}
+
+export async function updateAlertRule(
+  id: string,
+  patch: Partial<{
+    sloSuccessPct: number;
+    p95Ms: number | null;
+    p99Ms: number | null;
+    minSamples: number;
+    burnRateFast: number;
+    burnRateSlow: number;
+    enabled: boolean;
+    severity: string;
+  }>,
+  by: string
+) {
+  const sets: string[] = [];
+  const params: any[] = [];
+  const cols: Record<string, string> = {
+    sloSuccessPct: '"sloSuccessPct"',
+    p95Ms: '"p95Ms"',
+    p99Ms: '"p99Ms"',
+    minSamples: '"minSamples"',
+    burnRateFast: '"burnRateFast"',
+    burnRateSlow: '"burnRateSlow"',
+    enabled: '"enabled"',
+    severity: '"severity"',
+  };
+  for (const [k, col] of Object.entries(cols)) {
+    if ((patch as any)[k] !== undefined) {
+      params.push((patch as any)[k]);
+      sets.push(`${col} = $${params.length}`);
+    }
+  }
+  if (!sets.length) throw new AppError(400, 'Nothing to update', 'VALIDATION_ERROR');
+  params.push(by);
+  sets.push(`"updatedBy" = $${params.length}`);
+  sets.push(`"updatedAt" = now()`);
+  params.push(id);
+  const rows = (await prisma.$queryRawUnsafe(
+    `UPDATE "profiler_alert_rules" SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING id`,
+    ...params
+  )) as any[];
+  if (!rows.length) throw new AppError(404, 'Rule not found', 'NOT_FOUND');
+  /* control-plane audit (hash-chained via the trigger) */
+  try {
+    const fallback = (await prisma.$queryRawUnsafe(
+      `SELECT id FROM "tenants" ORDER BY "createdAt" ASC LIMIT 1`
+    )) as any[];
+    const actor = (await prisma.$queryRawUnsafe(
+      `SELECT id FROM users WHERE lower(email) = lower($1) LIMIT 1`,
+      by
+    )) as any[];
+    await prisma.auditLog.create({
+      data: {
+        action: 'profiler.alert_rule_updated',
+        entity: 'profiler_alert_rule',
+        entityId: id,
+        userId: actor[0]?.id ?? null,
+        metadata: { patch, by },
+        tenant: { connect: { id: fallback[0].id } },
+      },
+    });
+  } catch {
+    /* audit failure never blocks the rule change */
+  }
+  return { ok: true, id };
+}
