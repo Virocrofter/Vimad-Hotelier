@@ -228,6 +228,7 @@ function Queries() {
               EXTENSION IF NOT EXISTS pg_stat_statements;
             </div>
           )}
+          <QueryWindowStatsCard />
           {data.fingerprints.length > 0 && (
             <div className="prf-card">
               <h3>Query fingerprints (pg_stat_statements)</h3>
@@ -603,55 +604,141 @@ function Traces() {
 }
 
 function Endpoints() {
-  const { data, error, loading } = useData(api.getProfilerEndpoints);
+  const [params, setParams] = useSearchParams();
+  const range = Math.min(168, Math.max(1, Number(params.get('range') ?? 24) || 24));
+  const setRange = (r) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.set('range', String(r));
+        return n;
+      },
+      { replace: true }
+    );
+  const { data, error, loading } = useData(() => api.getProfilerEndpointsWindow(range), 15000);
   if (loading) return <Skel />;
   if (error) return <Err e={error} />;
-  const eps = data?.endpoints || [];
-  if (!eps.length) return <Empty t="No HTTP traffic recorded yet — make a few API calls." />;
-  const max95 = Math.max(...eps.map((e) => e.p95Ms), 1);
+  const eps = data?.endpoints ?? [];
+  return (
+    <>
+      <div
+        style={{
+          display: 'flex',
+          gap: 10,
+          alignItems: 'center',
+          marginBottom: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span style={{ fontSize: 12, color: 'var(--mut)' }}>Window:</span>
+        {[1, 6, 24, 168].map((r) => (
+          <button
+            key={r}
+            className="prf-btn"
+            style={{
+              fontSize: 12,
+              opacity: range === r ? 1 : 0.55,
+            }}
+            onClick={() => setRange(r)}
+          >
+            {r === 168 ? '7d' : r + 'h'}
+          </button>
+        ))}
+        <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>
+          fleet-wide, restart-safe · {data?.totals?.requests ?? 0} requests · sorted by impact
+        </span>
+      </div>
+      {!eps.length ? (
+        <Empty t="No bucketed traffic in this window yet - buckets accumulate every 5 minutes." />
+      ) : (
+        <div className="prf-card">
+          <h3>Endpoints ({range === 168 ? '7 days' : range + 'h'} window)</h3>
+          <table className="prf-table">
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>Workload</th>
+                <th>Requests</th>
+                <th>Err%</th>
+                <th>p50</th>
+                <th>p95</th>
+                <th>p99</th>
+                <th>Q/req</th>
+                <th>Impact</th>
+                <th>Δ prev</th>
+              </tr>
+            </thead>
+            <tbody>
+              {eps.map((r) => (
+                <tr key={r.route}>
+                  <td className="prf-mono" style={{ maxWidth: 300 }}>
+                    {r.route}
+                  </td>
+                  <td>
+                    <Badge c="info" t={r.workload} />
+                  </td>
+                  <td>{fmt(r.requests)}</td>
+                  <td>{r.errorRatePct.toFixed(2)}%</td>
+                  <td>{r.p50 == null ? '—' : ms(r.p50)}</td>
+                  <td>{r.p95 == null ? '—' : ms(r.p95)}</td>
+                  <td>{r.p99 == null ? '—' : ms(r.p99)}</td>
+                  <td>{r.queriesAvg.toFixed(1)}</td>
+                  <td>{fmt(r.impactMs)}ms</td>
+                  <td>
+                    {r.deltaPct == null ? (
+                      '—'
+                    ) : (
+                      <Badge
+                        c={r.deltaPct > 20 ? 'crit' : r.deltaPct > 5 ? 'warn' : 'ok'}
+                        t={(r.deltaPct > 0 ? '+' : '') + r.deltaPct.toFixed(0) + '%'}
+                      />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+function QueryWindowStatsCard() {
+  const { data, error, loading } = useData(api.getProfilerQueryWindowStats, 60000);
+  if (loading || error || !data?.stats?.length) return null;
   return (
     <div className="prf-card">
-      <h3>Endpoint performance (prometheus histogram, process lifetime)</h3>
+      <h3>Statement window (hourly deltas, sorted by window execution time)</h3>
       <table className="prf-table">
         <thead>
           <tr>
-            <th>Endpoint</th>
-            <th style={{ width: 180 }}>p95 latency</th>
-            <th>p50</th>
-            <th>p99</th>
-            <th>Avg</th>
-            <th>Requests</th>
-            <th>Error rate</th>
-            <th>Queries/req</th>
+            <th>Query</th>
+            <th>queryid</th>
+            <th>Calls</th>
+            <th>Δ calls</th>
+            <th>Δ exec ms</th>
+            <th>Mean ms</th>
           </tr>
         </thead>
         <tbody>
-          {eps.map((e, i) => (
-            <tr key={i}>
-              <td>
-                <Badge c="info" t={e.method} /> <span className="prf-mono">{e.route}</span>
-                {e.nplus1 && (
-                  <span className="prf-badge crit" style={{ marginLeft: 6 }}>
-                    N+1
-                  </span>
-                )}
+          {data.stats.slice(0, 40).map((s) => (
+            <tr key={s.fingerprint}>
+              <td className="prf-mono prf-q" style={{ maxWidth: 420 }} title={s.query}>
+                {s.query}
               </td>
-              <td>
-                <Bar v={e.p95Ms} max={max95} c={tier(e.p95Ms, 300, 1000)} />
-                <span style={{ fontSize: 11 }}>{ms(e.p95Ms)}</span>
+              <td className="prf-mono" style={{ fontSize: 11 }}>
+                {s.queryid ?? '—'}
               </td>
-              <td>{ms(e.p50Ms)}</td>
-              <td>{ms(e.p99Ms)}</td>
-              <td>{ms(e.avgMs)}</td>
-              <td>{fmt(e.requestCount)}</td>
-              <td>
-                <Badge c={tier(e.errorRate, 0.2, 1)} t={e.errorRate.toFixed(2) + '%'} />
-              </td>
-              <td>{e.queryCountAvg ? e.queryCountAvg.toFixed(1) : '—'}</td>
+              <td>{fmt(s.calls)}</td>
+              <td>{s.deltaCalls == null ? 'new/reset' : fmt(s.deltaCalls)}</td>
+              <td>{s.deltaTotalMs == null ? '—' : fmt(Math.round(s.deltaTotalMs))}</td>
+              <td>{ms(s.meanMs)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <div style={{ fontSize: 11, color: 'var(--mut)', marginTop: 6 }}>{data.semantics}</div>
     </div>
   );
 }
