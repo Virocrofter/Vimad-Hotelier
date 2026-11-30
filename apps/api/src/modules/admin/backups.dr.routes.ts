@@ -5,13 +5,15 @@
  * stale-backup detector feeds the exceptions queue, downloads are audit-trailed.
  */
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFileSync, type StdioOptions } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  closeSync,
   createReadStream,
   createWriteStream,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   statSync,
   unlinkSync,
@@ -81,20 +83,27 @@ function hasPgBin(bin: string): boolean {
   }
 }
 /** Run a pg client binary; auto-falls back to `docker exec` into the DB container.
- * stderr is drained: an unread pipe fills at 64KB and deadlocks the child
- * invisibly (container-side pg_dump never shows in host `ps`). */
-function pg(bin: string, args: string[], envExtra: NodeJS.ProcessEnv = {}) {
+ * Pass fds for any real data stream: Node pipes through Docker Desktop's
+ * relay stall mid-stream (fd-direct spawn is proven). stderr is drained so a
+ * full 64KB pipe can never deadlock the child. */
+function pg(
+  bin: string,
+  args: string[],
+  envExtra: NodeJS.ProcessEnv = {},
+  io: { stdin?: number; stdout?: number } = {}
+) {
   const c = dbCreds();
   const env = { ...process.env, PGPASSWORD: c.pass, ...envExtra } as NodeJS.ProcessEnv;
+  const stdio: StdioOptions = [io.stdin ?? 'ignore', io.stdout ?? 'pipe', 'pipe'];
   let child;
   if (hasPgBin(bin)) {
-    child = spawn(bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    child = spawn(bin, args, { env, stdio });
   } else {
     const id = dbContainer();
     if (!id) throw new Error(`${bin} not on host and no docker DB container found`);
     child = spawn('docker', ['exec', '-i', '-e', `PGPASSWORD=${c.pass}`, id, bin, ...args], {
       env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio,
     });
   }
   child.stderr?.resume();
@@ -221,12 +230,18 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
       if (opts.tables?.length) for (const t of opts.tables) args.push('-t', t);
       args.push(c.db);
       bk('DUMP resolving pg binary');
-      const dump = pg('pg_dump', args);
+      // Docker Desktop's relay stalls when Node drains the child through a
+      // pipe; fd-direct spawn completes in seconds (proven). Write raw,
+      // gzip afterwards with pure file streams.
+      const rawFd = openSync(rawPath, 'w');
+      let dump: ReturnType<typeof spawn>;
+      try {
+        dump = pg('pg_dump', args, {}, { stdout: rawFd });
+      } finally {
+        closeSync(rawFd);
+      }
       dump.on('error', (e) => bk(`DUMP spawn error: ${(e as Error).message}`));
       dump.on('spawn', () => bk(`DUMP spawned pid=${dump.pid ?? '?'}`));
-      bk('DUMP pipeline start');
-      await pipeline(dump.stdout as NodeJS.ReadableStream, createGzip(), createWriteStream(gzPath));
-      bk('DUMP pipeline done');
       let settled = false;
       const watchdog = setTimeout(() => {
         bk('WATCHDOG killing hung dump');
@@ -249,6 +264,8 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
         dump.on('error', () => done(null));
       });
       if (code !== 0) throw new Error(`pg_dump exited ${code}`);
+      await pipeline(createReadStream(rawPath), createGzip(), createWriteStream(gzPath));
+      bk('DUMP gzipped');
 
       let finalPath = gzPath;
       if (process.env.BACKUP_PASSPHRASE) {
@@ -322,19 +339,31 @@ async function restoreIntoScratch(
   });
 
   try {
-    const restore = pg('pg_restore', [
-      '-U',
-      c.user,
-      '-h',
-      c.host,
-      '-p',
-      c.port,
-      '-d',
-      scratchDb,
-      '--no-owner',
-      '--no-privileges',
-      file,
-    ]);
+    // The container cannot see host file paths, and Node pipes through
+    // docker exec stall: feed the dump via stdin fd instead (-i + fd).
+    const dumpFd = openSync(file, 'r');
+    let restore: ReturnType<typeof spawn>;
+    try {
+      restore = pg(
+        'pg_restore',
+        [
+          '-U',
+          c.user,
+          '-h',
+          c.host,
+          '-p',
+          c.port,
+          '-d',
+          scratchDb,
+          '--no-owner',
+          '--no-privileges',
+        ],
+        {},
+        { stdin: dumpFd }
+      );
+    } finally {
+      closeSync(dumpFd);
+    }
     const rcode = await new Promise<number | null>((res) => restore.on('close', res));
     checks.push({
       check: 'pg_restore exits cleanly',
