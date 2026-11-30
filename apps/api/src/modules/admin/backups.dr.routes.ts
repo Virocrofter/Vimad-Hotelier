@@ -773,9 +773,9 @@ backupsDrRouter.post('/backups', async (req: Request, res: Response, next: NextF
     if (
       tables &&
       (!Array.isArray(tables) ||
-        tables.some((t) => typeof t !== 'string' || !/^[a-z_]+$/.test(t as string)))
+        tables.some((t) => typeof t !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(t as string)))
     ) {
-      res.status(400).json({ error: 'tables must be an array of snake_case table names' });
+      res.status(400).json({ error: 'tables must be an array of table names' });
       return;
     }
     const email = (req as any).auth?.user?.email ?? 'unknown';
