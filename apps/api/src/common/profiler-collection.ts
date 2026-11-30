@@ -120,35 +120,34 @@ export async function flushSamples(): Promise<number> {
   } catch (err) {
     telemetry.droppedError += batch.length;
     logger.warn({ err }, 'profiler sample flush failed');
-    /* spans ride the same flush tick */
-    const sBatch = spanBuf.splice(0, FLUSH_BATCH);
-    for (const sp of sBatch) {
-      try {
-        await prisma.$executeRawUnsafe(
-          `INSERT INTO "profiler_span_samples"
-             (id, "traceId", "parentSpanId", "spanId", kind, operation, "timestamp",
-              "durationMs", status, "tenantId", "requestId", environment)
-           VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, now(), $6, $7, $8, $9, $10)`,
-          sp.traceId,
-          sp.parentSpanId,
-          sp.spanId,
-          sp.kind,
-          sp.operation,
-          sp.durationMs,
-          sp.status,
-          sp.tenantId,
-          sp.requestId,
-          ENVIRONMENT
-        );
-        telemetry.persisted++;
-      } catch {
-        telemetry.droppedError++;
-      }
-    }
-  } finally {
-    flushing = false;
   }
-  return batch.length;
+  /* Spans flush on every tick, independent of the sample loop's outcome. */
+  const sBatch = spanBuf.splice(0, FLUSH_BATCH);
+  for (const sp of sBatch) {
+    try {
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "profiler_span_samples"
+           (id, "traceId", "parentSpanId", "spanId", kind, operation, "timestamp",
+            "durationMs", status, "tenantId", "requestId", environment)
+         VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, now(), $6, $7, $8, $9, $10)`,
+        sp.traceId,
+        sp.parentSpanId,
+        sp.spanId,
+        sp.kind,
+        sp.operation,
+        sp.durationMs,
+        sp.status,
+        sp.tenantId,
+        sp.requestId,
+        ENVIRONMENT
+      );
+      telemetry.persisted++;
+    } catch {
+      telemetry.droppedError++;
+    }
+  }
+  flushing = false;
+  return batch.length + sBatch.length;
 }
 
 /* ── 5-minute metric buckets (§10.6) ── */
