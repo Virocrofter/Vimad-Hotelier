@@ -203,6 +203,18 @@ function Queries() {
             </option>
           ))}
         </select>
+        <label
+          htmlFor="prf-trace-lookup"
+          style={{
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            overflow: 'hidden',
+            clip: 'rect(0 0 0 0)',
+          }}
+        >
+          Trace lookup by request or trace ID
+        </label>
         <input
           className="prf-search"
           placeholder="Filter captured events…"
@@ -555,6 +567,7 @@ function Traces() {
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <input
           className="prf-search"
+          id="prf-trace-lookup"
           placeholder="Lookup by request ID or trace ID…"
           value={lookup}
           onChange={(e) => setLookup(e.target.value)}
@@ -1244,18 +1257,36 @@ export default function ProfilerPage() {
           </small>
         </div>
       </div>
-      <div className="prf-tabs">
+      <div role="tablist" aria-label="Profiler sections" className="prf-tabs">
         {TABS.map(([k, l]) => (
           <button
             key={k}
+            role="tab"
+            aria-selected={tab === k}
+            id={'prf-tab-' + k}
+            aria-controls="prf-panel"
             className={'prf-tab' + (tab === k ? ' on' : '')}
             onClick={() => setTab(k)}
+            onKeyDown={(e) => {
+              const keys = TABS.map(([x]) => x);
+              const i = keys.indexOf(k);
+              let n = null;
+              if (e.key === 'ArrowRight') n = keys[(i + 1) % keys.length];
+              else if (e.key === 'ArrowLeft') n = keys[(i - 1 + keys.length) % keys.length];
+              else if (e.key === 'Home') n = keys[0];
+              else if (e.key === 'End') n = keys[keys.length - 1];
+              if (n) {
+                e.preventDefault();
+                setTab(n);
+                document.getElementById('prf-tab-' + n)?.focus();
+              }
+            }}
           >
             {l}
           </button>
         ))}
       </div>
-      <div className="prf-body">
+      <div className="prf-body" role="tabpanel" id="prf-panel">
         {tab === 'overview' && <Overview />}
         {tab === 'queries' && <Queries />}
         {tab === 'endpoints' && <Endpoints />}
