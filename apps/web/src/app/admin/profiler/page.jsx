@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import * as api from '@/api/profiler';
 import './profiler.css';
 
@@ -6,6 +7,7 @@ const TABS = [
   ['overview', 'Overview'],
   ['queries', 'Slow queries'],
   ['endpoints', 'Endpoints'],
+  ['traces', 'Traces'],
   ['database', 'Database'],
   ['queues', 'Queues'],
   ['runtime', 'Runtime'],
@@ -175,6 +177,7 @@ function Overview() {
           )}
         </div>
       </div>
+      <CollectorHealthStrip />
     </>
   );
 }
@@ -418,6 +421,184 @@ function ExplainModal({ query, onClose }) {
         )}
       </div>
     </div>
+  );
+}
+
+function CollectorHealthStrip() {
+  const { data, error } = useData(api.getProfilerCollectorHealth, 30000);
+  if (error || !data) return null;
+  const dropped = (data.buffer?.droppedOverflow ?? 0) + (data.buffer?.droppedError ?? 0);
+  return (
+    <div className="prf-card" style={{ marginTop: 12 }}>
+      <h3>Collector health</h3>
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: 12.5 }}>
+        <span>
+          buffer: <b>{data.buffer?.accepted ?? 0}</b> accepted ·{' '}
+          <b>{data.buffer?.persisted ?? 0}</b> persisted ·{' '}
+          <b style={{ color: dropped > 0 ? 'var(--danger, #ef4444)' : undefined }}>{dropped}</b>{' '}
+          dropped
+        </span>
+        <span>
+          instances: <b>{data.instances?.length ?? 0}</b>
+        </span>
+        {(data.instances ?? []).slice(0, 3).map((i) => (
+          <span key={i.id} className="prf-mono">
+            {i.id} · {i.alive ? 'alive' : 'stale'}
+          </span>
+        ))}
+      </div>
+      {(data.runs ?? []).slice(0, 5).map((r) => (
+        <div key={r.collector + r.status} style={{ fontSize: 11.5, color: 'var(--mut)' }}>
+          {r.collector} · {r.status} · last{' '}
+          {r.lastFinishedAt ? new Date(r.lastFinishedAt).toLocaleTimeString() : '—'}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Traces() {
+  const [lookup, setLookup] = useState('');
+  const [trace, setTrace] = useState(null);
+  const [traceErr, setTraceErr] = useState(null);
+  const { data, error, loading } = useData(api.getProfilerTraces, 10000);
+
+  const doLookup = async () => {
+    const id = lookup.trim();
+    if (!id) return;
+    setTraceErr(null);
+    try {
+      const r = await api.getProfilerTrace(id);
+      const d = r && r.data ? r.data : r;
+      if (!d || !d.request) {
+        setTrace(null);
+        setTraceErr(new Error('No trace found for that request/trace ID'));
+      } else {
+        setTrace(d);
+      }
+    } catch (e) {
+      setTrace(null);
+      setTraceErr(e);
+    }
+  };
+
+  /* Indent spans by parent chain for the waterfall. */
+  const waterfall = (trace?.spans ?? []).map((s) => {
+    let depth = 0;
+    let cur = s;
+    const byId = new Map((trace?.spans ?? []).map((x) => [x.spanId, x]));
+    while (cur?.parentSpanId && depth < 6) {
+      cur = byId.get(cur.parentSpanId);
+      depth++;
+    }
+    return { ...s, depth };
+  });
+
+  return (
+    <>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <input
+          className="prf-search"
+          placeholder="Lookup by request ID or trace ID…"
+          value={lookup}
+          onChange={(e) => setLookup(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && doLookup()}
+        />
+        <button className="prf-btn" onClick={doLookup}>
+          Lookup
+        </button>
+        {trace?.partial && <Badge c="warn" t="sampled trace - partial" />}
+      </div>
+      {traceErr && <Err e={traceErr} />}
+      {trace && (
+        <div className="prf-card">
+          <h3>Trace waterfall</h3>
+          <div style={{ fontSize: 12, color: 'var(--mut)', marginBottom: 8 }}>
+            {trace.request.method} {trace.request.route} · {ms(trace.request.durationMs)} ·{' '}
+            {trace.request.statusCode} · {trace.request.workload}
+          </div>
+          {waterfall.map((s) => (
+            <div
+              key={s.spanId}
+              style={{ marginLeft: (s.depth ?? 0) * 18, padding: '4px 0', fontSize: 12.5 }}
+            >
+              <Badge c={s.kind === 'http' ? 'info' : 'vio'} t={s.kind} />{' '}
+              <span className="prf-mono">{s.operation}</span>{' '}
+              <span style={{ color: 'var(--mut)' }}>{ms(s.durationMs)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {loading ? (
+        <Skel />
+      ) : error ? (
+        <Err e={error} />
+      ) : (
+        <div className="prf-card">
+          <h3>Recent sampled traces</h3>
+          {(data?.traces ?? []).length === 0 ? (
+            <Empty t="No sampled requests yet - errors, slow requests and a 1-in-50 baseline appear here." />
+          ) : (
+            <table className="prf-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Route</th>
+                  <th>Workload</th>
+                  <th>Status</th>
+                  <th>Duration</th>
+                  <th>Reason</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data?.traces ?? []).map((t) => (
+                  <tr key={t.traceId}>
+                    <td style={{ whiteSpace: 'nowrap', fontSize: 11.5 }}>
+                      {new Date(t.timestamp).toLocaleTimeString()}
+                    </td>
+                    <td className="prf-mono" style={{ maxWidth: 320 }}>
+                      {t.route}
+                    </td>
+                    <td>
+                      <Badge c="info" t={t.workload} />
+                    </td>
+                    <td>
+                      <Badge c={t.statusCode >= 500 ? 'crit' : 'ok'} t={String(t.statusCode)} />
+                    </td>
+                    <td>{ms(t.durationMs)}</td>
+                    <td>
+                      <Badge
+                        c={
+                          t.sampleReason === 'error'
+                            ? 'crit'
+                            : t.sampleReason === 'threshold'
+                              ? 'warn'
+                              : 'vio'
+                        }
+                        t={t.sampleReason}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        className="prf-btn"
+                        onClick={() => {
+                          setLookup(t.traceId);
+                          setTrace(null);
+                          setTimeout(doLookup, 0);
+                        }}
+                      >
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -887,7 +1068,17 @@ function Tenants() {
 }
 
 export default function ProfilerPage() {
-  const [tab, setTab] = useState('overview');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') || 'overview';
+  const setTab = (k) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.set('tab', k);
+        return n;
+      },
+      { replace: true }
+    );
   return (
     <div className="prf">
       <div className="prf-top">
@@ -914,6 +1105,7 @@ export default function ProfilerPage() {
         {tab === 'overview' && <Overview />}
         {tab === 'queries' && <Queries />}
         {tab === 'endpoints' && <Endpoints />}
+        {tab === 'traces' && <Traces />}
         {tab === 'database' && <Database />}
         {tab === 'queues' && <Queues />}
         {tab === 'runtime' && <Runtime />}

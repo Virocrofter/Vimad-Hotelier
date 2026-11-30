@@ -12,3 +12,8 @@ export const getProfilerQueues = () => apiGet('/admin/profiler/queues');
 export const getProfilerRuntime = () => apiGet('/admin/profiler/runtime');
 export const getProfilerTenants = () => apiGet('/admin/profiler/tenants');
 export const explainQuery = (query: string) => apiPost('/admin/profiler/explain', { query });
+
+export const getProfilerTraces = (limit = 50) => apiGet(`/admin/profiler/traces?limit=${limit}`);
+export const getProfilerTrace = (id: string) =>
+  apiGet(`/admin/profiler/traces/lookup?id=${encodeURIComponent(id)}`);
+export const getProfilerCollectorHealth = () => apiGet('/admin/profiler/collector-health');
