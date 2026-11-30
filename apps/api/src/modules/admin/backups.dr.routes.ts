@@ -402,7 +402,6 @@ async function restoreIntoScratch(
       closeSync(dumpFd);
     }
     const rcode = await new Promise<number | null>((res) => restore.on('close', res));
-    if (gunzipped) await unlink(gunzipped).catch(() => {});
     checks.push({
       check: 'pg_restore exits cleanly',
       passed: rcode === 0,
@@ -474,6 +473,8 @@ async function restoreIntoScratch(
           rcode === 0 ? 'structure restored; data parity not applicable' : 'pg_restore failed',
       });
     }
+    // Gunzip temp lives until the lister has read it (it is try-scoped).
+    if (gunzipped) await unlink(gunzipped).catch(() => {});
   } finally {
     const drop = pg('dropdb', ['-U', c.user, '-h', c.host, '-p', c.port, '--force', scratchDb]);
     await new Promise<void>((res) => drop.on('close', () => res()));
