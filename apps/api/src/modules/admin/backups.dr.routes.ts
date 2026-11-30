@@ -451,7 +451,33 @@ async function verifyBackup(
       (await q`SELECT "destination" FROM "backup_runs" WHERE "id"=${backupId}`) as unknown as Array<{
         destination: string;
       }>;
-    const dest = rows[0]?.destination;
+    let dest = rows[0]?.destination;
+    let tmpDownloaded: string | null = null;
+    if (dest?.startsWith('s3://')) {
+      // Offsite-hosted run: pull it to a temp local file so decrypt/restore
+      // works identically for both storage locations.
+      const { S3Client, GetObjectCommand } = await import('@aws-sdk/client-s3');
+      const { NodeHttpHandler } = await import('@smithy/node-http-handler');
+      const region = process.env.S3_REGION || process.env.AWS_REGION || 'af-south-1';
+      const s3 = new S3Client({
+        region,
+        requestHandler: new NodeHttpHandler({
+          connectionTimeout: 30_000,
+          socketTimeout: 180_000,
+          requestTimeout: 600_000,
+        }),
+        maxAttempts: 5,
+      });
+      const key = dest.slice(`s3://${process.env.BACKUP_S3_BUCKET}/`.length);
+      tmpDownloaded = path.join(BACKUP_DIR, `.restore-${randomUUID()}.tmp.gz`);
+      bk(`S3 downloading ${dest} for restore`);
+      const got = await s3.send(
+        new GetObjectCommand({ Bucket: process.env.BACKUP_S3_BUCKET!, Key: key })
+      );
+      const { writeFile } = await import('node:fs/promises');
+      await writeFile(tmpDownloaded, await got.Body!.transformToByteArray());
+      dest = tmpDownloaded;
+    }
     if (!dest || !existsSync(dest))
       throw new Error('backup file missing (S3-hosted files must be re-downloaded to verify)');
 
@@ -483,6 +509,7 @@ async function verifyBackup(
       checks = (await restoreIntoScratch(verifyPath)).checks;
     } finally {
       if (tmpDecrypted) await unlink(tmpDecrypted).catch(() => {});
+      if (tmpDownloaded) await unlink(tmpDownloaded).catch(() => {});
     }
     const passed = checks.every((c) => c.passed);
     const status = passed ? 'passed' : 'failed';
