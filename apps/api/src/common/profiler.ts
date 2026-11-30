@@ -7,12 +7,21 @@ import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import { schedule } from 'node-cron';
 import { prisma } from './prisma.js';
 import { logger } from './logger.js';
+import {
+  classifyWorkload,
+  decideSample,
+  newTraceId,
+  pushRequestSample,
+  tickHttpBucket,
+} from './profiler-collection.js';
 
 interface ReqCtx {
   tenantId: string | null;
   route: string;
   queryCount: number;
   queryTimeMs: number;
+  traceId: string;
+  requestId: string | null;
 }
 const als = new AsyncLocalStorage<ReqCtx>();
 
@@ -119,6 +128,8 @@ export function profilerMiddleware(req: Request, res: Response, next: NextFuncti
     route: `${req.baseUrl}${req.path}`,
     queryCount: 0,
     queryTimeMs: 0,
+    traceId: (req.headers['x-trace-id'] as string | undefined) || newTraceId(),
+    requestId: (req as any).requestId ?? null,
   };
   als.run(ctx, () => {
     res.on('finish', () => {
@@ -126,8 +137,41 @@ export function profilerMiddleware(req: Request, res: Response, next: NextFuncti
       const route = req.route?.path ? `${req.baseUrl}${req.route.path}` : ctx.route;
       const err = res.statusCode >= 500;
       epBump(epKey(req.method, route), ms, err, ctx.queryCount);
-      if (ctx.queryCount > 25)
+      if (ctx.queryCount > NPLUS1_QUERY_THRESHOLD)
         logger.warn({ route, queryCount: ctx.queryCount, ms }, 'profiler: possible N+1');
+      /* Phase 2: windowed bucket + sampled request telemetry (never blocks). */
+      try {
+        const statusCode = res.statusCode ?? 0;
+        const workload = classifyWorkload(route);
+        tickHttpBucket({
+          label: route,
+          workload,
+          statusCode,
+          ms,
+          queryCount: ctx.queryCount,
+          queryTimeMs: ctx.queryTimeMs,
+        });
+        const reason = decideSample({ workload, statusCode, durationMs: ms });
+        if (reason) {
+          pushRequestSample({
+            method: req.method ?? 'GET',
+            route,
+            workload,
+            statusCode,
+            errorClass: statusCode >= 500 ? `http_${statusCode}` : null,
+            durationMs: ms,
+            queryCount: ctx.queryCount,
+            queryTimeMs: ctx.queryTimeMs,
+            tenantId: ctx.tenantId ?? null,
+            requestId: ctx.requestId ?? null,
+            traceId: ctx.traceId ?? null,
+            spanId: null,
+            sampleReason: reason,
+          });
+        }
+      } catch {
+        /* telemetry must never break a request */
+      }
     });
     next();
   });
@@ -259,9 +303,8 @@ export async function snapshotPgStatStatements(): Promise<{
 // ── Self-registration (import side effects; idempotent) ──
 attachPrismaProfiler();
 startRuntimeMonitor();
-schedule('7 * * * *', () => {
-  snapshotPgStatStatements().catch(() => {});
-});
+/* Snapshots are owned by the lease-guarded runner in profiler-collection
+ * (started from index.ts) - single-owner across processes (§10.5). */
 schedule('*/5 * * * *', () => {
   flushTenantCosts().catch(() => {});
 });

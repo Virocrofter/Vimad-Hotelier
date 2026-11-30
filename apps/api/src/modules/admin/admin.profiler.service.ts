@@ -527,3 +527,17 @@ export async function runExplain(raw: string) {
     ].filter(Boolean),
   };
 }
+
+/* Phase 2 collector health (§12): runs, instances, buffer/drop state. */
+export async function getCollectorHealth() {
+  const { telemetry } = await import('../../common/profiler-collection.js');
+  const { recentCollectorRuns, listInstances } = await import('./profiler-persistence.js');
+  const [runs, instances] = await Promise.all([recentCollectorRuns(24), listInstances()]);
+  return {
+    runs,
+    instances,
+    buffer: telemetry,
+    environment: process.env.NODE_ENV === 'production' ? 'production' : 'dev',
+    generatedAt: new Date().toISOString(),
+  };
+}

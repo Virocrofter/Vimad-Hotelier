@@ -193,6 +193,19 @@ async function flushBucketRow(
   }
 }
 
+/* Flush buckets whose window has closed (>1 window old) - every 30s below. */
+export async function flushClosedBuckets(): Promise<number> {
+  let n = 0;
+  for (const [k, v] of buckets) {
+    if (Date.now() - v.bucketStart.getTime() > BUCKET_MS) {
+      buckets.delete(k);
+      await flushBucketRow(v);
+      n++;
+    }
+  }
+  return n;
+}
+
 /* ── Sampling decision (§10.2): errors, thresholds, baseline lottery ── */
 export function decideSample(input: {
   workload: string;
@@ -207,7 +220,7 @@ export function decideSample(input: {
 
 /* ── Single-owner scheduling (§10.5) ── */
 let started = false;
-export function startProfilerCollection(opts: { snapshotFn?: () => Promise<number> }): void {
+export function startProfilerCollection(opts: { snapshotFn?: () => Promise<unknown> }): void {
   if (started) return;
   started = true;
 
@@ -218,6 +231,10 @@ export function startProfilerCollection(opts: { snapshotFn?: () => Promise<numbe
 
   cron.schedule('*/10 * * * * *', () => {
     void flushSamples().catch(() => {});
+  });
+
+  cron.schedule('*/30 * * * * *', () => {
+    void flushClosedBuckets().catch(() => {});
   });
 
   cron.schedule('20 4 * * *', () => {
@@ -250,7 +267,10 @@ export function startProfilerCollection(opts: { snapshotFn?: () => Promise<numbe
         if (!(await acquireLease('profiler-snapshots', 3600_000))) return;
         const t0 = Date.now();
         try {
-          const n = await opts.snapshotFn!();
+          const res = (await opts.snapshotFn!()) as any;
+          const ok = typeof res === 'number' ? true : (res?.ok ?? true);
+          const n = typeof res === 'number' ? res : (res?.rows ?? 0);
+          if (!ok) throw new Error(res?.reason ?? 'snapshot collector failed');
           await recordCollectorRun({
             collector: 'pg_stat_statements-snapshot',
             durationMs: Date.now() - t0,
