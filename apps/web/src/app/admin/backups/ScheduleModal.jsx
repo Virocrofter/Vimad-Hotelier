@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { CalendarClock, X } from 'lucide-react';
 import { FREQS } from './components.jsx';
+import TablePicker from './TablePicker.jsx';
 
 export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }) {
   const [name, setName] = useState('');
@@ -9,20 +10,32 @@ export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }
   const [cron, setCron] = useState('0 2 * * *');
   const [retention, setRetention] = useState(30);
   const [isActive, setIsActive] = useState(true);
+  const [tables, setTables] = useState([]);
   useEffect(() => {
     if (open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-prop/open is intentional (modal/form re-init)
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-open is intentional (modal/form re-init)
       setName(editing?.name ?? '');
       setType(editing?.type ?? 'full');
       setCron(editing?.cron ?? '0 2 * * *');
       setRetention(editing?.retentionDays ?? 30);
       setIsActive(editing?.isActive ?? true);
+      setTables(Array.isArray(editing?.tables) ? editing.tables : []);
     }
   }, [open, editing]);
   if (!open) return null;
   const submit = (e) => {
     e.preventDefault();
-    onSubmit({ name, type, cron, retentionDays: Number(retention) || 30, isActive }, editing?.id);
+    onSubmit(
+      {
+        name,
+        type,
+        cron,
+        retentionDays: Number(retention) || 30,
+        isActive,
+        tables: type === 'incremental' ? tables : [],
+      },
+      editing?.id
+    );
   };
   return (
     <div className="bk-modal-overlay" onClick={onClose}>
@@ -68,6 +81,7 @@ export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }
               />
             </div>
           </div>
+          {type === 'incremental' && <TablePicker selected={tables} onChange={setTables} />}
           <div className="bk-field">
             <label>Frequency preset</label>
             <select

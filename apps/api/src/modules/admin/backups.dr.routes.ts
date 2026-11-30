@@ -201,7 +201,7 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
     opts.type === 'incremental' ? 'incremental' : opts.type === 'schema' ? 'schema' : 'full';
   const name = opts.name || `manual-${type}-${new Date().toISOString().slice(0, 16)}`;
   const retention = opts.retentionDays ?? 30;
-  const storage = process.env.BACKUP_S3_BUCKET ? (opts.storage ?? 'local') : 'local';
+  const storage = opts.storage ?? (process.env.BACKUP_S3_BUCKET ? 's3' : 'local');
   const startedAt = now();
 
   bk('INSERT start');
@@ -398,7 +398,34 @@ async function restoreIntoScratch(
       detail: `exit code ${rcode}`,
     });
 
-    for (const t of CORE_TABLES.slice(0, 8)) {
+    // Row parity only makes sense for tables this archive actually carries:
+    // subset dumps omit tables; schema-only dumps carry no data at all.
+    const listPath = path.join(BACKUP_DIR, `.list-${randomUUID()}.txt`);
+    const covered: string[] = [];
+    try {
+      const listFdOut = openSync(listPath, 'w');
+      const listFdIn = openSync(file, 'r');
+      let lister: ReturnType<typeof spawn>;
+      try {
+        lister = pg('pg_restore', ['-l'], {}, { stdin: listFdIn, stdout: listFdOut });
+      } finally {
+        closeSync(listFdOut);
+        closeSync(listFdIn);
+      }
+      await new Promise<number | null>((res) => lister.on('close', res));
+      const { readFile } = await import('node:fs/promises');
+      const listed = (await readFile(listPath, 'utf8')).split('\n');
+      const names = new Set<string>();
+      for (const line of listed) {
+        const m = line.match(/TABLE DATA \S+ (\S+) \S+$/);
+        if (m) names.add(m[1]);
+      }
+      covered.push(...CORE_TABLES.filter((t) => names.has(t)));
+    } finally {
+      await unlink(listPath).catch(() => {});
+    }
+
+    for (const t of covered) {
       const live =
         (await q`SELECT count(*)::int AS n FROM ${Prisma.raw(`"${t}"`)}`) as unknown as Array<{
           n: number;
@@ -426,6 +453,14 @@ async function restoreIntoScratch(
         check: `table "${t}" row parity`,
         passed: scratchN === liveN,
         detail: `backup ${scratchN} vs live ${liveN}`,
+      });
+    }
+    if (covered.length === 0) {
+      checks.push({
+        check: 'no core-table data in archive (schema-only or subset)',
+        passed: rcode === 0,
+        detail:
+          rcode === 0 ? 'structure restored; data parity not applicable' : 'pg_restore failed',
       });
     }
   } finally {
@@ -766,6 +801,24 @@ backupsDrRouter.get(
     }
   }
 );
+
+/* Every base table in the public schema - the UI renders these as a
+ * multi-select so you pick real tables, never type blind. */
+async function listTables(): Promise<string[]> {
+  const rows =
+    (await q`SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name`) as Array<{
+      table_name: string;
+    }>;
+  return rows.map((r) => r.table_name);
+}
+
+backupsDrRouter.get('/backups/tables', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ data: await listTables() });
+  } catch (e) {
+    next(e);
+  }
+});
 
 backupsDrRouter.get('/backups/retention', (_req: Request, res: Response) => {
   res.json({

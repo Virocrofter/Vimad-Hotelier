@@ -1,6 +1,7 @@
 /* apps/web/src/app/admin/backups/BackupModal.jsx — create a backup now */
 import { useState } from 'react';
 import { Database, X } from 'lucide-react';
+import TablePicker from './TablePicker.jsx';
 
 const TYPES = [
   {
@@ -23,8 +24,9 @@ const TYPES = [
 export default function BackupModal({ open, onClose, onSubmit, busy }) {
   const [name, setName] = useState('');
   const [type, setType] = useState('full');
-  const [tables, setTables] = useState('');
+  const [tables, setTables] = useState([]);
   const [retention, setRetention] = useState(30);
+  const [storage, setStorage] = useState('s3');
   if (!open) return null;
   const submit = (e) => {
     e.preventDefault();
@@ -32,13 +34,8 @@ export default function BackupModal({ open, onClose, onSubmit, busy }) {
       name: name || undefined,
       type,
       retentionDays: Number(retention) || 30,
-      tables:
-        type === 'incremental' && tables.trim()
-          ? tables
-              .split(',')
-              .map((t) => t.trim())
-              .filter(Boolean)
-          : undefined,
+      storage,
+      tables: type === 'incremental' && tables.length ? tables : undefined,
     });
   };
   return (
@@ -78,25 +75,27 @@ export default function BackupModal({ open, onClose, onSubmit, busy }) {
               {TYPES.find((t) => t.value === type)?.desc}
             </div>
           </div>
-          {type === 'incremental' && (
+          {type === 'incremental' && <TablePicker selected={tables} onChange={setTables} />}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div className="bk-field">
-              <label>Tables (comma-separated)</label>
-              <textarea
-                rows={3}
-                value={tables}
-                onChange={(e) => setTables(e.target.value)}
-                placeholder="guests, reservations, folios, payments"
+              <label>Retention (days)</label>
+              <input
+                type="number"
+                min={1}
+                value={retention}
+                onChange={(e) => setRetention(e.target.value)}
               />
             </div>
-          )}
-          <div className="bk-field">
-            <label>Retention (days)</label>
-            <input
-              type="number"
-              min={1}
-              value={retention}
-              onChange={(e) => setRetention(e.target.value)}
-            />
+            <div className="bk-field">
+              <label>Storage</label>
+              <select value={storage} onChange={(e) => setStorage(e.target.value)}>
+                <option value="s3">Cloud (S3 offsite)</option>
+                <option value="local">Local file only</option>
+              </select>
+              <div style={{ fontSize: 12, color: 'var(--muted-foreground,#a1a1aa)', marginTop: 6 }}>
+                Cloud uploads a copy to S3; you can download any run's file from this page.
+              </div>
+            </div>
           </div>
           <div className="bk-modal-actions">
             <button type="button" className="bk-btn bk-btn-soft" onClick={onClose}>
