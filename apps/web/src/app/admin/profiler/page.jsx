@@ -458,6 +458,61 @@ function CollectorHealthStrip() {
   );
 }
 
+function Drawer({ title, onClose, children, wide }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 60,
+        display: 'flex',
+        justifyContent: 'flex-end',
+        background: 'rgba(15,23,42,0.45)',
+      }}
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: wide ? 'min(860px, 94vw)' : 'min(560px, 94vw)',
+          height: '100%',
+          overflowY: 'auto',
+          background: 'var(--card-bg, #fff)',
+          color: 'var(--ink)',
+          padding: 24,
+          boxShadow: '-12px 0 40px rgba(0,0,0,0.25)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 16,
+          }}
+        >
+          <h3 style={{ margin: 0 }}>{title}</h3>
+          <button className="prf-btn" onClick={onClose} aria-label="Close drawer" autoFocus>
+            Close
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
 function Traces() {
   const [lookup, setLookup] = useState('');
   const [trace, setTrace] = useState(null);
@@ -616,6 +671,7 @@ function Endpoints() {
       { replace: true }
     );
   const { data, error, loading } = useData(() => api.getProfilerEndpointsWindow(range), 15000);
+  const [openRoute, setOpenRoute] = useState(null);
   if (loading) return <Skel />;
   if (error) return <Err e={error} />;
   const eps = data?.endpoints ?? [];
@@ -670,7 +726,12 @@ function Endpoints() {
             </thead>
             <tbody>
               {eps.map((r) => (
-                <tr key={r.route}>
+                <tr
+                  key={r.route}
+                  onClick={() => setOpenRoute(r)}
+                  style={{ cursor: 'pointer' }}
+                  title="Open route detail"
+                >
                   <td className="prf-mono" style={{ maxWidth: 300 }}>
                     {r.route}
                   </td>
@@ -706,6 +767,7 @@ function Endpoints() {
 
 function QueryWindowStatsCard() {
   const { data, error, loading } = useData(api.getProfilerQueryWindowStats, 60000);
+  const [openQ, setOpenQ] = useState(null);
   if (loading || error || !data?.stats?.length) return null;
   return (
     <div className="prf-card">
@@ -723,7 +785,12 @@ function QueryWindowStatsCard() {
         </thead>
         <tbody>
           {data.stats.slice(0, 40).map((s) => (
-            <tr key={s.fingerprint}>
+            <tr
+              key={s.fingerprint}
+              onClick={() => setOpenQ(s)}
+              style={{ cursor: 'pointer' }}
+              title="Open query detail"
+            >
               <td className="prf-mono prf-q" style={{ maxWidth: 420 }} title={s.query}>
                 {s.query}
               </td>
