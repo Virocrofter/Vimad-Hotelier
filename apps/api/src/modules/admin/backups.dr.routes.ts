@@ -680,29 +680,21 @@ async function buildStats() {
 }
 
 async function coverage() {
-  const t = async (table: string) =>
-    (
-      (await q`SELECT count(*)::int AS n FROM ${Prisma.raw(`"${table}"`)}`) as Array<{ n: number }>
-    )[0]?.n ?? 0;
-  const [tenants, properties, guests, reservations, folios, payments, users] = await Promise.all([
-    t('tenants'),
-    t('properties'),
-    t('guests'),
-    t('reservations'),
-    t('folios'),
-    t('payments'),
-    t('users'),
-  ]);
-  return {
-    tenants,
-    properties,
-    guests,
-    reservations,
-    folios,
-    payments,
-    users,
-    coreTables: CORE_TABLES.length,
-  };
+  // Every table in the public schema with its exact live row count, biggest
+  // first - a full backup covers all of them by definition.
+  const names =
+    (await q`SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'`) as Array<{
+      table_name: string;
+    }>;
+  const tables: Array<[string, number]> = [];
+  for (const { table_name } of names) {
+    const c = (await q`SELECT count(*)::int AS n FROM ${Prisma.raw(`"${table_name}"`)}`) as Array<{
+      n: number;
+    }>;
+    tables.push([table_name, c[0]?.n ?? 0]);
+  }
+  tables.sort((a, b) => b[1] - a[1]);
+  return { tables, totalTables: tables.length, coreTables: CORE_TABLES.length };
 }
 
 // ─────────────────────────── routes ───────────────────────────

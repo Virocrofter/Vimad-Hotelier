@@ -343,7 +343,7 @@ export function DrillsTable({ drills, targetHours }) {
 
 export function CoveragePanel({ coverage: cov }) {
   if (!cov) return null;
-  const rows = [
+  const legacy = [
     ['Tenants (hotels)', cov.tenants, Building2],
     ['Properties', cov.properties, Building2],
     ['Guests', cov.guests, Users],
@@ -352,27 +352,31 @@ export function CoveragePanel({ coverage: cov }) {
     ['Payments', cov.payments, CreditCard],
     ['Staff users', cov.users, Users],
   ];
-  const max = Math.max(...rows.map(([, n]) => n), 1);
+  // New payload: every table in the DB. Fallback keeps the old shape working.
+  const rows = cov.tables?.length ? cov.tables.map(([name, n]) => [name, n, Database]) : legacy;
+  const max = Math.max(...rows.map(([, n]) => n || 0), 1);
   return (
     <div className="bk-panel">
       <h3>
         <Database size={16} /> What your backups protect
       </h3>
-      {rows.map(([lbl, n, Icon]) => (
-        <div className="bk-coverage-bar" key={lbl}>
-          <span className="lbl">
-            <Icon size={13} style={{ verticalAlign: -2, marginRight: 6 }} />
-            {lbl}
-          </span>
-          <div className="bk-progress" style={{ flex: 1 }}>
-            <div style={{ width: `${Math.max(4, (n / max) * 100)}%` }} />
+      <div style={{ maxHeight: 340, overflowY: 'auto', paddingRight: 6 }}>
+        {rows.map(([lbl, n, Icon]) => (
+          <div className="bk-coverage-bar" key={lbl}>
+            <span className="lbl" title={lbl}>
+              <Icon size={13} style={{ verticalAlign: -2, marginRight: 6 }} />
+              {lbl}
+            </span>
+            <div className="bk-progress" style={{ flex: 1 }}>
+              <div style={{ width: `${Math.max(4, (n / max) * 100)}%` }} />
+            </div>
+            <span className="num">{(n ?? 0).toLocaleString()}</span>
           </div>
-          <span className="num">{n.toLocaleString()}</span>
-        </div>
-      ))}
+        ))}
+      </div>
       <div style={{ fontSize: 12, color: 'var(--muted-foreground,#a1a1aa)', marginTop: 8 }}>
-        Full backups cover all {cov.coreTables}+ core tables plus every migration added after
-        onboarding — nothing is excluded unless you pick specific tables.
+        Full backups cover all {cov.totalTables ?? cov.coreTables} tables in your database — every
+        one you built, nothing excluded unless you pick specific tables.
       </div>
     </div>
   );
