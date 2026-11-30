@@ -18,6 +18,14 @@ const als = new AsyncLocalStorage<ReqCtx>();
 
 const SLOW_MS = 300;
 const slow = (ms: number) => ms > SLOW_MS;
+/* One shared N+1 threshold for middleware warnings AND endpoint flags (§12). */
+export const NPLUS1_QUERY_THRESHOLD = 25;
+/* Telemetry writes use these models - they must never re-enter the profiler (6.11). */
+const PROFILER_TELEMETRY_MODELS = new Set([
+  'ProfilerSlowQuery',
+  'ProfilerQuerySnapshot',
+  'ProfilerTenantCost',
+]);
 
 // ── In-memory endpoint map (N+1 + recent latency/error signal) ──
 interface EpAgg {
@@ -104,19 +112,8 @@ export function profilerMiddleware(req: Request, res: Response, next: NextFuncti
   const t0 = Date.now();
   const auth = (req as any).auth;
   let tenantId: string | null = auth?.user?.tenantId ?? auth?.user?.tenant?.id ?? null;
-  if (!tenantId) {
-    const h = req.headers.authorization;
-    if (typeof h === 'string' && h.startsWith('Bearer ')) {
-      try {
-        const payload = JSON.parse(
-          Buffer.from(h.slice(7).split('.')[1] || '', 'base64url').toString('utf8')
-        );
-        tenantId = typeof payload?.tenantId === 'string' ? payload.tenantId : null;
-      } catch {
-        /* unverifiable token — route auth rejects it; profiling just skips attribution */
-      }
-    }
-  }
+  /* 6.3: attribution ONLY from trusted auth context. Unverified Bearer payloads
+   * are never decoded - a forged token must not pollute another tenant's telemetry. */
   const ctx: ReqCtx = {
     tenantId,
     route: `${req.baseUrl}${req.path}`,
@@ -137,19 +134,19 @@ export function profilerMiddleware(req: Request, res: Response, next: NextFuncti
 }
 
 // ── Prisma $use: time every query, capture slow ones, count N+1 ──
+/* 6.2: parameterized static text ONLY. Argument values (guest details, tokens,
+ * payment values) are never persisted. */
 function summarize(params: any): string {
-  try {
-    const args = JSON.stringify(params.args ?? {});
-    return `${params.model ?? 'raw'}.${params.action}(${args.slice(0, 400)})`;
-  } catch {
-    return `${params.model ?? 'raw'}.${params.action}`;
-  }
+  return `${params.model ?? 'raw'}.${params.action}`;
 }
 let prismaAttached = false;
 export function attachPrismaProfiler(): void {
   if (prismaAttached) return;
   prismaAttached = true;
   prisma.$use(async (params, nextPrisma) => {
+    if (params.model && PROFILER_TELEMETRY_MODELS.has(params.model)) {
+      return nextPrisma(params); // telemetry-excluded: never instrument profiler writes
+    }
     const t0 = Date.now();
     try {
       return await nextPrisma(params);
@@ -222,7 +219,9 @@ export async function snapshotPgStatStatements(): Promise<{
 }> {
   try {
     const rows = await prisma.$queryRawUnsafe<any[]>(
-      `SELECT md5(query) AS fp, LEFT(query, 2000) AS q,
+      `SELECT md5(query || queryid::text) AS fp, queryid::text AS queryid,
+              dbid::text AS dbid, userid::text AS userid, toplevel::bool AS toplevel,
+              LEFT(query, 2000) AS q,
               calls::int AS calls, total_exec_time::float AS total_ms,
               mean_exec_time::float AS mean_ms, rows::float AS rows
        FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 100`
