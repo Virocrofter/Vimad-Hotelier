@@ -272,18 +272,70 @@ export async function snapshotPgStatStatements(): Promise<{
     );
     if (!rows.length) return { ok: true, rows: 0 };
     await flushTenantCosts();
-    for (const r of rows) {
-      await prisma.profilerQuerySnapshot.create({
-        data: {
-          fingerprint: r.fp,
-          query: r.q,
-          calls: Number(r.calls),
-          totalTimeMs: Number(r.total_ms),
-          meanTimeMs: Number(r.mean_ms),
-          rows: Number(r.rows),
-        },
-      });
+
+    /* Phase 3: per-queryid deltas vs the previous snapshot batch (§10.7).
+     * Counter reset (current < previous) means the statistics were reset:
+     * the current cumulative value IS the delta window. Rows absent now were
+     * deallocated by the server. */
+    let statsResetAt: Date | null = null;
+    try {
+      const info = (await prisma.$queryRawUnsafe<any[]>(
+        `SELECT stats_reset FROM pg_stat_statements_info`
+      )) as any[];
+      statsResetAt = info[0]?.stats_reset ? new Date(info[0].stats_reset) : null;
+    } catch {
+      /* PG < 15 or restricted - deltas still compute per-queryid */
     }
+    const prevBatch = (await prisma.$queryRawUnsafe<any[]>(
+      `SELECT "queryid", calls::int AS calls, "totalTimeMs"::float AS total
+       FROM "profiler_query_snapshots"
+       WHERE "capturedAt" = (SELECT max("capturedAt") FROM "profiler_query_snapshots")
+         AND "queryid" IS NOT NULL`
+    )) as any[];
+    const prevById = new Map(prevBatch.map((r) => [r.queryid as string, r]));
+    const seen = new Set<string>();
+
+    for (const r of rows) {
+      const prev = prevById.get(r.queryid as string);
+      let deltaCalls: number | null = null;
+      let deltaTotalMs: number | null = null;
+      if (prev) {
+        const c = Number(r.calls);
+        const t = Number(r.total_ms);
+        if (c >= (prev.calls ?? 0) && t >= (prev.total ?? 0)) {
+          deltaCalls = c - prev.calls;
+          deltaTotalMs = +(t - prev.total).toFixed(2);
+        } else {
+          deltaCalls = c; // statistics reset - snapshot value is the window
+          deltaTotalMs = +t.toFixed(2);
+        }
+      }
+      seen.add(r.queryid as string);
+      /* Raw SQL: the Phase-2 identity/delta columns are migration-added and
+       * not in schema.prisma - and raw inserts never re-enter $use (6.11). */
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "profiler_query_snapshots"
+           (id, fingerprint, queryid, dbid, userid, toplevel, "query", calls,
+            "totalTimeMs", "meanTimeMs", rows, "statsResetAt", "deltaCalls", "deltaTotalMs", "capturedAt")
+         VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())`,
+        r.fp,
+        r.queryid,
+        r.dbid,
+        r.userid,
+        r.toplevel,
+        r.q,
+        Number(r.calls),
+        Number(r.total_ms),
+        Number(r.mean_ms),
+        Number(r.rows),
+        statsResetAt,
+        deltaCalls,
+        deltaTotalMs
+      );
+    }
+    const deallocated = [...prevById.keys()].filter((id) => !seen.has(id)).length;
+    if (deallocated > 0)
+      logger.info({ deallocated }, 'profiler: pg_stat_statements entries deallocated');
     await prisma.$executeRawUnsafe(
       `DELETE FROM "profiler_query_snapshots" WHERE "capturedAt" < now() - interval '14 days'`
     );

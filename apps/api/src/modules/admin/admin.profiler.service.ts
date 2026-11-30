@@ -635,3 +635,27 @@ export async function getEndpointWindows(rangeH = 24) {
     }),
   };
 }
+
+/* Phase 3: statement window stats - latest batch with per-hour deltas,
+ * sorted by selected-window execution time (§12). */
+export async function getQueryWindowStats() {
+  const rows = await prisma
+    .$queryRawUnsafe<any[]>(
+      `SELECT "fingerprint", "queryid", "dbid", "userid", "toplevel", "query",
+              calls::int AS calls, "deltaCalls", "deltaTotalMs",
+              "meanTimeMs"::float AS "meanMs", "statsResetAt"::text AS "statsResetAt",
+              "capturedAt"::text AS "capturedAt"
+       FROM "profiler_query_snapshots"
+       WHERE "capturedAt" = (SELECT max("capturedAt") FROM "profiler_query_snapshots")
+         AND "queryid" IS NOT NULL
+       ORDER BY COALESCE("deltaTotalMs", "totalTimeMs") DESC NULLS LAST
+       LIMIT 60`
+    )
+    .catch(() => []);
+  return {
+    generatedAt: new Date().toISOString(),
+    stats: rows,
+    semantics:
+      'pg_stat_statements is cumulative; deltaCalls/deltaTotalMs are the hourly window. A null delta means new or reset identity.',
+  };
+}
