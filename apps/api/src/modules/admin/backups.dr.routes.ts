@@ -30,7 +30,7 @@ import { requireAdminRole } from './admin.middleware.js';
 export const backupsDrRouter = Router();
 import { appendFileSync } from 'node:fs';
 const bk = (s: string) => {
-  appendFileSync('/tmp/bk-debug.log', new Date().toISOString() + ' ' + s + '\n');
+  appendFileSync('/tmp/bk-debug.log', new Date().toISOString() + ' BK-' + s + '\n');
   logger.info('BK-' + s);
 };
 backupsDrRouter.use((req, _res, next) => {
@@ -80,14 +80,25 @@ function hasPgBin(bin: string): boolean {
     return false;
   }
 }
-/** Run a pg client binary; auto-falls back to `docker exec` into the DB container. */
+/** Run a pg client binary; auto-falls back to `docker exec` into the DB container.
+ * stderr is drained: an unread pipe fills at 64KB and deadlocks the child
+ * invisibly (container-side pg_dump never shows in host `ps`). */
 function pg(bin: string, args: string[], envExtra: NodeJS.ProcessEnv = {}) {
   const c = dbCreds();
   const env = { ...process.env, PGPASSWORD: c.pass, ...envExtra } as NodeJS.ProcessEnv;
-  if (hasPgBin(bin)) return spawn(bin, args, { env });
-  const id = dbContainer();
-  if (!id) throw new Error(`${bin} not on host and no docker DB container found`);
-  return spawn('docker', ['exec', '-i', '-e', `PGPASSWORD=${c.pass}`, id, bin, ...args], { env });
+  let child;
+  if (hasPgBin(bin)) {
+    child = spawn(bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  } else {
+    const id = dbContainer();
+    if (!id) throw new Error(`${bin} not on host and no docker DB container found`);
+    child = spawn('docker', ['exec', '-i', '-e', `PGPASSWORD=${c.pass}`, id, bin, ...args], {
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  }
+  child.stderr?.resume();
+  return child;
 }
 
 const CORE_TABLES = [
@@ -211,25 +222,25 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
       const dump = pg('pg_dump', args);
       await pipeline(dump.stdout as NodeJS.ReadableStream, createGzip(), createWriteStream(gzPath));
       let settled = false;
+      const watchdog = setTimeout(() => {
+        bk('WATCHDOG killing hung dump');
+        try {
+          dump.kill('SIGKILL');
+        } catch {
+          /* already dead */
+        }
+      }, 15 * 60_000);
       const code = await new Promise<number | null>((res) => {
-        dump.on('close', (c) => {
+        const done = (c: number | null) => {
+          clearTimeout(watchdog);
           if (!settled) {
             settled = true;
             res(c);
           }
-        });
-        dump.on('exit', (c) => {
-          if (!settled) {
-            settled = true;
-            res(c);
-          }
-        });
-        dump.on('error', () => {
-          if (!settled) {
-            settled = true;
-            res(null);
-          }
-        });
+        };
+        dump.on('close', done);
+        dump.on('exit', done);
+        dump.on('error', () => done(null));
       });
       if (code !== 0) throw new Error(`pg_dump exited ${code}`);
 
@@ -281,7 +292,8 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
       const msg = e instanceof Error ? e.message : String(e);
       await run`UPDATE "backup_runs" SET "status"='failed', "error"=${msg}, "finishedAt"=${now()} WHERE "id"=${id}`;
       logger.error({ id, err: msg }, 'backup failed');
-      throw e;
+      // No re-throw: inside setImmediate it becomes an unhandled rejection
+      // that can crash the API process. The row already records the failure.
     } finally {
       if (existsSync(rawPath)) unlinkSync(rawPath);
     }
