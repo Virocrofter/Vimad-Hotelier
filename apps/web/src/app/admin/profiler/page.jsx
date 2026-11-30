@@ -60,18 +60,6 @@ const Empty = ({ t = 'No data yet — traffic will populate this panel.' }) => (
   <div className="prf-empty">{t}</div>
 );
 
-function ScoreRing({ score }) {
-  const c = score >= 80 ? '#10b981' : score >= 50 ? '#f59e0b' : '#ef4444';
-  return (
-    <div
-      className="prf-ring"
-      style={{ background: `conic-gradient(${c} ${score * 3.6}deg, #e2e8f0 0deg)` }}
-    >
-      <div>{score}</div>
-    </div>
-  );
-}
-
 function Overview() {
   const { data, error, loading } = useData(api.getProfilerSummary);
   if (loading) return <Skel />;
@@ -81,20 +69,27 @@ function Overview() {
   return (
     <>
       <div className="prf-card prf-score">
-        <ScoreRing score={data.score} />
+        <Badge
+          c={data.overall === 'critical' ? 'crit' : data.overall === 'degraded' ? 'warn' : 'ok'}
+          t={'STATUS: ' + String(data.overall).toUpperCase()}
+        />
         <div>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink)' }}>
-            Platform performance score
+            Platform workload status
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
-            Composite of database, HTTP, queue and runtime signals · updated{' '}
+            {data.reasons?.length ? data.reasons.join(' · ') + ' · ' : ''}updated{' '}
             {new Date(data.generatedAt).toLocaleTimeString()}
           </div>
           <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Badge
-              c={tier(100 - L.database.cacheHitPct, 5, 15)}
-              t={`cache ${L.database.cacheHitPct.toFixed(1)}%`}
-            />
+            {L.database.cacheHitPct == null ? (
+              <Badge c="warn" t="cache: collector unavailable" />
+            ) : (
+              <Badge
+                c={tier(100 - L.database.cacheHitPct, 5, 15)}
+                t={`cache ${L.database.cacheHitPct.toFixed(1)}%`}
+              />
+            )}
             <Badge
               c={
                 L.database.slowQueries24h > 25
@@ -248,7 +243,12 @@ function Queries() {
                 <tbody>
                   {data.fingerprints.map((f) => (
                     <tr key={f.fingerprint}>
-                      <td className="prf-mono prf-q" title={f.query} style={{ maxWidth: 420 }}>
+                      <td
+                        className="prf-mono prf-q"
+                        title={`queryid ${f.queryid ?? '?'}
+${f.query}`}
+                        style={{ maxWidth: 420 }}
+                      >
                         {f.query}
                       </td>
                       <td>{fmt(f.calls)}</td>
@@ -394,12 +394,12 @@ function ExplainModal({ query, onClose }) {
           <>
             <div className="prf-row2">
               <div className="prf-tile">
-                <div className="l">Planning time</div>
-                <div className="v">{ms(res.planningTimeMs)}</div>
+                <div className="l">Estimated cost</div>
+                <div className="v">{fmt(res.plan?.totalCost ?? 0)}</div>
               </div>
               <div className="prf-tile">
-                <div className="l">Execution time</div>
-                <div className="v">{ms(res.executionTimeMs)}</div>
+                <div className="l">Est. rows</div>
+                <div className="v">{fmt(res.plan?.planRows ?? 0)}</div>
               </div>
             </div>
             {res.warnings.map((w, i) => (
@@ -411,8 +411,8 @@ function ExplainModal({ query, onClose }) {
               <PlanNode n={res.plan} />
             </div>
             <div style={{ fontSize: 11, color: 'var(--mut)', marginTop: 10 }}>
-              Ran inside a rolled-back transaction with statement_timeout = 5s. EXPLAIN ANALYZE
-              executes the query — SELECT-only whitelist applied.
+              Non-executing EXPLAIN (FORMAT JSON) - the statement never ran. Founder-only,
+              rate-limited (10/min), audit-logged.
             </div>
           </>
         )}
@@ -480,16 +480,22 @@ function Database() {
   if (loading) return <Skel />;
   if (error) return <Err e={error} />;
   if (!data) return <Empty />;
-  const hitTier = tier(100 - data.cacheHitPct, 5, 15);
+  const hitTier = data.cacheHitPct == null ? 'ok' : tier(100 - data.cacheHitPct, 5, 15);
   return (
     <>
       <div className="prf-grid c4">
-        <div className={'prf-card prf-kpi ' + hitTier}>
+        <div className={'prf-card prf-kpi ' + (data.cacheHitPct == null ? 'warn' : hitTier)}>
           <i className="stripe" />
           <div className="lbl">Cache hit ratio</div>
-          <div className="val">{data.cacheHitPct.toFixed(1)}%</div>
+          <div className="val">
+            {data.cacheHitPct == null ? '—' : data.cacheHitPct.toFixed(1) + '%'}
+          </div>
           <div className="sub">
-            {hitTier === 'ok' ? 'Healthy' : 'Check shared_buffers / indexes'}
+            {data.cacheHitPct == null
+              ? 'Collector unavailable - check pg_statio privileges'
+              : hitTier === 'ok'
+                ? 'Healthy'
+                : 'Check shared_buffers / indexes'}
           </div>
         </div>
         <div className="prf-card prf-kpi">
@@ -598,7 +604,7 @@ function Database() {
                   <div className="s">
                     Only {fmt(s.idxScans)} index scans — a filtered index will pay off here.
                   </div>
-                  <code>{s.suggestion}</code>
+                  <div className="s">{s.evidence}</div>
                 </div>
               ))}
             </>
@@ -620,7 +626,7 @@ function Database() {
                   <div className="t">
                     {f.table}.{f.column}
                   </div>
-                  <code>{f.suggestion}</code>
+                  <div className="s">{f.evidence}</div>
                 </div>
               ))}
             </>
@@ -850,8 +856,16 @@ function Tenants() {
               </td>
               <td>
                 <Badge
-                  c={t.plan === 'enterprise' ? 'vio' : t.plan === 'pro' ? 'info' : 'ok'}
-                  t={t.plan}
+                  c={
+                    t.plan == null
+                      ? 'warn'
+                      : t.plan === 'enterprise'
+                        ? 'vio'
+                        : t.plan === 'pro'
+                          ? 'info'
+                          : 'ok'
+                  }
+                  t={t.plan ?? 'unknown'}
                 />
               </td>
               <td>

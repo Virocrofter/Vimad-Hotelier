@@ -2,7 +2,7 @@
 import { prisma } from '../../common/prisma.js';
 import { register } from '../../common/metrics.js';
 import { QUEUE_NAMES, getQueue, getWorkerCount } from '../../common/queue.js';
-import { epSnapshot, runtimeSnapshot, flushTenantCosts } from '../../common/profiler.js';
+import { epSnapshot, runtimeSnapshot, NPLUS1_QUERY_THRESHOLD } from '../../common/profiler.js';
 import { AppError } from '../../common/errors.js';
 
 const num = (v: any) => Number(v ?? 0);
@@ -26,11 +26,12 @@ export async function getSummary() {
       SUM(heap_blks_read + idx_blks_read + toast_blks_read) AS read
     FROM pg_statio_user_tables`
     )
-    .catch(() => [{ hit: 1, read: 0 }]);
+    .catch(() => []);
+  /* 6.4: a failed collector is unavailable - never a fake 100% healthy value. */
   const cacheHitPct =
-    num(dbHit?.hit) + num(dbHit?.read) > 0
-      ? (num(dbHit?.hit) / (num(dbHit?.hit) + num(dbHit?.read))) * 100
-      : 100;
+    dbHit && num(dbHit.hit) + num(dbHit.read) > 0
+      ? (num(dbHit.hit) / (num(dbHit.hit) + num(dbHit.read))) * 100
+      : null;
 
   const now = new Date();
   const dayAgo = new Date(now.getTime() - 864e5);
@@ -54,17 +55,27 @@ export async function getSummary() {
   const rt = runtimeSnapshot();
   const elP99 = rt.eventLoopMs?.p99 ?? 0;
 
-  let score = 100;
-  if (cacheHitPct < 95) score -= 15;
-  if (num(slowNow._count) > 100) score -= 10;
-  else if (num(slowNow._count) > 25) score -= 5;
-  if (errRate > 1) score -= 15;
-  else if (errRate > 0.2) score -= 5;
-  if (failedJobs > 20) score -= 10;
-  else if (failedJobs > 5) score -= 5;
-  if (elP99 > 100) score -= 10;
-  else if (elP99 > 25) score -= 5;
-  score = Math.max(0, Math.min(100, score));
+  /* 6.9: no arbitrary score - explicit workload status with reasons. */
+  const dbBad = cacheHitPct != null && cacheHitPct < 90;
+  const dbWarn = cacheHitPct != null && cacheHitPct < 95;
+  const httpBad = errRate > 1;
+  const httpWarn = errRate > 0.2;
+  const qBad = failedJobs > 20;
+  const qWarn = failedJobs > 5;
+  const rtBad = elP99 > 100;
+  const rtWarn = elP99 > 25;
+  const reasons = [
+    dbBad ? 'cache hit below 90%' : dbWarn ? 'cache hit below 95%' : null,
+    httpBad ? 'HTTP error rate above 1%' : httpWarn ? 'HTTP error rate elevated' : null,
+    qBad ? 'many unresolved failed jobs' : qWarn ? 'failed jobs accumulating' : null,
+    rtBad ? 'event loop p99 above 100ms' : rtWarn ? 'event loop p99 elevated' : null,
+  ].filter(Boolean) as string[];
+  const overall =
+    dbBad || httpBad || qBad || rtBad
+      ? 'critical'
+      : dbWarn || httpWarn || qWarn || rtWarn
+        ? 'degraded'
+        : 'ok';
 
   const topSlow = await prisma.profilerSlowQuery.groupBy({
     by: ['query'],
@@ -87,7 +98,9 @@ export async function getSummary() {
   const tenants = await topTenants(3);
 
   return {
-    score,
+    overall,
+    reasons,
+    samples: { requests: tot, slowQueries: num(slowNow._count) },
     generatedAt: now.toISOString(),
     layers: {
       database: {
@@ -118,9 +131,11 @@ export async function getSlowQueries(rangeH = 24, search = '') {
   if (hasPg) {
     const rows = await prisma.$queryRawUnsafe<
       any[]
-    >(`SELECT md5(query) AS fp, LEFT(query,2000) AS q, calls::int AS calls,
-        mean_exec_time::float AS mean_ms, total_exec_time::float AS total_ms, rows::float AS rows
-      FROM pg_stat_statements ORDER BY mean_exec_time DESC LIMIT 60`);
+    >(`SELECT md5(query || queryid::text) AS fp, queryid::text AS queryid,
+        dbid::text AS dbid, userid::text AS userid, toplevel::bool AS toplevel,
+        LEFT(query,2000) AS q, calls::int AS calls, mean_exec_time::float AS mean_ms,
+        total_exec_time::float AS total_ms, rows::float AS rows
+      FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 60`);
     const prev = await prisma.$queryRawUnsafe<
       any[]
     >(`SELECT DISTINCT ON (fingerprint) fingerprint, "meanTimeMs" AS mean
@@ -130,6 +145,8 @@ export async function getSlowQueries(rangeH = 24, search = '') {
       const base = prevMap.get(r.fp);
       return {
         fingerprint: r.fp,
+        queryid: r.queryid,
+        identity: { dbid: r.dbid, userid: r.userid, toplevel: r.toplevel },
         query: r.q,
         calls: num(r.calls),
         meanMs: num(r.mean_ms),
@@ -208,7 +225,7 @@ export async function getEndpoints() {
         p99Ms: q(0.99) * 1000,
         errorRate: a.count ? (errs / a.count) * 100 : 0,
         queryCountAvg: np?.queryCountAvg ?? 0,
-        nplus1: (np?.queryCountAvg ?? 0) > 15,
+        nplus1: (np?.queryCountAvg ?? 0) > NPLUS1_QUERY_THRESHOLD,
       };
     })
     .sort((a, b) => b.p95Ms - a.p95Ms);
@@ -285,15 +302,16 @@ export async function getDatabase() {
     .$queryRawUnsafe<any[]>(
       `SELECT datname, age(datfrozenxid) AS xid_age, current_setting('autovacuum_freeze_max_age')::int AS max_age FROM pg_database WHERE datname = current_database()`
     )
-    .catch(() => []);
-  const hit0 = hit?.[0] ?? { hit: 1, read: 0 };
+    .catch(() => null);
+  const hit0 = hit?.[0] ?? null;
   return {
+    cacheStatus: hit0 ? 'ok' : 'unavailable',
     dbSizeBytes: num(dbRow?.bytes),
     connections: conns.map((c) => ({ state: c.state, count: num(c.count) })),
     cacheHitPct:
-      num(hit0.hit) + num(hit0.read) > 0
+      hit0 && num(hit0.hit) + num(hit0.read) > 0
         ? (num(hit0.hit) / (num(hit0.hit) + num(hit0.read))) * 100
-        : 100,
+        : null,
     tables: sizes.map((t) => ({
       schema: t.schemaname,
       table: t.relname,
@@ -319,7 +337,7 @@ export async function getDatabase() {
         seqScans: num(s.seq_scan),
         seqTupRead: num(s.seq_tup_read),
         idxScans: num(s.idx_scan),
-        suggestion: `CREATE INDEX ON ${s.relname} (<filter column>);`,
+        evidence: 'Sequential scans dominate; inspect query patterns before adding indexes.',
       })),
       unusedIndexes: unusedIdx.map((u) => ({
         schema: u.schemaname,
@@ -331,10 +349,10 @@ export async function getDatabase() {
       missingFkIndexes: fkMissing.map((f) => ({
         table: f.tbl,
         column: f.col,
-        suggestion: `CREATE INDEX ON ${f.tbl} (${f.col});`,
+        evidence: 'FK without a supporting index - joins and cascades pay a per-row lookup.',
       })),
     },
-    wraparound: wraparound.map((w) => ({
+    wraparound: (wraparound ?? []).map((w) => ({
       database: w.datname,
       xidAge: num(w.xid_age),
       maxAge: num(w.max_age),
@@ -392,7 +410,7 @@ export async function getQueues() {
 
 // ── /runtime ──
 export async function getRuntime() {
-  await flushTenantCosts();
+  /* 6.8: reads are side-effect free - GET never flushes telemetry. */
   return runtimeSnapshot();
 }
 
@@ -401,7 +419,7 @@ async function topTenants(take: number) {
   const rows = await prisma
     .$queryRawUnsafe<any[]>(
       `SELECT u."tenantId", SUM(u.quantity)::int AS calls
-    FROM "usage_records" u WHERE u."recordedAt" >= now() - interval '7 days' GROUP BY 1 ORDER BY calls DESC LIMIT $1`,
+    FROM "usage_records" u WHERE u.metric = 'api_calls' AND u."recordedAt" >= now() - interval '7 days' GROUP BY 1 ORDER BY calls DESC LIMIT $1`,
       take
     )
     .catch(() => []);
@@ -417,12 +435,18 @@ async function topTenants(take: number) {
     : [];
   const costMap = new Map(costs.map((c) => [c.tenantId, c]));
   const tMap = new Map(tenants.map((t) => [t.id, t]));
-  const totalCalls = rows.reduce((a, r) => a + num(r.calls), 0) || 1;
+  /* 6.7: share of the FULL filtered fleet, not just the returned top rows. */
+  const fleet = await prisma
+    .$queryRawUnsafe<any[]>(
+      `SELECT COALESCE(SUM(quantity),0)::float AS total FROM "usage_records" WHERE metric = 'api_calls' AND "recordedAt" >= now() - interval '7 days'`
+    )
+    .catch(() => [{ total: 0 }]);
+  const totalCalls = Math.max(num(fleet?.[0]?.total), 1);
   return rows.map((r) => ({
     tenantId: r.tenantId,
     name: tMap.get(r.tenantId)?.name ?? r.tenantId,
     slug: tMap.get(r.tenantId)?.slug,
-    plan: tMap.get(r.tenantId)?.plan ?? 'trial',
+    plan: tMap.get(r.tenantId)?.plan ?? null,
     apiCalls7d: num(r.calls),
     sharePct: (num(r.calls) / totalCalls) * 100,
     queryTimeMs: costMap.get(r.tenantId)?.totalTimeMs ?? 0,
@@ -465,7 +489,13 @@ function flatten(node: any): PlanNode {
     children: (node.Plans ?? []).map(flatten),
   };
 }
+/* 6.1: rate limit (10/min) for the FOUNDER-only plan endpoint. */
+const explainLog: number[] = [];
 export async function runExplain(raw: string) {
+  const nowTs = Date.now();
+  while (explainLog.length && nowTs - explainLog[0] > 60_000) explainLog.shift();
+  if (explainLog.length >= 10)
+    throw new AppError(429, 'Explain rate limit reached (10/min)', 'RATE_LIMITED');
   const query = raw
     .replace(/--[^\n]*$/gm, '')
     .trim()
@@ -475,16 +505,20 @@ export async function runExplain(raw: string) {
   if (!/^(select|with)\b/i.test(query)) throw new AppError(400, 'SELECT/WITH only', 'NOT_SELECT');
   if (FORBIDDEN.test(query))
     throw new AppError(400, 'Query contains a forbidden keyword', 'FORBIDDEN_STMT');
+  /* NON-EXECUTING plan: EXPLAIN without ANALYZE never runs the statement. */
   const res = await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '5s'`);
-    return tx.$queryRawUnsafe<any[]>(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${query}`);
+    await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '2s'`);
+    return tx.$queryRawUnsafe<any[]>(`EXPLAIN (FORMAT JSON) ${query}`);
   });
+  explainLog.push(nowTs);
   const payload = Array.isArray(res) ? res[0] : res;
   const plan = payload?.['QUERY PLAN']?.[0] ?? payload?.[0];
   if (!plan?.Plan) throw new AppError(500, 'Could not parse plan', 'PLAN_PARSE');
   return {
-    planningTimeMs: num(plan['Planning Time']),
-    executionTimeMs: num(plan['Execution Time']),
+    nonExecuting: true,
+    planningTimeMs: null,
+    executionTimeMs: null,
     plan: flatten(plan.Plan),
     warnings: [
       /Seq Scan/i.test(JSON.stringify(plan))
