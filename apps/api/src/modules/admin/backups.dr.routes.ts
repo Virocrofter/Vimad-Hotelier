@@ -213,6 +213,7 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
         '-p',
         c.port,
         '-Fc',
+        '--lock-wait-timeout=60000',
         '--no-owner',
         '--no-privileges',
       ];
