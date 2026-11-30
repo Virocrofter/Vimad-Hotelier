@@ -17,7 +17,7 @@ export async function recordCollectorRun(input: {
 }): Promise<void> {
   await prisma.$executeRawUnsafe(
     `INSERT INTO "profiler_collector_runs" (id, collector, "instanceId", status, "durationMs", error, records, "startedAt", "finishedAt")
-     VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, now() - make_interval(secs => $4/1000.0), now())`,
+     VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, now() - ($4 || ' milliseconds')::interval, now())`,
     input.collector,
     INSTANCE_ID,
     input.status,
@@ -76,7 +76,7 @@ export async function runRetentionSweep(): Promise<Record<string, number>> {
 export async function acquireLease(name: string, ttlMs: number): Promise<boolean> {
   const rows = (await prisma.$queryRawUnsafe(
     `INSERT INTO "profiler_collector_leases" (name, "instanceId", "expiresAt")
-     VALUES ($1, $2, now() + make_interval(secs => $3 / 1000.0))
+     VALUES ($1, $2, now() + ($3 || ' milliseconds')::interval)
      ON CONFLICT (name) DO UPDATE SET
        "instanceId" = EXCLUDED."instanceId",
        "expiresAt" = EXCLUDED."expiresAt"
@@ -104,7 +104,7 @@ export async function recentCollectorRuns(hours = 24): Promise<any[]> {
             max("finishedAt")::text AS "lastFinishedAt",
             max("durationMs")::int AS "lastDurationMs"
      FROM "profiler_collector_runs"
-     WHERE "startedAt" > now() - make_interval(hours => $1)
+     WHERE "startedAt" > now() - ($1 || ' hours')::interval
      GROUP BY collector, status ORDER BY collector, status`,
     hours
   )) as any[];

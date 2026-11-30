@@ -269,9 +269,9 @@ export function startProfilerCollection(opts: { snapshotFn?: () => Promise<unkno
   if (started) return;
   started = true;
 
-  void heartbeatInstance();
+  void heartbeatInstance().catch((e) => logger.warn({ err: e }, 'profiler heartbeat failed'));
   cron.schedule('*/1 * * * *', () => {
-    void heartbeatInstance().catch(() => {});
+    void heartbeatInstance().catch((e) => logger.warn({ err: e }, 'profiler heartbeat failed'));
   });
 
   cron.schedule('*/10 * * * * *', () => {
