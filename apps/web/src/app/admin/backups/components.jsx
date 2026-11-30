@@ -1,3 +1,4 @@
+import { useState } from 'react';
 /* apps/web/src/app/admin/backups/components.jsx */
 import {
   Database,
@@ -413,50 +414,103 @@ export function RetentionMatrix({ rows }) {
   );
 }
 
-export function TenantsTable({ tenants, onExport, busyId }) {
-  if (!tenants?.length) return null;
+export function TenantsTable({ tenants }) {
+  const [busyId, setBusyId] = useState(null);
+  if (!tenants?.length)
+    return (
+      <Card>
+        <CardContent style={{ padding: 24, textAlign: 'center', opacity: 0.7 }}>
+          No tenants yet.
+        </CardContent>
+      </Card>
+    );
+
+  const doExport = async (t) => {
+    setBusyId(t.id);
+    try {
+      const base = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
+      const token = (await import('../../../stores/authStores')).getAccessToken();
+      const post = await fetch(`${base}/admin/backups/tenants/${t.id}/export`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!post.ok) throw new Error('export failed: ' + post.status);
+      const { data } = await post.json();
+      const name = data?.file;
+      if (name) {
+        const dl = await fetch(
+          `${base}/admin/backups/tenant-exports/${encodeURIComponent(name)}/download`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (dl.ok) {
+          const blob = await dl.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      }
+      if (data?.s3) console.info('offsite copy:', data.s3);
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
-    <table className="bk-table">
-      <thead>
-        <tr>
-          <th>Hotel / Tenant</th>
-          <th>Plan</th>
-          <th>Properties</th>
-          <th>Guests</th>
-          <th>Reservations</th>
-          <th>Status</th>
-          <th style={{ textAlign: 'right' }}>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {tenants.map((t) => (
-          <tr key={t.id}>
-            <td>
-              <div style={{ fontWeight: 600 }}>{t.name}</div>
-              <div style={{ fontSize: 11, color: 'var(--muted-foreground,#a1a1aa)' }}>{t.slug}</div>
-            </td>
-            <td>
-              <span className="bk-chip info">{t.plan}</span>
-            </td>
-            <td>{t.properties}</td>
-            <td>{t.guests.toLocaleString()}</td>
-            <td>{t.reservations.toLocaleString()}</td>
-            <td>
-              <StatusChip status={t.status === 'active' ? 'active' : t.status} />
-            </td>
-            <td style={{ textAlign: 'right' }}>
-              <button
-                className="bk-btn bk-btn-soft"
-                style={{ padding: '7px 12px' }}
-                disabled={busyId === t.id}
-                onClick={() => onExport(t)}
-              >
-                {busyId === t.id ? <RefreshCw size={13} /> : <Download size={13} />} Export
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Building2 className="h-4 w-4" /> Hotel exports (logical, JSON)
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="sub">
+          Exports every table that belongs to one hotel (all tenantId tables - guests, reservations,
+          folios, payments, tasks, everything) as a tenant-scoped JSON document; a copy goes to S3
+          offsite when configured, and the file downloads straight to your machine. Local copies
+          purge after 30 days.
+        </p>
+        <table className="bk-table">
+          <thead>
+            <tr>
+              <th>Hotel</th>
+              <th>Plan</th>
+              <th>Properties</th>
+              <th>Guests</th>
+              <th>Reservations</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {tenants.map((t) => (
+              <tr key={t.id}>
+                <td>
+                  <div style={{ fontWeight: 600 }}>{t.name}</div>
+                  <div className="sub">{t.slug}</div>
+                </td>
+                <td>{t.plan}</td>
+                <td className="num">{t.properties}</td>
+                <td className="num">{t.guests}</td>
+                <td className="num">{t.reservations}</td>
+                <td style={{ textAlign: 'right' }}>
+                  <button
+                    className="bk-btn bk-btn-soft"
+                    disabled={busyId === t.id}
+                    onClick={() => doExport(t)}
+                  >
+                    <Download size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
+                    {busyId === t.id ? 'Exporting…' : 'Export'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
   );
 }
