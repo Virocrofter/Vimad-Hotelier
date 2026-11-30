@@ -87,7 +87,7 @@ export function pushSpanSample(s: {
 }
 
 export async function flushSamples(): Promise<number> {
-  if (flushing || buf.length === 0) return 0;
+  if (flushing || (buf.length === 0 && spanBuf.length === 0)) return 0;
   flushing = true;
   const batch = buf.splice(0, FLUSH_BATCH);
   try {
