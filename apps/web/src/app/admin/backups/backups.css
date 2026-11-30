@@ -283,16 +283,6 @@
   border-radius: 99px;
   background: var(--bk-grad);
   transition: width 0.5s ease;
-  animation: bk-shimmer 2s infinite linear;
-  background-size: 200% 100%;
-}
-@keyframes bk-shimmer {
-  0% {
-    background-position: 0% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
 }
 
 .bk-coverage-bar {
