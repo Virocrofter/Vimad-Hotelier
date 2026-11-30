@@ -17,3 +17,7 @@ export const getProfilerTraces = (limit = 50) => apiGet(`/admin/profiler/traces?
 export const getProfilerTrace = (id: string) =>
   apiGet(`/admin/profiler/traces/lookup?id=${encodeURIComponent(id)}`);
 export const getProfilerCollectorHealth = () => apiGet('/admin/profiler/collector-health');
+
+export const getProfilerEndpointsWindow = (range = 24) =>
+  apiGet(`/admin/profiler/endpoints-window?range=${range}`);
+export const getProfilerQueryWindowStats = () => apiGet('/admin/profiler/queries-window');
