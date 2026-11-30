@@ -112,7 +112,11 @@ function pg(
       stdio,
     });
   }
-  child.stderr?.resume();
+  let errTail = '';
+  child.stderr?.on('data', (d) => {
+    errTail = (errTail + d.toString()).slice(-2000);
+  });
+  (child as any).__stderrTail = () => errTail;
   return child;
 }
 
@@ -233,7 +237,7 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
         '--no-privileges',
       ];
       if (type === 'schema') args.push('--schema-only');
-      if (opts.tables?.length) for (const t of opts.tables) args.push('-t', t);
+      if (opts.tables?.length) for (const t of opts.tables) args.push('-t', `"${t}"`);
       args.push(c.db);
       bk('DUMP resolving pg binary');
       // Docker Desktop's relay stalls when Node drains the child through a
@@ -269,7 +273,8 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
         dump.on('exit', done);
         dump.on('error', () => done(null));
       });
-      if (code !== 0) throw new Error(`pg_dump exited ${code}`);
+      if (code !== 0)
+        throw new Error(`pg_dump exited ${code}: ${(dump as any).__stderrTail?.() ?? ''}`.trim());
       await pipeline(createReadStream(rawPath), createGzip(), createWriteStream(gzPath));
       bk('DUMP gzipped');
 
