@@ -339,9 +339,18 @@ async function restoreIntoScratch(
   });
 
   try {
+    // Backups are stored gzip-compressed; pg_restore needs the raw archive.
+    let restoreFile = file;
+    let gunzipped: string | null = null;
+    if (file.endsWith('.gz')) {
+      const { createGunzip } = await import('node:zlib');
+      gunzipped = `${file}.restore-tmp`;
+      await pipeline(createReadStream(file), createGunzip(), createWriteStream(gunzipped));
+      restoreFile = gunzipped;
+    }
     // The container cannot see host file paths, and Node pipes through
     // docker exec stall: feed the dump via stdin fd instead (-i + fd).
-    const dumpFd = openSync(file, 'r');
+    const dumpFd = openSync(restoreFile, 'r');
     let restore: ReturnType<typeof spawn>;
     try {
       restore = pg(
@@ -365,6 +374,7 @@ async function restoreIntoScratch(
       closeSync(dumpFd);
     }
     const rcode = await new Promise<number | null>((res) => restore.on('close', res));
+    if (gunzipped) await unlink(gunzipped).catch(() => {});
     checks.push({
       check: 'pg_restore exits cleanly',
       passed: rcode === 0,
