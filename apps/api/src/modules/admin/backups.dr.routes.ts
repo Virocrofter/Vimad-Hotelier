@@ -32,6 +32,12 @@ import { requireAdminRole } from './admin.middleware.js';
 export const backupsDrRouter = Router();
 import { appendFileSync } from 'node:fs';
 const bk = (s: string) => {
+  // Diagnostics are opt-in now that the subsystem is proven. Set
+  // BACKUP_DEBUG=1 to get step markers in /tmp/bk-debug.log + logs.
+  if (process.env.BACKUP_DEBUG !== '1') {
+    logger.debug('BK-' + s);
+    return;
+  }
   appendFileSync('/tmp/bk-debug.log', new Date().toISOString() + ' BK-' + s + '\n');
   logger.info('BK-' + s);
 };
@@ -370,6 +376,9 @@ async function restoreIntoScratch(
     const dumpFd = openSync(restoreFile, 'r');
     let restore: ReturnType<typeof spawn>;
     try {
+      // Verify structure + data only: subset archives carry FK constraints
+      // that reference tables outside the dump and would fail post-data.
+      // Full production restores (manual promote) keep every section.
       restore = pg(
         'pg_restore',
         [
@@ -383,6 +392,8 @@ async function restoreIntoScratch(
           scratchDb,
           '--no-owner',
           '--no-privileges',
+          '--section=pre-data',
+          '--section=data',
         ],
         {},
         { stdin: dumpFd }
@@ -404,7 +415,7 @@ async function restoreIntoScratch(
     const covered: string[] = [];
     try {
       const listFdOut = openSync(listPath, 'w');
-      const listFdIn = openSync(file, 'r');
+      const listFdIn = openSync(restoreFile, 'r');
       let lister: ReturnType<typeof spawn>;
       try {
         lister = pg('pg_restore', ['-l'], {}, { stdin: listFdIn, stdout: listFdOut });
@@ -1166,10 +1177,36 @@ backupsDrRouter.get(
         res.status(409).json({ error: 'backup not completed' });
         return;
       }
-      if (!existsSync(b.destination as string)) {
-        res.status(410).json({
-          error: 'file not on local storage (S3-hosted). Use the S3 console with audit trail.',
+      if ((b.destination as string).startsWith('s3://')) {
+        const { S3Client, GetObjectCommand } = await import('@aws-sdk/client-s3');
+        const { NodeHttpHandler } = await import('@smithy/node-http-handler');
+        const s3 = new S3Client({
+          region: process.env.S3_REGION || process.env.AWS_REGION || 'af-south-1',
+          requestHandler: new NodeHttpHandler({
+            connectionTimeout: 30_000,
+            socketTimeout: 180_000,
+            requestTimeout: 600_000,
+          }),
+          maxAttempts: 5,
         });
+        const key = (b.destination as string).slice(`s3://${process.env.BACKUP_S3_BUCKET}/`.length);
+        const got = await s3.send(
+          new GetObjectCommand({ Bucket: process.env.BACKUP_S3_BUCKET!, Key: key })
+        );
+        await audit(
+          req,
+          'backup_download',
+          'backup_run',
+          b.id as string,
+          `Downloaded ${path.basename(key)} from S3 (${Number(b.sizeBytes)} bytes)`
+        );
+        res.setHeader('Content-Disposition', `attachment; filename="${path.basename(key)}"`);
+        const { Readable } = await import('node:stream');
+        Readable.fromWeb(got.Body as any).pipe(res);
+        return;
+      }
+      if (!existsSync(b.destination as string)) {
+        res.status(410).json({ error: 'file not found in local storage' });
         return;
       }
       await audit(

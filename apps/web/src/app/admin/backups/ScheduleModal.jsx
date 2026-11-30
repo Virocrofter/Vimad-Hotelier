@@ -10,6 +10,7 @@ export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }
   const [cron, setCron] = useState('0 2 * * *');
   const [retention, setRetention] = useState(30);
   const [isActive, setIsActive] = useState(true);
+  const [storage, setStorage] = useState('s3');
   const [tables, setTables] = useState([]);
   useEffect(() => {
     if (open) {
@@ -19,6 +20,7 @@ export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }
       setCron(editing?.cron ?? '0 2 * * *');
       setRetention(editing?.retentionDays ?? 30);
       setIsActive(editing?.isActive ?? true);
+      setStorage(editing?.storage ?? 's3');
       setTables(Array.isArray(editing?.tables) ? editing.tables : []);
     }
   }, [open, editing]);
@@ -32,6 +34,7 @@ export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }
         cron,
         retentionDays: Number(retention) || 30,
         isActive,
+        storage,
         tables: type === 'incremental' ? tables : [],
       },
       editing?.id
@@ -62,7 +65,7 @@ export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }
               placeholder="Nightly full backup"
             />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
             <div className="bk-field">
               <label>Type</label>
               <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -79,6 +82,13 @@ export default function ScheduleModal({ open, onClose, onSubmit, busy, editing }
                 value={retention}
                 onChange={(e) => setRetention(e.target.value)}
               />
+            </div>
+            <div className="bk-field">
+              <label>Storage</label>
+              <select value={storage} onChange={(e) => setStorage(e.target.value)}>
+                <option value="s3">Cloud (S3)</option>
+                <option value="local">Local file</option>
+              </select>
             </div>
           </div>
           {type === 'incremental' && <TablePicker selected={tables} onChange={setTables} />}
