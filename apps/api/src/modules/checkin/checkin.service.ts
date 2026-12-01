@@ -4,6 +4,11 @@ import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { putFile, getSignedDownloadUrl } from '../../common/storage.js';
 import { fireTrigger } from '../automations/automation.service.js';
+import { env } from '../../common/env.js';
+import { initializeTransaction, verifyTransaction } from '../../common/paystack.js';
+import { getTenantPaystackCredentials } from '../../common/tenant-paystack.js';
+import { withPaystackCredentials } from '../../common/paystack.js';
+import { postPaymentToFolio } from '../payments/payments.service.js';
 
 const sod = (d: Date) => {
   const x = new Date(d);
@@ -100,30 +105,50 @@ export async function createDeposit(tenantId: string, sessionId: string, amount?
   const s = await loadSession(tenantId, sessionId);
   if (s.status !== 'signed')
     throw new AppError(409, 'sign the registration card first', 'NOT_READY');
-  if (s.depositReference)
-    return {
-      hostedUrl: 'https://paystack.com/pay/' + s.depositReference,
-      reference: s.depositReference,
-      already: true,
-    };
   const amt = Math.max(50, Math.min(50000, Number(amount ?? 500)));
-  const reference = 'DEP-' + Math.random().toString(36).slice(2, 10).toUpperCase();
-  const due = new Date();
-  due.setDate(due.getDate() + 3);
-  await prisma.paymentRequest.create({
-    data: {
-      tenantId,
-      reservationId: s.reservationId,
-      guestId: s.guestId,
-      reference,
-      amountMinor: Math.round(amt * 100),
-      currency: 'ZAR',
-      status: 'pending',
-      description: 'Online check-in deposit',
-      depositPercent: 100,
-      dueDate: due,
-    },
+  const reference =
+    s.depositReference ?? 'DEP-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+  let pr = await prisma.paymentRequest.findFirst({ where: { tenantId, reference } });
+  if (!pr) {
+    const due = new Date();
+    due.setDate(due.getDate() + 3);
+    pr = await prisma.paymentRequest.create({
+      data: {
+        tenantId,
+        reservationId: s.reservationId,
+        guestId: s.guestId,
+        reference,
+        amountMinor: Math.round(amt * 100),
+        currency: 'ZAR',
+        status: 'pending',
+        description: 'Online check-in deposit',
+        depositPercent: 100,
+        dueDate: due,
+      },
+    });
+  }
+  const reservation = await prisma.reservation.findFirstOrThrow({
+    where: { id: s.reservationId },
+    include: { guest: true },
   });
+  // Batch-1 P0: real hosted initialization through the shared paystack funnel
+  // (tenant-scoped credentials; the reference is the idempotency anchor).
+  const creds = await getTenantPaystackCredentials(tenantId);
+  const checkout = await withPaystackCredentials(creds, () =>
+    initializeTransaction({
+      email: reservation.guest.email ?? `guest+${s.id}@vimad.local`,
+      amountMinor: pr.amountMinor,
+      currency: pr.currency,
+      reference,
+      callbackUrl: `${env.WEB_URL.replace(/\/$/, '')}/guest-portal/check-in/online`,
+      metadata: {
+        tenantId,
+        kind: 'checkin-deposit',
+        sessionId: s.id,
+        reservationId: s.reservationId,
+      },
+    })
+  );
   await prisma.guestCheckinSession.update({
     where: { id: s.id },
     data: {
@@ -133,18 +158,48 @@ export async function createDeposit(tenantId: string, sessionId: string, amount?
       status: 'deposit_pending',
     },
   });
-  return { hostedUrl: 'https://paystack.com/pay/' + reference, reference };
+  return { hostedUrl: checkout.authorization_url, reference };
 }
 
-/* Webhook-shaped: the real Paystack callback lands here and marks the deposit paid. */
+/* Batch-1 P0: settlement authority is SERVER-SIDE provider verification.
+ * The guest may *ask* us to confirm (return page / "I've paid" poll), but the
+ * proof is Paystack's verify endpoint + exact amount/currency/reference match,
+ * a compare-and-set paid claim, and a single folio posting through the shared
+ * writer. A guest assertion can never mark a deposit paid. */
 export async function confirmDeposit(tenantId: string, reference: string) {
   const pr = await prisma.paymentRequest.findFirst({ where: { tenantId, reference } });
   if (!pr) throw new AppError(404, 'Payment request not found', 'NOT_FOUND');
   if (pr.status === 'paid') return { confirmed: true, already: true };
-  await prisma.paymentRequest.update({
-    where: { id: pr.id },
+
+  const creds = await getTenantPaystackCredentials(tenantId);
+  const tx = await withPaystackCredentials(creds, () => verifyTransaction(reference));
+  const currencyOk = (tx.currency ?? pr.currency) === pr.currency;
+  if (tx.status !== 'success' || tx.amount !== pr.amountMinor || !currencyOk) {
+    throw new AppError(
+      409,
+      'Payment could not be verified with the provider (status/amount/currency mismatch)',
+      'NOT_VERIFIED'
+    );
+  }
+
+  const claim = await prisma.paymentRequest.updateMany({
+    where: { id: pr.id, status: { not: 'paid' } },
     data: { status: 'paid', paidAt: new Date() },
   });
+  if (claim.count === 0) return { confirmed: true, already: true };
+
+  const payment = await prisma.payment.create({
+    data: {
+      tenantId,
+      reservationId: pr.reservationId,
+      reference,
+      amountMinor: pr.amountMinor,
+      currency: pr.currency,
+      type: 'deposit',
+      status: 'success',
+    },
+  });
+  await postPaymentToFolio(payment.id);
   await prisma.guestCheckinSession.updateMany({
     where: { tenantId, depositReference: reference },
     data: { depositRequired: false, status: 'signed' },
