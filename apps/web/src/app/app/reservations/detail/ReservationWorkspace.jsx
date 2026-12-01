@@ -59,9 +59,9 @@ const STATUS = {
 const money = (amount, currency = 'ZAR') => formatMoney(amount, currency);
 const day = (d) => (d ?? '').slice(0, 10);
 
-function Section({ icon: Icon, title, children, right }) {
+function Section({ icon: Icon, title, children, right, id }) {
   return (
-    <section className="rounded-xl border border-border bg-surface">
+    <section id={id} className="rounded-xl border border-border bg-surface">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
           <Icon className="h-4 w-4 text-secondary" /> {title}
@@ -166,7 +166,7 @@ function DateChangePreview({ d, onSaved }) {
 
 // 4.5 — group rooming list: sibling reservations of the same block
 // (guest, room, status, balance). Renders nothing for non-group stays.
-function GroupSection({ groupId, currency }) {
+function GroupSection({ groupId, currency, id }) {
   const [group, setGroup] = useState(null);
   useEffect(() => {
     if (!groupId) return;
@@ -179,6 +179,7 @@ function GroupSection({ groupId, currency }) {
   const members = group.reservations ?? group.members ?? [];
   return (
     <Section
+      id={id}
       icon={Users}
       title={'Group — ' + (group.name ?? 'block')}
       right={
@@ -214,7 +215,7 @@ function GroupSection({ groupId, currency }) {
 
 // 4.4 — reservation document repository: list, upload (base64 -> putFile),
 // and the signature workflow (pending -> signed, with deadlines).
-function DocumentsSection({ reservationId }) {
+function DocumentsSection({ reservationId, id }) {
   const [docs, setDocs] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -277,6 +278,7 @@ function DocumentsSection({ reservationId }) {
 
   return (
     <Section
+      id={id}
       icon={FileText}
       title="Documents"
       right={<span className="text-xs text-text-muted">{docs?.length ?? 0} files</span>}
@@ -430,6 +432,7 @@ export default function ReservationWorkspace({ reservationId }) {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [addItemOpen, setAddItemOpen] = useState(false);
+  const [tab, setTab] = useState('ws-guests');
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: ['reservations', 'workspace', reservationId] });
 
@@ -611,10 +614,38 @@ export default function ReservationWorkspace({ reservationId }) {
         </div>
       )}
 
+      <nav className="sticky top-14 z-10 flex flex-wrap gap-1 rounded-xl border border-border bg-surface px-2 py-1.5">
+        {[
+          ['Guests & stay', 'ws-guests'],
+          ['Folio & payments', 'ws-folio'],
+          ['Messages', 'ws-messages'],
+          ['Group', 'ws-group'],
+          ['Documents', 'ws-docs'],
+          ['Timeline', 'ws-history'],
+        ].map(([label, id]) => (
+          <button
+            key={id}
+            onClick={() => {
+              setTab(id);
+              document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className={cn(
+              'rounded-md px-3 py-1.5 text-xs font-medium',
+              tab === id
+                ? 'bg-primary text-primary-foreground'
+                : 'text-text-secondary hover:bg-surface-elevated'
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       <DateChangePreview d={d} onSaved={invalidate} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section
+          id="ws-guests"
           icon={User}
           title="Guests"
           right={<span className="text-xs text-text-muted">{1 + d.companions.length}</span>}
@@ -667,6 +698,7 @@ export default function ReservationWorkspace({ reservationId }) {
         </Section>
 
         <Section
+          id="ws-folio"
           icon={CreditCard}
           title="Folio & payments"
           right={
@@ -742,6 +774,7 @@ export default function ReservationWorkspace({ reservationId }) {
         </Section>
 
         <Section
+          id="ws-messages"
           icon={MessageSquare}
           title="Messages"
           right={
@@ -782,7 +815,7 @@ export default function ReservationWorkspace({ reservationId }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section icon={CalendarDays} title="Traces & flags">
+        <Section id="ws-traces" icon={CalendarDays} title="Traces & flags">
           {d.traces.length === 0 ? (
             <p className="text-xs text-text-muted">No traces.</p>
           ) : (
@@ -793,11 +826,11 @@ export default function ReservationWorkspace({ reservationId }) {
             ))
           )}
         </Section>
-        <GroupSection groupId={h.groupId} currency={d.preview.currency} />
+        <GroupSection id="ws-group" groupId={h.groupId} currency={d.preview.currency} />
 
-        <DocumentsSection reservationId={reservationId} />
+        <DocumentsSection id="ws-docs" reservationId={reservationId} />
 
-        <Section icon={History} title="Timeline / audit">
+        <Section id="ws-history" icon={History} title="Timeline / audit">
           {d.timeline.length === 0 ? (
             <p className="text-xs text-text-muted">No recorded changes.</p>
           ) : (
