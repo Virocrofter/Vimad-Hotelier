@@ -100,6 +100,7 @@ import { nightAuditRouter } from './modules/night-audit/night-audit.routes.js';
 import { smsRouter } from './modules/sms/sms.routes.js';
 import { guestPortalRouter } from './modules/guest-portal/guest-portal.routes.js';
 import { guestCheckinRouter } from './modules/checkin/checkin.guest.routes.js';
+import { guestCheckinRouter } from './modules/checkin/checkin.guest.routes.js';
 import { guestPortalMyStaysRouter } from './modules/guest-portal/my-stays.routes.js';
 import { guestBookingRouter } from './modules/guest-portal/guest-booking.routes.js';
 import { guestBillingRouter } from './modules/guest-portal/guest-billing.routes.js';
@@ -513,6 +514,9 @@ async function bootstrap() {
   // [SUPPORT] Guest-facing support tickets (portal-token auth, path-scoped).
   // MUST mount BEFORE /v1/guest-portal — the main portal router would intercept.
   app.use('/v1/guest-portal/support', ticketsGuestRouter);
+  // [CHECKIN] Online check-in sessions (portal-token auth) — mounted before the
+  // main portal router; its paths (/start, /sessions/*, /deposit/*) don't overlap.
+  app.use('/v1/guest-portal/checkin', guestCheckinRouter);
   // [CHECKIN] Online check-in sessions (portal-token auth) — mounted before the
   // main portal router; its paths (/start, /sessions/*, /deposit/*) don't overlap.
   app.use('/v1/guest-portal/checkin', guestCheckinRouter);
