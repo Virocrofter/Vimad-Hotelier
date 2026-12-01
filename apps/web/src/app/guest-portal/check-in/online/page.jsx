@@ -148,7 +148,7 @@ export default function OnlineCheckinPage() {
       setDeposit(d);
     });
 
-  const simulatePaid = () =>
+  const verifyDeposit = () =>
     run(async () => {
       await api('/guest-portal/checkin/deposit/confirm', {
         method: 'POST',
@@ -309,7 +309,8 @@ export default function OnlineCheckinPage() {
             {deposit && !deposit.paid && (
               <div className="space-y-2 rounded border border-border p-3 text-sm">
                 <p className="text-text-primary">
-                  Pay via the hosted link, then confirm here (demo simulates the Paystack callback):
+                  Pay through the secure hosted link, then come back and press verify — we confirm
+                  the payment directly with the provider before marking it settled:
                 </p>
                 <a
                   className="block break-all text-secondary underline"
@@ -319,8 +320,8 @@ export default function OnlineCheckinPage() {
                 >
                   {deposit.hostedUrl}
                 </a>
-                <Button size="sm" variant="secondary" onClick={simulatePaid} disabled={busy}>
-                  I've paid — confirm deposit
+                <Button size="sm" variant="secondary" onClick={verifyDeposit} disabled={busy}>
+                  I've paid — verify deposit
                 </Button>
               </div>
             )}
