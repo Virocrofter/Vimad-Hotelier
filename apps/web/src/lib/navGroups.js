@@ -23,6 +23,7 @@ import {
   Users,
   Store,
   Settings,
+  UtensilsCrossed,
 } from 'lucide-react';
 
 export const NAV_GROUPS = [
@@ -56,6 +57,18 @@ export const NAV_GROUPS = [
       { label: 'Night Audit', to: '/app/night-audit' },
       { label: 'Logbook', to: '/app/logbook' },
       // Logbook lands here with its engine (master plan Phase 6)
+    ],
+  },
+  {
+    key: 'food-beverage',
+    label: 'Food & Beverage',
+    icon: UtensilsCrossed,
+    items: [
+      { label: 'Orders', to: '/app/fnb' },
+      { label: 'Floor Plan', to: '/app/floor' },
+      { label: 'Till', to: '/app/till' },
+      { label: 'Kitchen', to: '/app/kds' },
+      { label: 'Stock & Recipes', to: '/app/stock' },
     ],
   },
   {
