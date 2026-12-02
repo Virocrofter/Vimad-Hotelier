@@ -216,17 +216,25 @@ export default function TillPage() {
                       </span>
                       <button
                         title={i.comped ? 'Reverse comp' : 'Comp this item'}
-                        onClick={() =>
+                        onClick={() => {
+                          if (i.comped) {
+                            act(
+                              () => apiClient.post(`/till/items/${i.id}/reverse-comp`),
+                              'Comp reversed'
+                            );
+                            return;
+                          }
+                          // Cancel must ABORT the comp, never default it.
+                          const reason = window.prompt('Comp reason?');
+                          if (reason === null) return;
                           act(
                             () =>
-                              i.comped
-                                ? apiClient.post(`/till/items/${i.id}/reverse-comp`)
-                                : apiClient.post(`/till/items/${i.id}/comp`, {
-                                    reason: window.prompt('Comp reason?') ?? 'Staff comp',
-                                  }),
-                            i.comped ? 'Comp reversed' : 'Item comped'
-                          )
-                        }
+                              apiClient.post(`/till/items/${i.id}/comp`, {
+                                reason: reason.trim() || 'Staff comp',
+                              }),
+                            'Item comped'
+                          );
+                        }}
                         className="rounded border border-border p-1 text-text-muted hover:text-text-primary"
                       >
                         {i.comped ? (
