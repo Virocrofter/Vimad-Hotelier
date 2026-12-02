@@ -36,7 +36,6 @@ import {
   RoomBoard,
 } from './components';
 import {
-  AttentionStrip,
   TodayStrip,
   TasksMiniBoard,
   UnsettledDepartures,
@@ -116,11 +115,28 @@ function AppDashboardV1() {
 
   // D1.2 — dismissal persists per business date.
   const [tick, setTick] = useState(0);
-  const alertsList = useMemo(
-    () => filterDismissed(alerts.data ?? [], businessDate),
+  // §7.1: ONE alert surface. Ops exceptions join the dashboard alert stream
+  // (mapped to the alert shape, `ops:`-prefixed ids keep dismissal unique) —
+  // no second strip repeating the same conditions.
+  const alertsList = useMemo(() => {
+    const fromOps = (ops.data?.exceptions ?? []).map((e) => ({
+      id: `ops:${e.id}`,
+      severity: e.severity,
+      title: e.title,
+      message: e.detail,
+      source: 'ops',
+      actionUrl:
+        e.taskId != null
+          ? `/app/tasks?focus=${e.taskId}`
+          : e.entityType === 'reservation' && e.entityId
+            ? `/app/reservations/detail?id=${e.entityId}`
+            : null,
+      timestamp: null,
+      acknowledged: false,
+    }));
+    return filterDismissed([...(alerts.data ?? []), ...fromOps], businessDate);
     // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/memo-dependencies -- tick drives the refresh
-    [alerts.data, businessDate, tick]
-  );
+  }, [alerts.data, ops.data, businessDate, tick]);
 
   const dismiss = (id) => {
     dismissAlert(id, businessDate);
@@ -363,10 +379,7 @@ function AppDashboardV1() {
         )}
       </div>
 
-      {/* Today strip */}
-      {ops.data?.exceptions && (
-        <AttentionStrip exceptions={ops.data.exceptions} loading={ops.isLoading} />
-      )}
+      {/* Today strip (glance row — alerts live in the single AlertsPanel) */}
       <TodayStrip ops={ops.data} loading={ops.isLoading} />
 
       {/* Ops core: arrivals + departures */}
