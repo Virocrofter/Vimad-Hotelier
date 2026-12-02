@@ -45,7 +45,8 @@ export async function sweepAutoDepositCaptures(now = new Date()): Promise<number
 
       // One auto-capture per reservation ever (idempotencyKey is unique).
       const idempotencyKey = `auto-deposit-${r.id}`;
-      if (await prisma.payment.findUnique({ where: { idempotencyKey } })) continue;
+      if (await prisma.payment.findFirst({ where: { tenantId: prop.tenantId, idempotencyKey } }))
+        continue;
 
       const method = await prisma.guestPaymentMethod.findFirst({
         where: { tenantId: prop.tenantId, guestId: r.guestId, isActive: true, reusable: true },

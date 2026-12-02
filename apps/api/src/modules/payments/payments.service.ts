@@ -1,5 +1,6 @@
 import { isDemoTenantId } from '../../common/demo-guard.js';
 /* apps/api/src/modules/payments/payments.service.ts */
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../common/prisma.js';
@@ -269,6 +270,45 @@ function applyTxSuccess(
   });
 }
 
+// [P0] Tenant-safe idempotency (handoff §8.2): the key is scoped by tenant and
+// paired with a canonical fingerprint of the request payload. Same key + same
+// fingerprint replays the original result; same key + different fingerprint is
+// a 409; the same key in another tenant is invisible. Legacy rows with a NULL
+// fingerprint replay as same-payload (pre-migration behavior preserved).
+export function canonicalFingerprint(kind: string, payload: Record<string, unknown>): string {
+  const stable = Object.keys(payload)
+    .filter((k) => payload[k] !== undefined)
+    .sort()
+    .reduce<Record<string, unknown>>((acc, k) => {
+      acc[k] = payload[k] ?? null;
+      return acc;
+    }, {});
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify({ kind, ...stable }))
+    .digest('hex');
+}
+
+export async function claimIdempotentPayment(
+  tenantId: string,
+  idempotencyKey: string,
+  fingerprint: string
+): Promise<{ existing: any | null }> {
+  const existing = await prisma.payment.findFirst({ where: { tenantId, idempotencyKey } });
+  if (
+    existing &&
+    existing.idempotencyFingerprint &&
+    existing.idempotencyFingerprint !== fingerprint
+  ) {
+    throw new AppError(
+      409,
+      'Idempotency key was already used with a different payload',
+      'IDEMPOTENCY_CONFLICT'
+    );
+  }
+  return { existing };
+}
+
 // ─── Initialize (hosted checkout) ───
 
 export async function initializePayment(
@@ -289,10 +329,16 @@ export async function initializePayment(
     if (!guest) throw new AppError(404, 'Guest not found', 'NOT_FOUND');
   }
 
-  // Idempotency: same key returns the existing pending payment + checkout URL.
-  const existing = await prisma.payment.findUnique({
-    where: { idempotencyKey: input.idempotencyKey },
+  const fingerprint = canonicalFingerprint('init', {
+    amountMinor: input.amountMinor,
+    currency: env.PAYSTACK_CURRENCY,
+    reservationId: input.reservationId ?? null,
+    folioId: input.folioId ?? null,
+    guestId: input.guestId ?? null,
+    type: input.type,
+    email: input.email,
   });
+  const { existing } = await claimIdempotentPayment(tenantId, input.idempotencyKey, fingerprint);
   if (existing) {
     return {
       reference: existing.reference,
@@ -326,6 +372,7 @@ export async function initializePayment(
       type: input.type,
       status: 'pending',
       idempotencyKey: input.idempotencyKey,
+      idempotencyFingerprint: fingerprint,
       createdById: userId,
       metadata: { authorizationUrl: checkout.authorization_url, ...input.metadata },
     },
@@ -350,15 +397,6 @@ export async function verifyPaymentByReference(tenantId: string, reference: stri
     return prisma.payment.findUnique({ where: { id: payment.id } });
   }
 
-  if (txData.status === 'failed') {
-    void fireTrigger(tenantId, 'payment.failed', {
-      paymentId: payment.id,
-      reference: payment.reference,
-      amountMinor: payment.amountMinor,
-      reservationId: payment.reservationId,
-      failureReason: txData.gateway_response ?? txData.message ?? 'verification failed',
-    }).catch(() => undefined);
-  }
   if (txData.status === 'failed') {
     void fireTrigger(tenantId, 'payment.failed', {
       paymentId: payment.id,
@@ -393,9 +431,15 @@ export async function chargeSavedCard(
     throw new AppError(409, 'This card is not reusable (one-time token)', 'CARD_NOT_REUSABLE');
   }
 
-  const existing = await prisma.payment.findUnique({
-    where: { idempotencyKey: input.idempotencyKey },
+  const fingerprint = canonicalFingerprint('charge', {
+    amountMinor: input.amountMinor,
+    currency: env.PAYSTACK_CURRENCY,
+    reservationId: input.reservationId ?? null,
+    folioId: input.folioId ?? null,
+    paymentMethodId: input.paymentMethodId,
+    type: input.type,
   });
+  const { existing } = await claimIdempotentPayment(tenantId, input.idempotencyKey, fingerprint);
   if (existing) return existing;
 
   const reference = newReference();
@@ -411,6 +455,7 @@ export async function chargeSavedCard(
       type: input.type,
       status: 'pending',
       idempotencyKey: input.idempotencyKey,
+      idempotencyFingerprint: fingerprint,
       createdById: userId,
     },
   });
@@ -508,9 +553,15 @@ export async function recordVccCharge(
   userId: string,
   input: z.infer<typeof vccChargeSchema>
 ) {
-  const existing = await prisma.payment.findUnique({
-    where: { idempotencyKey: input.idempotencyKey },
+  const fingerprint = canonicalFingerprint('vcc', {
+    amountMinor: input.amountMinor,
+    currency: input.currency,
+    reservationId: input.reservationId ?? null,
+    folioId: input.folioId ?? null,
+    ota: input.ota,
+    cardLast4: input.cardLast4,
   });
+  const { existing } = await claimIdempotentPayment(tenantId, input.idempotencyKey, fingerprint);
   if (existing) return existing;
 
   const reference = newReference('VCC');
@@ -529,6 +580,7 @@ export async function recordVccCharge(
       cardLast4: input.cardLast4,
       cardBrand: `${input.ota.toUpperCase()} VCC`,
       idempotencyKey: input.idempotencyKey,
+      idempotencyFingerprint: fingerprint,
       createdById: userId,
       metadata: {
         ota: input.ota,

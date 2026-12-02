@@ -1238,7 +1238,7 @@ model Payment {
 
   type           String
   status         String          @default("pending")
-  idempotencyKey String?         @unique
+  idempotencyKey String?
   failureReason  String?
   metadata       Json?
   postedToFolio  Boolean         @default(false)
@@ -1246,9 +1246,11 @@ model Payment {
   createdById    String?
   paymentRequest PaymentRequest?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  idempotencyFingerprint String?
 
+  @@unique([tenantId, idempotencyKey])
   @@index([tenantId, createdAt])
   @@index([tenantId, status, type])
   @@index([reservationId])

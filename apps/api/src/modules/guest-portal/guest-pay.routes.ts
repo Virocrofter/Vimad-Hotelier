@@ -19,7 +19,11 @@ import { AppError } from '../../common/errors.js';
 import { logger } from '../../common/logger.js';
 import { resolveToken } from './guest-portal.service.js';
 import { initializeTransaction, verifyTransaction, newReference } from '../../common/paystack.js';
-import { postPaymentToFolio } from '../payments/payments.service.js';
+import {
+  postPaymentToFolio,
+  canonicalFingerprint,
+  claimIdempotentPayment,
+} from '../payments/payments.service.js';
 
 export const guestPayRouter = Router();
 
@@ -108,10 +112,19 @@ guestPayRouter.post(
       }
     }
 
-    // Idempotency — same key returns the existing checkout session.
-    const existing = await prisma.payment.findUnique({
-      where: { idempotencyKey: input.idempotencyKey },
+    const fingerprint = canonicalFingerprint('guestpay', {
+      amountMinor,
+      currency: env.PAYSTACK_CURRENCY,
+      reservationId: reservation.id,
+      folioId,
+      paymentRequestId,
+      type,
     });
+    const { existing } = await claimIdempotentPayment(
+      reservation.tenantId,
+      input.idempotencyKey,
+      fingerprint
+    );
     if (existing) {
       return ok(res, {
         reference: existing.reference,
@@ -155,6 +168,7 @@ guestPayRouter.post(
         type,
         status: 'pending',
         idempotencyKey: input.idempotencyKey,
+        idempotencyFingerprint: fingerprint,
         metadata: {
           authorizationUrl: checkout.authorization_url,
           source: 'guest_portal',
