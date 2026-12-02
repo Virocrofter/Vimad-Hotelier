@@ -117,7 +117,9 @@ export async function resolveToken(token: string) {
     where: { id: payload.reservationId, tenantId: payload.tenantId },
     include: {
       guest: true,
-      property: { select: { id: true, name: true } },
+      property: {
+        select: { id: true, name: true, address: true, popiaInformationOfficerEmail: true },
+      },
       roomType: { select: { name: true } },
       stays: {
         include: { room: { select: { id: true, number: true } } },
@@ -355,6 +357,11 @@ export async function getStayDetails(token: string) {
     status: reservation.status,
     confirmationNumber: reservation.confirmationNumber,
     propertyName: reservation.property.name,
+    propertyContact: {
+      phone: (reservation.property as { phone?: string | null }).phone ?? null,
+      email: (reservation.property as { email?: string | null }).email ?? null,
+      address: (reservation.property as { address?: string | null }).address ?? null,
+    },
     roomTypeName: reservation.roomType?.name ?? null,
     nights: reservation.nights,
     adults: reservation.adults,
