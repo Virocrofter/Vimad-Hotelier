@@ -9,7 +9,7 @@ import { PropertySwitcher } from './PropertySwitcher';
 import { BusinessDatePill } from './BusinessDatePill';
 import { AlertCluster } from './AlertCluster';
 import { ThemeToggle } from '../theme/themeToggle';
-import { NAV_GROUPS } from '../../lib/navGroups';
+import { NAV_GROUPS, ROUTE_TITLES } from '../../lib/navGroups';
 
 export function Topbar() {
   const { user, logout } = useAuth();
@@ -153,22 +153,32 @@ export function Topbar() {
 
 function HeaderTitle() {
   const { pathname } = useLocation();
-  let best = null;
-  for (const g of NAV_GROUPS) {
-    for (const item of g.items) {
-      if (pathname === item.to || pathname.startsWith(item.to + '/')) {
-        if (!best || item.to.length > best.to.length) best = { ...item, group: g.label };
+  // §4.3: exact contextual titles first (detail/hidden routes), then the
+  // longest nav prefix. Unknown routes get the neutral app title — never a
+  // false module name.
+  let best: { to: string; label: string; group?: string } | null = null;
+  for (const [prefix, title] of ROUTE_TITLES) {
+    if (pathname === prefix || pathname.startsWith(prefix + '/')) {
+      if (!best || prefix.length > best.to.length) best = { to: prefix, label: title };
+    }
+  }
+  if (!best) {
+    for (const g of NAV_GROUPS) {
+      for (const item of g.items) {
+        if (pathname === item.to || pathname.startsWith(item.to + '/')) {
+          if (!best || item.to.length > best.to.length) best = { ...item, group: g.label };
+        }
       }
     }
   }
   return (
     <div>
-      {best && (
+      {best?.group && (
         <p className="text-[10px] font-medium uppercase tracking-wide text-text-muted">
           {best.group}
         </p>
       )}
-      <h2 className="text-lg font-semibold text-text-primary">{best?.label ?? 'Command Center'}</h2>
+      <h2 className="text-lg font-semibold text-text-primary">{best?.label ?? 'Vimad'}</h2>
     </div>
   );
 }
