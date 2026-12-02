@@ -117,6 +117,10 @@ export default function SplitBillPage() {
                 >
                   <input
                     type="checkbox"
+                    disabled={bill.status === 'closed'}
+                    title={
+                      bill.status === 'closed' ? 'Closed bill — reopen to move items' : undefined
+                    }
                     checked={selected.includes(item.id)}
                     onChange={(e) =>
                       setSelected((s) =>
