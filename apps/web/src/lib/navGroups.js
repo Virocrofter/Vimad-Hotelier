@@ -1,16 +1,13 @@
 /* apps/web/src/lib/navGroups.js
- * Blueprint S4 chassis map (Phase 3, 2026-11-18): rail-and-flyout groups,
- * <=6 items each, permission-projected by the sidebar. LINKS ONLY: every
- * route here already exists in the app — this file decides where users FIND
- * it. Group order = task frequency. Naming is binding: Inbox (not Comms),
- * Tape Chart (not Room Plan/calendar). Needs Attention is NOT a nav item —
- * it lives in the topbar alert cluster (P3.1b) and links to /app/exceptions.
- * SH-03 decision (2026-11-20): Space Status + HK Activity are NOT nav items
- * (board lives at /app/rooms; activity stays in House Ops context). Payment
- * Requests + VCC demoted from Finance nav to config-only surfaces — still
- * reachable via /app/billing/*, Command Palette (P4 payments group) and deep
- * links. No new group map: the blueprint chassis is final. Group sizes ≤6–7
- * (Front Desk 7 at the bound, Finance now 4, all others ≤5).
+ * Seven-area staff navigation (handoff §4.1, supersedes the S4 chassis map /
+ * SH-03). Areas: Today, Stays, Operations, Revenue, Money, Intelligence,
+ * Configuration — ≤6 items each. This file decides where users FIND a
+ * surface; every route still exists and stays deep-linkable, and hidden or
+ * secondary lenses (keys, concierge, central reservations, agent, guest
+ * identity, sales & catering, parking, meal plans, vouchers' siblings, chain
+ * overview, onboarding, support desk, marketing prototypes) remain reachable
+ * via the command palette and direct links. Permission projection is
+ * discoverability, not a security boundary (server authorization unchanged).
  */
 import {
   LayoutDashboard,
@@ -18,57 +15,49 @@ import {
   BedDouble,
   LineChart,
   Wallet,
-  Building2,
   BarChart3,
-  Users,
-  Store,
   Settings,
-  UtensilsCrossed,
 } from 'lucide-react';
 
 export const NAV_GROUPS = [
   {
-    key: 'command',
-    label: 'Command Center',
+    key: 'today',
+    label: 'Today',
     icon: LayoutDashboard,
-    items: [{ label: 'Dashboard', to: '/app/dashboard' }],
+    items: [
+      { label: 'Command Center', to: '/app/dashboard' },
+      { label: 'Needs Attention', to: '/app/exceptions' },
+      { label: 'Shift Pack', to: '/app/shift-pack' },
+    ],
   },
   {
-    key: 'front-desk',
-    label: 'Front Desk',
+    key: 'stays',
+    label: 'Stays',
     icon: CalendarDays,
     items: [
+      { label: 'Front Desk', to: '/app/reservations/front-desk' },
       { label: 'Tape Chart', to: '/app/room-plan' },
       { label: 'Reservations', to: '/app/reservations' },
       { label: 'Guests', to: '/app/guests' },
       { label: 'Groups & Events', to: '/app/groups' },
-      { label: 'Concierge', to: '/app/concierge' },
       { label: 'Inbox', to: '/app/comms' },
-      { label: 'Keys', to: '/app/keys' },
+      // Contextual (palette / deep links): keys, concierge, central
+      // reservations, agent, guest identity, sales & catering, CRM 360.
     ],
   },
   {
-    key: 'house-ops',
-    label: 'House Ops',
+    key: 'operations',
+    label: 'Operations',
     icon: BedDouble,
     items: [
       { label: 'Housekeeping', to: '/app/housekeeping' },
-      { label: 'Tickets', to: '/app/tasks' },
+      { label: 'Tasks', to: '/app/tasks' },
+      { label: 'Room Status', to: '/app/rooms' },
+      { label: 'Food & Beverage', to: '/app/fnb' },
       { label: 'Night Audit', to: '/app/night-audit' },
       { label: 'Logbook', to: '/app/logbook' },
-      // Logbook lands here with its engine (master plan Phase 6)
-    ],
-  },
-  {
-    key: 'food-beverage',
-    label: 'Food & Beverage',
-    icon: UtensilsCrossed,
-    items: [
-      { label: 'Orders', to: '/app/fnb' },
-      { label: 'Floor Plan', to: '/app/floor' },
-      { label: 'Till', to: '/app/till' },
-      { label: 'Kitchen', to: '/app/kds' },
-      { label: 'Stock & Recipes', to: '/app/stock' },
+      // F&B is ONE workspace: Orders / Floor / Till / Kitchen / Stock live as
+      // its tabs + deep links. Contextual: HK lenses, parking, support desk.
     ],
   },
   {
@@ -82,78 +71,52 @@ export const NAV_GROUPS = [
       { label: 'Channels', to: '/app/channel-manager' },
       { label: 'Upsells', to: '/app/upsell' },
       { label: 'Booking Engine', to: '/app/booking-engine' },
-      // Upsells (U1-prime) + Booking Engine config land here in Phase 8
+      { label: 'Vouchers', to: '/app/vouchers' },
+      // Contextual: pricing console, meal plans, content, rates codes.
     ],
   },
   {
-    key: 'finance',
-    label: 'Finance',
+    key: 'money',
+    label: 'Money',
     roles: ['owner', 'admin', 'chain_admin'],
     icon: Wallet,
     items: [
       { label: 'Folios & Billing', to: '/app/billing' },
       { label: 'Payments', to: '/app/billing/payments' },
-      { label: 'Invoices', to: '/app/billing/invoices' },
-      { label: 'AR', to: '/app/ar' },
-      { label: 'Insights', to: '/app/bi' },
+      { label: 'Payment Requests', to: '/app/billing/payment-requests' },
+      { label: 'Invoices & Receipts', to: '/app/billing/invoices' },
+      { label: 'Accounts Receivable', to: '/app/ar' },
+      // Contextual: split bills, charge-to-room, VCC, chain billing, till,
+      // reconciliation (verify-now / retry-posting live on Payments).
     ],
   },
   {
-    key: 'chain',
-    label: 'Chain',
-    icon: Building2,
-    context: 'chain',
-    roles: ['chain_admin', 'admin'],
-    items: [
-      { label: 'Chain Overview', to: '/app/chain-dashboard' },
-      { label: 'Central Reservations', to: '/app/central-reservations' },
-      { label: 'Chain Loyalty', to: '/app/chain-loyalty' },
-      { label: 'Properties', to: '/app/properties' },
-    ],
-  },
-  {
-    key: 'insight',
-    label: 'Insight',
+    key: 'intelligence',
+    label: 'Intelligence',
     roles: ['owner', 'admin', 'chain_admin'],
     icon: BarChart3,
-    items: [{ label: 'Reports', to: '/app/reports' }],
-  },
-  {
-    key: 'grow',
-    label: 'Grow',
-    roles: ['owner', 'admin'],
-    icon: Users,
     items: [
+      { label: 'Reports', to: '/app/reports' },
+      { label: 'Business Insights', to: '/app/bi' },
       { label: 'CRM', to: '/app/crm' },
       { label: 'Loyalty', to: '/app/loyalty' },
-      { label: 'Marketing', to: '/app/marketing' },
+      // Contextual: segments, corporate accounts, chain overview, chain
+      // loyalty, chain billing (chain-scoped, palette/discoverable).
     ],
   },
   {
-    key: 'property',
-    label: 'Property',
+    key: 'configuration',
+    label: 'Configuration',
     roles: ['owner', 'admin', 'chain_admin'],
-    icon: Store,
-    items: [
-      { label: 'Rooms', to: '/app/rooms' },
-      { label: 'Meal Plans', to: '/app/meal-plans' },
-      { label: 'Parking', to: '/app/parking' },
-      { label: 'Sales & Catering', to: '/app/sales-catering' },
-    ],
-  },
-  {
-    key: 'system',
-    label: 'System',
-    roles: ['owner', 'admin'],
     icon: Settings,
     items: [
       { label: 'Settings', to: '/app/settings' },
-      { label: 'Onboarding', to: '/app/onboarding' },
+      { label: 'Properties', to: '/app/properties' },
+      { label: 'Users & Roles', to: '/app/users' },
+      { label: 'Automations', to: '/app/automations' },
+      { label: 'Integrations & Developer', to: '/app/developer' },
       { label: 'Audit Trail', to: '/app/audit-trail' },
-      { label: 'Developer', to: '/app/developer' },
-      { label: 'Users', to: '/app/users' },
-      { label: 'Support', to: '/app/support' },
-      // Settings becomes a separate mode with its own left nav (4-menu model)
+      // Contextual: onboarding, email center, support desk + status.
     ],
   },
 ];
