@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { KeyRound, ArrowRight, HelpCircle } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import { Button } from '../../../../components/ui/button';
-import { setGuestToken } from '../../../../hooks/guestPortalApi';
 
 const API_BASE = (
   import.meta.env.VITE_API_BASE_URL ??
@@ -47,8 +46,10 @@ export default function GuestLoginPage() {
         return;
       }
 
-      // 2. Verify identity → scoped portal token
-      const verifyRes = await fetch(`${API_BASE}/v1/guest-portal/verify`, {
+      // 2. Issue a verification challenge (§9.2 — real expiring code, the
+      //    code itself is the identity proof; delivered to the email on the
+      //    reservation).
+      const challengeRes = await fetch(`${API_BASE}/v1/guest-portal/challenge`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -56,18 +57,27 @@ export default function GuestLoginPage() {
           lastName: lastName.trim(),
         }),
       });
-      const verifyBody = await verifyRes.json().catch(() => ({}));
-      if (!verifyRes.ok || !verifyBody?.data?.token) {
-        setError(verifyBody?.error?.message ?? 'Verification failed — contact the front desk.');
+      const challengeBody = await challengeRes.json().catch(() => ({}));
+      if (!challengeRes.ok || !challengeBody?.data?.challengeId) {
+        setError(
+          challengeBody?.error?.message ??
+            'Could not issue a verification code — contact the front desk.'
+        );
         setIsLoading(false);
         return;
       }
 
-      // 3. Store the token via the portal's own helper — single source of
-      //    truth for the storage key (guestPortalApi.TOKEN_KEY). The guard
-      //    (GuestAuthGuard) and every portal page read the same key.
-      setGuestToken(verifyBody.data.token);
-      navigate('/guest-portal');
+      // 3. Hand off to the verification step; the token is only minted after
+      //    the guest proves possession of the code.
+      navigate('/guest-portal/auth/verify', {
+        state: {
+          confirmationNumber: bookingRef.trim(),
+          lastName: lastName.trim(),
+          challengeId: challengeBody.data.challengeId,
+          delivery: challengeBody.data.delivery ?? 'email',
+          expiresAt: challengeBody.data.expiresAt ?? null,
+        },
+      });
     } catch {
       setError('Could not reach the server — try again in a moment.');
     } finally {
