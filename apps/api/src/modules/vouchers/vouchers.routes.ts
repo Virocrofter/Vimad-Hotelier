@@ -30,7 +30,7 @@ vouchersRouter.post('/sell', async (req, res, next) => {
         purchaserName: z.string().min(1).max(200),
         purchaserEmail: z.string().email(),
         recipientName: z.string().max(200).optional(),
-        paymentRef: z.string().max(120).optional(),
+        paymentRef: z.string().min(3).max(120),
         propertyId: z.string().optional(),
       })
       .safeParse(req.body);

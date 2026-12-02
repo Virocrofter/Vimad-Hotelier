@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { postPayment } from '../folios/folios.service.js';
+import { logAuditEvent } from '../audit/audit.service.js';
 
 const genCode = () => 'VIM-' + randomBytes(5).toString('hex').toUpperCase();
 
@@ -47,13 +48,47 @@ export async function sell(
     purchaserName: string;
     purchaserEmail: string;
     recipientName?: string;
-    paymentRef?: string;
+    paymentRef: string;
     propertyId?: string;
   }
 ) {
   const amount = Number(input.amount);
   if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
     throw new AppError(400, 'Amount must be between 0 and 100000', 'VALIDATION_ERROR');
+  }
+
+  // D7 verified issuance: a voucher is liability — it may only be sold
+  // against a VERIFIED successful payment on this tenant, and the sale
+  // amount must match the captured amount exactly. Replays by paymentRef
+  // return the already-issued voucher (no double liability).
+  if (!input.paymentRef) {
+    throw new AppError(
+      400,
+      'paymentRef is required (verified payment reference)',
+      'VALIDATION_ERROR'
+    );
+  }
+  const replay = await prisma.giftVoucher.findFirst({
+    where: { tenantId, paymentRef: input.paymentRef },
+  });
+  if (replay) return toPublic(replay);
+  const payment = await prisma.payment.findFirst({
+    where: { tenantId, reference: input.paymentRef, status: 'success' },
+  });
+  if (!payment) {
+    throw new AppError(
+      409,
+      'Payment reference is not a verified successful payment',
+      'UNVERIFIED_PAYMENT'
+    );
+  }
+  const capturedMajor = payment.amountMinor / 100;
+  if (Math.abs(capturedMajor - amount) > 0.005) {
+    throw new AppError(
+      409,
+      `Voucher amount ${amount} does not match captured payment ${capturedMajor}`,
+      'AMOUNT_MISMATCH'
+    );
   }
   const voucher = await prisma.giftVoucher.create({
     data: {
@@ -64,7 +99,7 @@ export async function sell(
       purchaserName: input.purchaserName,
       purchaserEmail: input.purchaserEmail,
       recipientName: input.recipientName ?? null,
-      paymentRef: input.paymentRef ?? null,
+      paymentRef: input.paymentRef,
       soldById: actorId,
       status: 'sold',
     },
@@ -81,17 +116,50 @@ export async function redeem(tenantId: string, code: string, folioId: string) {
   if (voucher.status === 'refunded') {
     throw new AppError(409, 'Voucher was refunded', 'REFUNDED');
   }
-  // Post the redemption as a folio payment through the existing chokepoint.
-  await postPayment(tenantId, folioId, {
-    type: 'payment',
-    description: `Gift voucher ${voucher.code}`,
-    amount: Number(voucher.amount),
-  } as never);
-  const updated = await prisma.giftVoucher.update({
-    where: { id: voucher.id },
+  if (voucher.status !== 'sold') {
+    throw new AppError(409, `Voucher is ${voucher.status}`, 'CONFLICT');
+  }
+
+  // Claim FIRST (compare-and-set sold -> redeemed): two concurrent redeems
+  // can never both post. The folio credit happens after the durable claim; a
+  // posting failure compensates back to 'sold' so the value is never lost.
+  const claimed = await prisma.giftVoucher.updateMany({
+    where: { id: voucher.id, status: 'sold' },
     data: { status: 'redeemed', redeemedAt: new Date(), redeemedFolioId: folioId },
   });
-  return toPublic(updated);
+  if (claimed.count === 0) {
+    throw new AppError(409, 'Voucher already redeemed', 'ALREADY_REDEEMED');
+  }
+
+  try {
+    await postPayment(tenantId, folioId, {
+      type: 'payment',
+      description: `Gift voucher ${voucher.code}`,
+      amount: Number(voucher.amount),
+    } as never);
+  } catch (err) {
+    await prisma.giftVoucher
+      .update({
+        where: { id: voucher.id },
+        data: { status: 'sold', redeemedAt: null, redeemedFolioId: null },
+      })
+      .catch(() => {});
+    throw err;
+  }
+
+  await logAuditEvent({
+    tenantId,
+    action: 'voucher.redeemed',
+    category: 'billing',
+    label: 'Gift Voucher Redeemed',
+    description: `Voucher ${voucher.code} redeemed to folio ${folioId}`,
+    entityType: 'gift_voucher',
+    entityId: voucher.id,
+    metadata: { code: voucher.code, amount: Number(voucher.amount), folioId },
+  });
+
+  const updated = await prisma.giftVoucher.findFirst({ where: { id: voucher.id } });
+  return toPublic(updated!);
 }
 
 export async function refund(tenantId: string, id: string, reason: string) {
@@ -104,6 +172,18 @@ export async function refund(tenantId: string, id: string, reason: string) {
     where: { id },
     data: { status: 'refunded', refundedAt: new Date(), refundReason: reason },
   });
+
+  await logAuditEvent({
+    tenantId,
+    action: 'voucher.refunded',
+    category: 'billing',
+    label: 'Gift Voucher Refunded',
+    description: `Voucher ${voucher.code} refunded: ${reason}`,
+    entityType: 'gift_voucher',
+    entityId: voucher.id,
+    metadata: { code: voucher.code, amount: Number(voucher.amount), reason },
+  });
+
   return toPublic(updated);
 }
 
