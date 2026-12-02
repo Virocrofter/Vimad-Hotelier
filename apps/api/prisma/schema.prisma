@@ -4439,3 +4439,22 @@ model PaymentRefund {
   @@index([tenantId, status])
   @@map("payment_refunds")
 }
+
+// [Batch-3 §9.2] Reservation-bound guest access challenges: expiring,
+// single-purpose, hashed, attempt-limited. Verification of the code is the
+// identity proof that mints the stay-scoped portal token.
+model GuestAccessChallenge {
+  id            String    @id @default(cuid())
+  tenantId      String
+  reservationId String
+  codeHash      String
+  expiresAt     DateTime
+  attempts      Int       @default(0)
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([reservationId])
+  @@index([expiresAt])
+  @@map("guest_access_challenges")
+}

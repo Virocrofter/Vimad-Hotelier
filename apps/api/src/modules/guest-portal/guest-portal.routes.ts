@@ -5,6 +5,8 @@ import rateLimit from 'express-rate-limit';
 import { validateBody } from '../../common/validate.js';
 import { ErrorResponseSchema } from '../../common/openapi-schemas.js';
 import {
+  accessChallengeSchema,
+  createAccessChallenge,
   lookupReservation,
   verifyIdentity,
   getDigitalKey,
@@ -207,6 +209,22 @@ guestPortalRouter.post(
     try {
       const result = await verifyIdentity(
         req.validatedBody as z.infer<typeof verifyIdentitySchema>
+      );
+      res.json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+guestPortalRouter.post(
+  '/challenge',
+  guestPortalLookupLimiter,
+  validateBody(accessChallengeSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await createAccessChallenge(
+        req.validatedBody as z.infer<typeof accessChallengeSchema>
       );
       res.json({ data: result });
     } catch (err) {
