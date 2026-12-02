@@ -25,7 +25,9 @@ import {
   listPayments,
   listGuestPaymentMethods,
   deactivatePaymentMethod,
+  postPaymentToFolio,
 } from './payments.service.js';
+import { enqueue } from '../../common/queue.js';
 
 extendZodWithOpenApi(z);
 
@@ -60,6 +62,198 @@ paymentsRouter.get(
 );
 
 paymentsRouter.use(authMiddleware, tenantScope);
+
+// ─── Reconciliation foundations (handoff §8.10) ───
+// Read-model over the payment trust spine (payments, durable inbound webhook
+// events, payment requests) with SAFE recovery actions only: verify-now,
+// retry-posting, replay-event, resolve-with-reason. There is intentionally
+// no "mark paid" — settlement authority stays with provider verification.
+const RECON_STALE_PENDING_MS = 30 * 60 * 1000;
+const RECON_STUCK_EVENT_MS = 10 * 60 * 1000;
+
+async function reconciliationSnapshot(tenantId: string) {
+  const stalePendingBefore = new Date(Date.now() - RECON_STALE_PENDING_MS);
+  const stuckEventBefore = new Date(Date.now() - RECON_STUCK_EVENT_MS);
+  const [
+    pendingTooLong,
+    localSuccessUnposted,
+    verificationMismatches,
+    failedAfterPosting,
+    stuckInboundEvents,
+    orphanEvents,
+    overdueRequests,
+  ] = await Promise.all([
+    prisma.payment.count({
+      where: { tenantId, status: 'pending', createdAt: { lt: stalePendingBefore } },
+    }),
+    prisma.payment.count({
+      where: { tenantId, status: 'success', postedToFolio: false },
+    }),
+    prisma.payment.count({
+      where: { tenantId, status: 'failed', failureReason: { contains: 'verification_mismatch' } },
+    }),
+    prisma.payment.count({
+      where: { tenantId, status: 'failed', postedToFolio: true },
+    }),
+    prisma.paymentWebhookEvent.count({
+      where: { tenantId, state: 'received', receivedAt: { lt: stuckEventBefore } },
+    }),
+    prisma.paymentWebhookEvent.count({ where: { tenantId: null } }),
+    prisma.paymentRequest.count({
+      where: { tenantId, status: 'pending', dueDate: { lt: new Date() } },
+    }),
+  ]);
+  const [recentPending, recentStuck] = await Promise.all([
+    prisma.payment.findMany({
+      where: { tenantId, status: 'pending', createdAt: { lt: stalePendingBefore } },
+      select: { id: true, reference: true, amountMinor: true, currency: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+      take: 20,
+    }),
+    prisma.paymentWebhookEvent.findMany({
+      where: { tenantId, state: 'received', receivedAt: { lt: stuckEventBefore } },
+      select: { id: true, providerEventId: true, event: true, reference: true, receivedAt: true },
+      orderBy: { receivedAt: 'asc' },
+      take: 20,
+    }),
+  ]);
+  return {
+    generatedAt: new Date().toISOString(),
+    buckets: {
+      pendingTooLong,
+      localSuccessUnposted,
+      verificationMismatches,
+      failedAfterPosting,
+      stuckInboundEvents,
+      orphanEvents,
+      overdueRequests,
+    },
+    recentPending,
+    recentStuckEvents: recentStuck,
+  };
+}
+
+paymentsRouter.get(
+  '/reconciliation',
+  requirePermission('folio', 'read'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json({ data: await reconciliationSnapshot(req.tenantId) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+paymentsRouter.post(
+  '/reconciliation/verify-now',
+  requirePermission('folio', 'payment'),
+  validateBody(z.object({ reference: z.string().min(3) })),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { reference } = req.validatedBody as { reference: string };
+      const payment = await verifyPaymentByReference(req.tenantId, reference);
+      res.json({ data: payment });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+paymentsRouter.post(
+  '/reconciliation/retry-posting',
+  requirePermission('folio', 'payment'),
+  validateBody(z.object({ paymentId: z.string().min(1) })),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { paymentId } = req.validatedBody as { paymentId: string };
+      const payment = await prisma.payment.findFirst({
+        where: { id: paymentId, tenantId: req.tenantId },
+      });
+      if (!payment) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'payment not found' } });
+        return;
+      }
+      // Shared writer with an atomic postedToFolio claim — a retried post can
+      // never double-post the folio.
+      await postPaymentToFolio(payment.id);
+      res.json({ data: { retried: true } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+paymentsRouter.post(
+  '/reconciliation/replay-event',
+  requirePermission('folio', 'payment'),
+  validateBody(z.object({ providerEventId: z.string().min(1) })),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { providerEventId } = req.validatedBody as { providerEventId: string };
+      const evt = await prisma.paymentWebhookEvent.findFirst({
+        where: { provider: 'paystack', providerEventId, tenantId: req.tenantId },
+      });
+      if (!evt) {
+        res
+          .status(404)
+          .json({ error: { code: 'NOT_FOUND', message: 'event not found for this tenant' } });
+        return;
+      }
+      if (!evt.reference) {
+        res
+          .status(409)
+          .json({ error: { code: 'NO_REFERENCE', message: 'event has no reference' } });
+        return;
+      }
+      // Re-enqueue through the durable event ref; the worker re-checks state
+      // before any write, so a replayed event can never double-settle.
+      await enqueue('payments', 'post-to-folio', {
+        reference: evt.reference,
+        eventRef: evt.providerEventId,
+      });
+      res.json({ data: { replayed: true } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+paymentsRouter.post(
+  '/reconciliation/resolve',
+  requirePermission('folio', 'payment'),
+  validateBody(z.object({ providerEventId: z.string().min(1), reason: z.string().trim().min(3) })),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const body = req.validatedBody as { providerEventId: string; reason: string };
+      const evt = await prisma.paymentWebhookEvent.findFirst({
+        where: {
+          provider: 'paystack',
+          providerEventId: body.providerEventId,
+          tenantId: req.tenantId,
+        },
+      });
+      if (!evt) {
+        res
+          .status(404)
+          .json({ error: { code: 'NOT_FOUND', message: 'event not found for this tenant' } });
+        return;
+      }
+      await prisma.paymentWebhookEvent.updateMany({
+        where: { id: evt.id, state: { not: 'processed' } },
+        data: {
+          state: 'processed',
+          processedAt: new Date(),
+          error: `resolved: ${body.reason.slice(0, 400)}`,
+        },
+      });
+      res.json({ data: { resolved: true } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 paymentsRouter.use(paystackTenantScope);
 
 registry.registerPath({
