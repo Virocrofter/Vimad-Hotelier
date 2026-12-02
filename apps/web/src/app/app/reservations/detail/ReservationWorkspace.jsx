@@ -433,12 +433,18 @@ export default function ReservationWorkspace({ reservationId }) {
   const [cardOpen, setCardOpen] = useState(false);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [tab, setTab] = useState('ws-guests');
+  const [confirmAction, setConfirmAction] = useState(null);
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: ['reservations', 'workspace', reservationId] });
 
   const run = async (action) => {
     if (action === 'check-in') {
       setCheckInOpen(true);
+      return;
+    }
+    // Destructive lifecycle moves require an explicit confirm + reason.
+    if (action === 'cancel' || action === 'no-show') {
+      setConfirmAction({ action, reason: '' });
       return;
     }
     setBusy(action);
@@ -448,6 +454,23 @@ export default function ReservationWorkspace({ reservationId }) {
       else if (action === 'check-out') await checkOutReservation(reservationId);
       else if (action === 'cancel') await cancelReservation(reservationId, 'workspace');
       else if (action === 'no-show') await noShowReservation(reservationId);
+      await invalidate();
+    } catch (e) {
+      setActionErr(e?.response?.data?.error?.message ?? e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const executeConfirmed = async () => {
+    if (!confirmAction) return;
+    setBusy(confirmAction.action);
+    setActionErr(null);
+    try {
+      if (confirmAction.action === 'cancel')
+        await cancelReservation(reservationId, confirmAction.reason.trim() || 'workspace');
+      else if (confirmAction.action === 'no-show') await noShowReservation(reservationId);
+      setConfirmAction(null);
       await invalidate();
     } catch (e) {
       setActionErr(e?.response?.data?.error?.message ?? e.message);
@@ -597,6 +620,42 @@ export default function ReservationWorkspace({ reservationId }) {
                 className="rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground"
               >
                 Print card
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-background p-4">
+            <h3 className="text-sm font-semibold text-text-primary">
+              {confirmAction.action === 'cancel' ? 'Cancel this reservation?' : 'Mark as no-show?'}
+            </h3>
+            <p className="mt-1 text-xs text-text-secondary">
+              {confirmAction.action === 'cancel'
+                ? 'The reservation will be cancelled and inventory released. The reason is recorded on the audit trail.'
+                : 'The reservation will be marked as a no-show and its cancellation policy applied.'}
+            </p>
+            <input
+              value={confirmAction.reason}
+              onChange={(e) => setConfirmAction((c) => (c ? { ...c, reason: e.target.value } : c))}
+              placeholder="Reason (optional)"
+              className="mt-3 h-9 w-full rounded-md border border-border bg-surface px-3 text-xs"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmAction(null)}
+                className="rounded-md border border-border px-3 py-1.5 text-xs"
+              >
+                Keep reservation
+              </button>
+              <button
+                onClick={executeConfirmed}
+                disabled={busy === confirmAction.action}
+                className="rounded-md bg-danger px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+              >
+                {busy === confirmAction.action ? '…' : 'Confirm'}
               </button>
             </div>
           </div>
