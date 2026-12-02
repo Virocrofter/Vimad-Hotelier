@@ -83,6 +83,10 @@ export default function HousekeepingMobilePage() {
       });
       return;
     }
+    // §7.5: never claim a clean state before acknowledgement. When offline,
+    // the A6 outbox queues the mutation (adapter swap → 202) — say QUEUED,
+    // not done; the room list still shows its last server-known state.
+    const offline = typeof navigator !== 'undefined' && !navigator.onLine;
     try {
       await transition.mutateAsync({
         id: room.id,
@@ -91,9 +95,16 @@ export default function HousekeepingMobilePage() {
           reason: reason.trim() || undefined,
         },
       });
-      toast({
-        title: `${room.number} → ${HK_STYLE[housekeepingStatus]?.label ?? housekeepingStatus}`,
-      });
+      toast(
+        offline
+          ? {
+              title: `${room.number} queued`,
+              description: 'Will sync when you are back online.',
+            }
+          : {
+              title: `${room.number} → ${HK_STYLE[housekeepingStatus]?.label ?? housekeepingStatus}`,
+            }
+      );
       setOpenRoom(null);
       setReason('');
     } catch (e) {
