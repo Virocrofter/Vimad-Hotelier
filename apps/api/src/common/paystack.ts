@@ -292,3 +292,28 @@ export function newReference(prefix = 'PSK'): string {
   const rand = crypto.randomBytes(8).toString('hex').toUpperCase();
   return `${prefix}-${Date.now()}-${rand}`;
 }
+
+// ─── Webhook signature v2 (Paystack-Signature: t=…,v1=…,v1=…) ───
+// v2 signs `t + "." + rawBody` and allows multiple v1 entries so webhook
+// secrets can rotate without dropping in-flight events. Reuses the existing
+// verifyWebhookSignature for the HMAC so scoped/env secret resolution stays
+// identical. Must be called inside withPaystackCredentials scope.
+export async function verifyWebhookSignatureV2(
+  rawBody: Buffer,
+  header: string | undefined,
+  now = Date.now()
+): Promise<{ ok: boolean }> {
+  if (!header) return { ok: false };
+  const parts = header.split(',').map((p) => p.trim());
+  const tPart = parts.find((p) => p.startsWith('t='));
+  const v1s = parts.filter((p) => p.startsWith('v1=')).map((p) => p.slice(3).trim());
+  if (!tPart || v1s.length === 0) return { ok: false };
+  const t = tPart.slice(2);
+  const ts = Number(t);
+  if (!Number.isFinite(ts) || Math.abs(now / 1000 - ts) > 300) return { ok: false };
+  const signed = Buffer.concat([Buffer.from(`${t}.`, 'utf8'), rawBody]);
+  for (const v1 of v1s) {
+    if (await verifyWebhookSignature(signed, v1)) return { ok: true };
+  }
+  return { ok: false };
+}

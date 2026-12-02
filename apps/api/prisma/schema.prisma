@@ -90,22 +90,22 @@ model Tenant {
   loyaltyRedemptions              LoyaltyRedemption[]
   reservationModificationRequests ReservationModificationRequest[]
   exceptions                      Exception[]
+  lostFoundItems                  LostFoundItem[]
+  webhookEndpoints                WebhookEndpoint[]
+  integrationInstallations        IntegrationInstallation[]
+  giftVouchers                    GiftVoucher[]
+  paymentProofs                   PaymentProof[]
+  securityIncidents               SecurityIncident[]
+  // D-1/F-A21: per-tenant Paystack keys (hotel-owned accounts)
+  paystackSecretEnc               String?
+  paystackPublicKey               String?
+  // D-1 hard gate: penny test through the tenant own Paystack keys
+  pennyTestReference              String?
+  pennyTestAt                     DateTime?
+  // P67: enforce 2FA for all users of this tenant (forced-setup flow)
+  require2fa                      Boolean                          @default(false)
 
   @@map("tenants")
-  lostFoundItems LostFoundItem[]
-  webhookEndpoints WebhookEndpoint[]
-  integrationInstallations IntegrationInstallation[]
-  giftVouchers GiftVoucher[]
-  paymentProofs PaymentProof[]
-  securityIncidents SecurityIncident[]
-  // D-1/F-A21: per-tenant Paystack keys (hotel-owned accounts)
-  paystackSecretEnc String?
-  paystackPublicKey String?
-  // D-1 hard gate: penny test through the tenant own Paystack keys
-  pennyTestReference String?
-  pennyTestAt        DateTime?
-  // P67: enforce 2FA for all users of this tenant (forced-setup flow)
-  require2fa Boolean @default(false)
 }
 
 model User {
@@ -141,16 +141,16 @@ model User {
   cannedResponses      CannedResponse[]
   supportCasesAssigned SupportCase[]      @relation("SupportCaseAssignee")
   supportCasesCreated  SupportCase[]      @relation("SupportCaseCreator")
+  agentAccountId       String?
+  agentAccount         CorporateAccount?  @relation(fields: [agentAccountId], references: [id], onDelete: SetNull)
+  // P46 TOTP two-factor (RFC 6238)
+  totpPendingSecret    String?
+  totpSecret           String?
+  totpEnabled          Boolean            @default(false)
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@map("users")
-  agentAccountId  String?
-  agentAccount    CorporateAccount? @relation(fields: [agentAccountId], references: [id], onDelete: SetNull)
-  // P46 TOTP two-factor (RFC 6238)
-  totpPendingSecret String?
-  totpSecret        String?
-  totpEnabled       Boolean @default(false)
 }
 
 // ─── C1: Chains — a tenant's properties grouped under one login ───
@@ -238,46 +238,46 @@ model Property {
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
 
-  roomTypes             RoomType[]
-  rooms                 Room[]
-  ratePlans             RatePlan[]
-  reservations          Reservation[]
-  channelConnections    ChannelConnection[]
-  housekeepingTasks     HousekeepingTask[]
-  nightAudits           NightAudit[]
-  nightAuditSchedules   NightAuditSchedule[]
-  taxInvoices           TaxInvoice[]
-  tasks                 Task[]
-  taskRules             TaskRule[]
-  conciergeItems        ConciergeItem[]
-  parkingBays           ParkingBay[]
-  parkingAssignments    ParkingAssignment[]
-  groups                Group[]
-  inventoryRestrictions InventoryRestriction[]
-  inventoryAllocations  InventoryAllocation[]
-  restaurants           Restaurant[]
-  mealPlans             MealPlan[]
-  tickets               Ticket[]
-  venues                Venue[]
-  scEvents              ScEvent[]
-  arInvoices            ArInvoice[]
-  loyaltyTransactions   LoyaltyTransaction[]
-  accountingConfig      AccountingConfig?
+  roomTypes                    RoomType[]
+  rooms                        Room[]
+  ratePlans                    RatePlan[]
+  reservations                 Reservation[]
+  channelConnections           ChannelConnection[]
+  housekeepingTasks            HousekeepingTask[]
+  nightAudits                  NightAudit[]
+  nightAuditSchedules          NightAuditSchedule[]
+  taxInvoices                  TaxInvoice[]
+  tasks                        Task[]
+  taskRules                    TaskRule[]
+  conciergeItems               ConciergeItem[]
+  parkingBays                  ParkingBay[]
+  parkingAssignments           ParkingAssignment[]
+  groups                       Group[]
+  inventoryRestrictions        InventoryRestriction[]
+  inventoryAllocations         InventoryAllocation[]
+  restaurants                  Restaurant[]
+  mealPlans                    MealPlan[]
+  tickets                      Ticket[]
+  venues                       Venue[]
+  scEvents                     ScEvent[]
+  arInvoices                   ArInvoice[]
+  loyaltyTransactions          LoyaltyTransaction[]
+  accountingConfig             AccountingConfig?
+  lostFoundItems               LostFoundItem[]
+  // SA compliance profile (TGCSA grading, liquor licence, POPIA officer)
+  tgcsaGrade                   String?
+  tgcsaCertificateExpiry       DateTime?              @db.Date
+  liquorLicenceExpiry          DateTime?              @db.Date
+  popiaInformationOfficerName  String?
+  popiaInformationOfficerEmail String?
+  tomsaAccountCode             String?
+  // Bank details / footer text printed on invoices (EFT + POP flows)
+  invoiceFooter                String?                @db.Text
+  imageKey                     String?
 
   @@unique([tenantId, code])
   @@index([tenantId])
   @@map("properties")
-  lostFoundItems LostFoundItem[]
-  // SA compliance profile (TGCSA grading, liquor licence, POPIA officer)
-  tgcsaGrade                 String?
-  tgcsaCertificateExpiry     DateTime? @db.Date
-  liquorLicenceExpiry        DateTime? @db.Date
-  popiaInformationOfficerName  String?
-  popiaInformationOfficerEmail String?
-  tomsaAccountCode String?
-  // Bank details / footer text printed on invoices (EFT + POP flows)
-  invoiceFooter String? @db.Text
-  imageKey String?
 }
 
 model RoomType {
@@ -304,12 +304,12 @@ model RoomType {
   inventoryAllocations  InventoryAllocation[]
   inventoryOverbooking  InventoryOverbooking?
   inventoryDailyCache   InventoryDailyCache[]
+  imageKey              String?
 
   @@unique([propertyId, code])
   @@index([tenantId])
   @@index([propertyId])
   @@map("room_types")
-  imageKey    String?
 }
 
 model Room {
@@ -342,6 +342,7 @@ model Room {
   tasks             Task[]
   minibarChecks     MinibarCheck[]
   conciergeItems    ConciergeItem[]
+  lostFoundItems    LostFoundItem[]
 
   @@unique([propertyId, number])
   @@index([tenantId])
@@ -349,7 +350,6 @@ model Room {
   @@index([roomTypeId])
   @@index([propertyId, serviceStatus])
   @@map("rooms")
-  lostFoundItems LostFoundItem[]
 }
 
 model RoomStatusEvent {
@@ -372,8 +372,8 @@ model RoomStatusEvent {
 }
 
 model RatePlan {
-  rateFloor          Decimal?          @db.Decimal(10, 2)
-  rateCeiling        Decimal?          @db.Decimal(10, 2)
+  rateFloor         Decimal?  @db.Decimal(10, 2)
+  rateCeiling       Decimal?  @db.Decimal(10, 2)
   id                String    @id @default(cuid())
   tenantId          String
   tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -456,13 +456,13 @@ model Guest {
   identityMemberships   GuestIdentityMember[]
   loyaltyRedemptions    LoyaltyRedemption[]
   consents              GuestConsent[]
+  idScans               GuestIdScan[]
+  lostFoundItems        LostFoundItem[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@index([email])
   @@map("guests")
-  idScans           GuestIdScan[]
-  lostFoundItems LostFoundItem[]
 }
 
 model GuestPreference {
@@ -565,7 +565,7 @@ model Reservation {
   updatedAt          DateTime          @updatedAt
 
   stays                ReservationStay[]
-  folios                Folio[]
+  folios               Folio[]
   payments             Payment[]
   paymentRequests      PaymentRequest[]
   taxInvoices          TaxInvoice[]
@@ -582,6 +582,10 @@ model Reservation {
   guestOrders          GuestOrder[]
   chatThreads          ChatThread[]
   reviews              Review[]
+  documents            ReservationDocument[]
+  lostFoundItems       LostFoundItem[]
+  agentAccountId       String?
+  agentAccount         CorporateAccount?                @relation(fields: [agentAccountId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
   @@index([propertyId])
@@ -593,10 +597,6 @@ model Reservation {
   @@index([ratePlanId])
   @@index([tenantId, arrivalDate])
   @@map("reservations")
-  documents         ReservationDocument[]
-  lostFoundItems LostFoundItem[]
-  agentAccountId  String?
-  agentAccount    CorporateAccount? @relation(fields: [agentAccountId], references: [id], onDelete: SetNull)
 }
 
 model ReservationStay {
@@ -692,7 +692,7 @@ model ReservationRoom {
 
 model Folio {
   id            String       @id @default(cuid())
-  reservationId String?     
+  reservationId String?
   reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   tenantId      String
   status        String       @default("open")
@@ -1344,13 +1344,12 @@ model EmailLog {
   relatedId   String?
   createdAt   DateTime  @default(now())
   sentAt      DateTime?
+  openedAt    DateTime?
 
   @@index([tenantId, createdAt])
   @@index([status])
   @@index([relatedType, relatedId])
-    openedAt      DateTime?
-
-@@map("email_logs")
+  @@map("email_logs")
 }
 
 // [A5] SARS-compliant tax invoices & receipts
@@ -1393,16 +1392,16 @@ model TaxInvoice {
   pdfPath   String?
   sentAt    DateTime?
 
-  items     TaxInvoiceItem[]
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  items         TaxInvoiceItem[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  // snapshot of the property footer at issue time (immutable documents)
+  invoiceFooter String?          @db.Text
 
   @@unique([tenantId, number])
   @@index([folioId])
   @@index([reservationId])
   @@map("tax_invoices")
-  // snapshot of the property footer at issue time (immutable documents)
-  invoiceFooter String? @db.Text
 }
 
 model TaxInvoiceItem {
@@ -1450,9 +1449,9 @@ model Task {
   assigneeId    String?
   assignee      User?        @relation("TaskAssignees", fields: [assigneeId], references: [id], onDelete: SetNull)
 
-  dueAt       DateTime?
-  slaMinutes  Int?
-  slaBreached Boolean   @default(false)
+  dueAt             DateTime?
+  slaMinutes        Int?
+  slaBreached       Boolean   @default(false)
   blocksSpaceStatus Boolean   @default(false)
   escalateAt        DateTime?
   attachments       Json?
@@ -2110,19 +2109,19 @@ model CorporateAccount {
   billingEmail     String?
   billingAddress   String?
 
-  arInvoices ArInvoice[]
-  arPayments ArPayment[]
+  arInvoices         ArInvoice[]
+  arPayments         ArPayment[]
+  // D8 travel-agent contract terms
+  isAgent            Boolean       @default(false)
+  commissionPct      Decimal?      @db.Decimal(5, 2)
+  cutoffDays         Int           @default(0)
+  netRateDiscountPct Decimal?      @db.Decimal(5, 2)
+  agentUsers         User[]
+  agentReservations  Reservation[]
 
   @@index([tenantId, scClientId])
   @@index([tenantId, name])
   @@map("corporate_accounts")
-  // D8 travel-agent contract terms
-  isAgent              Boolean   @default(false)
-  commissionPct        Decimal?  @db.Decimal(5, 2)
-  cutoffDays           Int       @default(0)
-  netRateDiscountPct   Decimal?  @db.Decimal(5, 2)
-  agentUsers           User[]
-  agentReservations    Reservation[]
 }
 
 model GuestFollowUp {
@@ -2895,11 +2894,11 @@ model UpsellProduct {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   sales        UpsellSale[]
+  imageKey     String?
+  description  String?      @db.Text
 
   @@index([propertyId])
   @@map("upsell_products")
-  imageKey    String?
-  description String? @db.Text
 }
 
 model UpsellSale {
@@ -3136,10 +3135,10 @@ model ChatThread {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   messages       ChatMessage[]
+  escalated      Boolean       @default(false)
 
   @@index([tenantId, status])
   @@map("chat_threads")
-  escalated Boolean @default(false)
 }
 
 model ChatMessage {
@@ -3845,23 +3844,23 @@ model SchedulerHeartbeat {
 }
 
 model ReservationDocument {
-  id              String        @id @default(cuid())
+  id              String      @id @default(cuid())
   tenantId        String
   reservationId   String
-  reservation     Reservation   @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  reservation     Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   key             String
   name            String
-  category        String        @default("other")
-  signatureStatus String        @default("n_a")
+  category        String      @default("other")
+  signatureStatus String      @default("n_a")
   signedAt        DateTime?
   deadline        DateTime?
   uploadedBy      String?
-  createdAt       DateTime      @default(now())
+  createdAt       DateTime    @default(now())
+  purgedAt        DateTime?
 
   @@index([reservationId])
   @@index([tenantId])
   @@map("reservation_documents")
-  purgedAt DateTime?
 }
 
 model GuestIdScan {
@@ -3939,18 +3938,18 @@ model LostFoundItem {
 }
 
 model WebhookEndpoint {
-  id                String          @id @default(cuid())
+  id                String            @id @default(cuid())
   tenantId          String
-  tenant            Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   url               String
   events            String[]
   secret            String
   previousSecret    String?
   previousExpiresAt DateTime?
-  status            String          @default("active")
+  status            String            @default("active")
   createdById       String?
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
   dispatches        WebhookDispatch[]
 
   @@index([tenantId, status])
@@ -3982,20 +3981,20 @@ model WebhookDispatch {
 }
 
 model IntegrationInstallation {
-  id              String   @id @default(cuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  catalogKey      String
-  displayName     String?
-  credentials     Json?
-  config          Json?
-  status          String   @default("connected")
-  lastSyncAt      DateTime?
-  lastSyncStatus  String?
-  lastSyncError   String?
-  connectedById   String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             String    @id @default(cuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  catalogKey     String
+  displayName    String?
+  credentials    Json?
+  config         Json?
+  status         String    @default("connected")
+  lastSyncAt     DateTime?
+  lastSyncStatus String?
+  lastSyncError  String?
+  connectedById  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([tenantId, status])
   @@index([tenantId, catalogKey])
@@ -4054,77 +4053,77 @@ model PaymentProof {
 }
 
 model SecurityIncident {
-  id             String    @id @default(cuid())
-  tenantId       String
-  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  type           String
-  severity       String    @default("medium")
-  title          String
-  description    String?
-  occurredAt     DateTime  @default(now())
-  status         String    @default("open")
-  resolution     String?
-  reportedById   String?
-  resolvedById   String?
-  resolvedAt     DateTime?
-  officerNotified Boolean  @default(false)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  type            String
+  severity        String    @default("medium")
+  title           String
+  description     String?
+  occurredAt      DateTime  @default(now())
+  status          String    @default("open")
+  resolution      String?
+  reportedById    String?
+  resolvedById    String?
+  resolvedAt      DateTime?
+  officerNotified Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([tenantId, status])
   @@map("security_incidents")
 }
 
 model FnBOrder {
-  id             String   @id @default(cuid())
-  tenantId       String
-  propertyId     String
-  items          Json
-  amount         Decimal  @db.Decimal(10, 2)
-  currency       String   @default("ZAR")
-  status         String   @default("pending")
-  reference      String   @unique
-  paystackId     BigInt?
-  email          String?
-  tableLabel     String?
-  failureReason  String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String   @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  items         Json
+  amount        Decimal  @db.Decimal(10, 2)
+  currency      String   @default("ZAR")
+  status        String   @default("pending")
+  reference     String   @unique
+  paystackId    BigInt?
+  email         String?
+  tableLabel    String?
+  failureReason String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([tenantId, propertyId, status])
   @@map("fnb_orders")
 }
 
 model TillCheck {
-  id            String    @id @default(cuid())
-  tenantId      String
-  propertyId    String
-  label         String
-  status        String    @default("open")
-  openedById    String?
-  openedAt      DateTime  @default(now())
-  closedAt      DateTime?
-  totalCharges  Decimal   @default(0) @db.Decimal(10, 2)
-  totalComps    Decimal   @default(0) @db.Decimal(10, 2)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id           String    @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  label        String
+  status       String    @default("open")
+  openedById   String?
+  openedAt     DateTime  @default(now())
+  closedAt     DateTime?
+  totalCharges Decimal   @default(0) @db.Decimal(10, 2)
+  totalComps   Decimal   @default(0) @db.Decimal(10, 2)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([tenantId, propertyId, status])
   @@map("till_checks")
 }
 
 model TillCheckItem {
-  id        String   @id @default(cuid())
-  tenantId  String
-  checkId   String
-  productId String?
-  name      String
-  unitPrice Decimal  @db.Decimal(10, 2)
-  quantity  Int      @default(1)
-  comped    Boolean  @default(false)
+  id         String   @id @default(cuid())
+  tenantId   String
+  checkId    String
+  productId  String?
+  name       String
+  unitPrice  Decimal  @db.Decimal(10, 2)
+  quantity   Int      @default(1)
+  comped     Boolean  @default(false)
   compReason String?
-  reversed  Boolean  @default(false)
-  createdAt DateTime @default(now())
+  reversed   Boolean  @default(false)
+  createdAt  DateTime @default(now())
 
   @@index([checkId])
   @@map("till_check_items")
@@ -4382,4 +4381,31 @@ model Lead {
   @@index([status, createdAt])
   @@index([email])
   @@map("leads")
+}
+
+// [P0] Durable inbound provider events: persisted BEFORE the HTTP webhook
+// acknowledgement so a queue/DB failure after the 200 can never lose an event.
+// Resends dedupe on (provider, providerEventId); unprocessed rows are replayable.
+model PaymentWebhookEvent {
+  id               String    @id @default(cuid())
+  tenantId         String?   @map("tenant_id")
+  provider         String    @default("paystack")
+  providerEventId  String    @map("provider_event_id")
+  event            String
+  reference        String?
+  payloadHash      String    @map("payload_hash")
+  payload          Json
+  signatureVersion String    @map("signature_version")
+  state            String    @default("received")
+  attempts         Int       @default(0)
+  error            String?
+  receivedAt       DateTime  @default(now()) @map("received_at")
+  processedAt      DateTime? @map("processed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@unique([provider, providerEventId])
+  @@index([tenantId, state])
+  @@index([reference])
+  @@map("payment_webhook_events")
 }
