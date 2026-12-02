@@ -32,7 +32,15 @@ import {
   Download,
 } from 'lucide-react';
 
-const STEPS = ['Reservation', 'ID & selfie', 'Documents', 'Signature', 'Review & pay', 'Done'];
+const STEPS = [
+  'Reservation',
+  'ID & selfie',
+  'Documents',
+  'Signature',
+  'Stay details',
+  'Review & pay',
+  'Done',
+];
 
 const api = guestPortalApi.gpRequest;
 
@@ -55,6 +63,45 @@ export default function OnlineCheckinPage() {
   const [cardUrl, setCardUrl] = useState(null);
   const [deposit, setDeposit] = useState(null);
   const [key, setKey] = useState(null);
+  // §9.3 union: vehicle + stay preferences + digital-key opt-in (merged from
+  // the former pre-check-in page — same preferences payload it always sent).
+  const [vehicleInfo, setVehicleInfo] = useState({ plate: '', make: '', model: '', color: '' });
+  const [hasVehicle, setHasVehicle] = useState(false);
+  const [stayPrefs, setStayPrefs] = useState({
+    roomLocation: 'high-floor',
+    pillowType: 'firm',
+    temperature: 68,
+    dietary: '',
+    accessibility: '',
+    specialRequests: '',
+  });
+  const [digitalKeyOptIn, setDigitalKeyOptIn] = useState(false);
+
+  const buildStayPayload = () => {
+    const payload = {
+      roomLocation: stayPrefs.roomLocation,
+      pillowType: stayPrefs.pillowType,
+      temperature: String(stayPrefs.temperature),
+    };
+    if (stayPrefs.dietary.trim()) payload.dietary = stayPrefs.dietary.trim();
+    if (stayPrefs.accessibility.trim()) payload.accessibility = stayPrefs.accessibility.trim();
+    if (stayPrefs.specialRequests.trim())
+      payload.specialRequests = stayPrefs.specialRequests.trim();
+    if (hasVehicle && vehicleInfo.plate) {
+      payload.vehiclePlate = vehicleInfo.plate;
+      payload.vehicle = [vehicleInfo.make, vehicleInfo.model, vehicleInfo.color]
+        .filter(Boolean)
+        .join(' ');
+    }
+    if (digitalKeyOptIn) payload.digitalKeyRequested = 'true';
+    return payload;
+  };
+
+  const saveStayDetails = () =>
+    run(async () => {
+      await guestPortalApi.updatePreferences(getGuestToken(), buildStayPayload());
+      setStep(5);
+    });
 
   // §9.3 resume: restore the durable session and the SERVER-derived step on
   // refresh / second device. Deposit re-link stays idempotent (the server
@@ -66,7 +113,7 @@ export default function OnlineCheckinPage() {
       try {
         const status = await api('/guest-portal/checkin/sessions/' + savedId + '/status');
         setSession(status.session);
-        const idx = { reservation: 0, documents: 1, signature: 3, deposit: 4, review: 4, done: 5 };
+        const idx = { reservation: 0, documents: 1, signature: 3, deposit: 5, review: 5, done: 6 };
         setStep(idx[status.step] ?? 0);
       } catch {
         sessionStorage.removeItem('vimad.checkin.sessionId');
@@ -163,11 +210,11 @@ export default function OnlineCheckinPage() {
       sessionStorage.removeItem('vimad.checkin.sessionId');
       const k = await api('/guest-portal/checkin/sessions/' + session.id + '/key-status');
       setKey(k);
-      setStep(5);
+      setStep(6);
     });
 
   useEffect(() => {
-    if (step === 5) Promise.resolve().then(refresh);
+    if (step === 6) Promise.resolve().then(refresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step-gated single-fire; refresh identity is per-render
   }, [step]);
 
@@ -285,6 +332,162 @@ export default function OnlineCheckinPage() {
       )}
 
       {step === 4 && session && (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Vehicle</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-text-secondary">
+                Add your vehicle so the property can prepare parking for your arrival.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant={!hasVehicle ? 'default' : 'outline'}
+                  onClick={() => setHasVehicle(false)}
+                >
+                  No vehicle
+                </Button>
+                <Button
+                  variant={hasVehicle ? 'default' : 'outline'}
+                  onClick={() => setHasVehicle(true)}
+                >
+                  I have a vehicle
+                </Button>
+              </div>
+              {hasVehicle && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">License plate</Label>
+                    <Input
+                      value={vehicleInfo.plate}
+                      onChange={(e) => setVehicleInfo((p) => ({ ...p, plate: e.target.value }))}
+                      placeholder="ABC-1234"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Color</Label>
+                    <Input
+                      value={vehicleInfo.color}
+                      onChange={(e) => setVehicleInfo((p) => ({ ...p, color: e.target.value }))}
+                      placeholder="Silver"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Make</Label>
+                    <Input
+                      value={vehicleInfo.make}
+                      onChange={(e) => setVehicleInfo((p) => ({ ...p, make: e.target.value }))}
+                      placeholder="Toyota"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Model</Label>
+                    <Input
+                      value={vehicleInfo.model}
+                      onChange={(e) => setVehicleInfo((p) => ({ ...p, model: e.target.value }))}
+                      placeholder="Camry"
+                    />
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Stay preferences</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-xs text-text-muted">
+                Requests, not guarantees — the hotel does its best to honour them.
+              </p>
+              <div className="space-y-1">
+                <Label className="text-xs">Room location</Label>
+                <Select
+                  value={stayPrefs.roomLocation}
+                  onValueChange={(v) => setStayPrefs((p) => ({ ...p, roomLocation: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="high-floor">High floor</SelectItem>
+                    <SelectItem value="low-floor">Low floor</SelectItem>
+                    <SelectItem value="near-elevator">Near elevator</SelectItem>
+                    <SelectItem value="quiet-area">Quiet area</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Pillow preference</Label>
+                <Select
+                  value={stayPrefs.pillowType}
+                  onValueChange={(v) => setStayPrefs((p) => ({ ...p, pillowType: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="firm">Firm</SelectItem>
+                    <SelectItem value="soft">Soft</SelectItem>
+                    <SelectItem value="hypoallergenic">Hypoallergenic</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Dietary requirements</Label>
+                <Input
+                  value={stayPrefs.dietary}
+                  onChange={(e) => setStayPrefs((p) => ({ ...p, dietary: e.target.value }))}
+                  placeholder="e.g. Vegetarian, halal"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Accessibility needs</Label>
+                <Input
+                  value={stayPrefs.accessibility}
+                  onChange={(e) => setStayPrefs((p) => ({ ...p, accessibility: e.target.value }))}
+                  placeholder="e.g. Wheelchair accessible"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Special requests</Label>
+                <textarea
+                  rows={3}
+                  value={stayPrefs.specialRequests}
+                  onChange={(e) => setStayPrefs((p) => ({ ...p, specialRequests: e.target.value }))}
+                  placeholder="Anything else the hotel should know..."
+                  className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-text-secondary">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-border text-secondary"
+                  checked={digitalKeyOptIn}
+                  onChange={(e) => setDigitalKeyOptIn(e.target.checked)}
+                />
+                Activate a digital key on arrival day
+              </label>
+            </CardContent>
+          </Card>
+
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setStep(3)} disabled={busy}>
+              <ArrowLeft className="mr-1 h-4 w-4" /> Back
+            </Button>
+            <Button
+              onClick={saveStayDetails}
+              disabled={busy || (hasVehicle && !(vehicleInfo.plate && vehicleInfo.make))}
+            >
+              Save & continue <ArrowRight className="ml-1 h-4 w-4" />
+            </Button>
+          </div>
+        </>
+      )}
+
+      {step === 5 && session && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
