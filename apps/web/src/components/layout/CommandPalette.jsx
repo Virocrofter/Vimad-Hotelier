@@ -171,6 +171,28 @@ function frecencyScore(rec) {
   return rec.count * Math.pow(2, -ageH / HALF_LIFE_H);
 }
 
+// §4.4: ONE display ordering. `items` is sorted for display (group order,
+// then frecency score) and is the same array the keyboard, mouse, Enter, Tab
+// and numeric actions index — the highlighted row is always the executed row.
+const GROUP_ORDER = [
+  'Actions',
+  'Guests',
+  'Reservations',
+  'Rooms',
+  'Payments',
+  'Tasks',
+  'Pages',
+  'Help',
+];
+
+function sortForDisplay(list) {
+  return [...list].sort(
+    (a, b) =>
+      (GROUP_ORDER.indexOf(a.group) + 1 || 99) - (GROUP_ORDER.indexOf(b.group) + 1 || 99) ||
+      b.score - a.score
+  );
+}
+
 export default function CommandPalette({ open, onOpen, onClose }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -420,7 +442,7 @@ export default function CommandPalette({ open, onOpen, onClose }) {
     if (!q && mode === 'all') {
       list = [...actions, ...pages].sort((a, b) => b.score - a.score).slice(0, 8);
     } else {
-      list = [...list].sort((a, b) => b.score - a.score);
+      list = sortForDisplay(list);
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- item actions close over navigate/onClose/openCard/hereBoost; pools rebuild from hits and query
@@ -504,22 +526,6 @@ export default function CommandPalette({ open, onOpen, onClose }) {
     }
   };
 
-  const groupOrder = [
-    'Actions',
-    'Guests',
-    'Reservations',
-    'Rooms',
-    'Payments',
-    'Tasks',
-    'Pages',
-    'Help',
-  ];
-  const ordered = [...items].sort(
-    (a, b) =>
-      (groupOrder.indexOf(a.group) + 1 || 99) - (groupOrder.indexOf(b.group) + 1 || 99) ||
-      b.score - a.score
-  );
-
   let lastGroup = null;
 
   return (
@@ -561,12 +567,12 @@ export default function CommandPalette({ open, onOpen, onClose }) {
         </div>
 
         <div ref={listRef} className="max-h-80 overflow-auto p-2" role="listbox">
-          {ordered.length === 0 ? (
+          {items.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
               {searching ? 'Searching…' : 'No matches — try a name, conf #, or action'}
             </p>
           ) : (
-            ordered.map((item, i) => {
+            items.map((item, i) => {
               const Icon = item.icon;
               const showHeader = item.group !== lastGroup;
               lastGroup = item.group;
