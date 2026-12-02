@@ -667,6 +667,11 @@ export const guestPortalApi = {
   markAllNotificationsRead: (token: string) =>
     request<any>(`/notifications/${encodeURIComponent(token)}/read-all`, { method: 'POST' }),
 
+  // Generic request for surfaces without a typed method yet (check-in).
+  // Bearer token attaches centrally; throws Error(message) on !ok with
+  // err.status/err.payload set, matching the portal pages' conventions.
+  gpRequest: (path: string, init?: RequestInit) => request<any>(path, init),
+
   /* ─── P6 · GDPR + telemetry ─── */
 
   gdprRequest: (token: string, kind: 'export' | 'erasure') =>

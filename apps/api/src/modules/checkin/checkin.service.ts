@@ -22,6 +22,36 @@ async function loadSession(tenantId: string, sessionId: string) {
   return s;
 }
 
+// §9.3: server-driven resumable steps — the canonical step is derived from
+// the durable session state, so any client (web, mobile, second device)
+// resumes exactly where the guest left off.
+export type CheckinStep = 'reservation' | 'documents' | 'signature' | 'deposit' | 'review' | 'done';
+
+export async function getSessionStatus(
+  tenantId: string,
+  sessionId: string
+): Promise<{
+  session: any;
+  step: CheckinStep;
+  deposit: { required: boolean; reference: string | null };
+}> {
+  const session = await loadSession(tenantId, sessionId);
+  let step: CheckinStep;
+  if (['completed', 'approved'].includes(session.status)) step = 'done';
+  else if (session.depositRequired) step = 'deposit';
+  else if (!session.idDocNumber) step = 'documents';
+  else if (session.status !== 'signed') step = 'signature';
+  else step = 'review';
+  return {
+    session,
+    step,
+    deposit: {
+      required: Boolean(session.depositRequired),
+      reference: session.depositReference ?? null,
+    },
+  };
+}
+
 export async function startSession(tenantId: string, guestId: string, confirmationNumber: string) {
   const r = await prisma.reservation.findFirst({
     where: { tenantId, guestId, confirmationNumber },

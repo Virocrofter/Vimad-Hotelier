@@ -206,3 +206,18 @@ guestCheckinRouter.get('/timeline', async (req: Request, res: Response, next: Ne
     next(e);
   }
 });
+
+guestCheckinRouter.get(
+  '/sessions/:id/status',
+  validateParams(IdParam),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const g = G(req);
+      res.json({
+        data: await svc.getSessionStatus(g.tenantId, (req.validatedParams as any).id),
+      });
+    } catch (e) {
+      next(e);
+    }
+  }
+);
