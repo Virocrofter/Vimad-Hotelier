@@ -144,18 +144,21 @@ paymentsWebhookRouter.post('/', async (req: Request, res: Response) => {
     case 'charge.success':
       void enqueue(PAYMENTS_QUEUE, 'post-to-folio', {
         reference,
+        eventRef: providerEventId,
         transactionId: event.data.id,
       });
       break;
     case 'charge.failed':
       void enqueue(PAYMENTS_QUEUE, 'mark-failed', {
         reference,
+        eventRef: providerEventId,
         reason: event.data.gateway_response ?? 'charge failed',
       });
       break;
     case 'refund.processed':
       void enqueue(PAYMENTS_QUEUE, 'refund-processed', {
         reference,
+        eventRef: providerEventId,
         transactionId: event.data.id,
         refundedAmount: event.data.refunded_amount,
       });

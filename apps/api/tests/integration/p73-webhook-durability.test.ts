@@ -4,10 +4,8 @@
  * and v2 (Paystack-Signature t/v1) are both accepted; stale v2 timestamps
  * and bad signatures are refused with no row written.
  *
- * Signature secret: the test tenant is given a known encrypted credential
- * (tenant.paystackSecretEnc via encryptSecret) — the same field
- * getTenantPaystackCredentials reads — so verification is deterministic and
- * independent of platform env handling.
+ * Event ids are run-unique: rows persist across runs (no suite cleanup), so
+ * hardcoded ids would collide with earlier runs' rows.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
@@ -18,6 +16,11 @@ import { encryptSecret } from '../../src/common/secrets.js';
 const prisma: any = new PrismaClient();
 const SECRET = 'whsec_p73_test_secret';
 const runId = Date.now().toString(36);
+const E1 = 'evt73-s1-' + runId;
+const E2 = 'evt73-s2-' + runId;
+const E3 = 'evt73-s3-' + runId;
+const E4 = 'evt73-stale-' + runId;
+const E5 = 'evt73-s4-' + runId;
 let app: any;
 let tenantId: string;
 
@@ -30,7 +33,7 @@ function signV2(raw: string, t = Math.floor(Date.now() / 1000)): string {
   return `t=${t},v1=${v1}`;
 }
 
-function chargeSuccess(eventId: number, reference: string) {
+function chargeSuccess(eventId: string, reference: string) {
   return {
     event: 'charge.success',
     data: {
@@ -60,7 +63,7 @@ beforeAll(async () => {
 describe('P73 webhook durability', () => {
   it('S1: 200 implies a durable event row (persisted before ack)', async () => {
     const reference = 'P73-S1-' + runId.toUpperCase();
-    const raw = JSON.stringify(chargeSuccess(991001, reference));
+    const raw = JSON.stringify(chargeSuccess(E1, reference));
     const r = await request(app)
       .post('/v1/payments/webhook')
       .set('x-paystack-signature', hmacV1(raw))
@@ -68,7 +71,7 @@ describe('P73 webhook durability', () => {
       .send(raw);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const evt = await prisma.paymentWebhookEvent.findFirst({
-      where: { provider: 'paystack', providerEventId: '991001' },
+      where: { provider: 'paystack', providerEventId: E1 },
     });
     expect(evt).toBeTruthy();
     expect(evt.reference).toBe(reference);
@@ -79,7 +82,7 @@ describe('P73 webhook durability', () => {
 
   it('S2: resend of the same event id dedupes to one row', async () => {
     const reference = 'P73-S2-' + runId.toUpperCase();
-    const raw = JSON.stringify(chargeSuccess(991002, reference));
+    const raw = JSON.stringify(chargeSuccess(E2, reference));
     for (let i = 0; i < 2; i++) {
       const r = await request(app)
         .post('/v1/payments/webhook')
@@ -89,7 +92,7 @@ describe('P73 webhook durability', () => {
       expect(r.status, JSON.stringify(r.body)).toBe(200);
     }
     const count = await prisma.paymentWebhookEvent.count({
-      where: { provider: 'paystack', providerEventId: '991002' },
+      where: { provider: 'paystack', providerEventId: E2 },
     });
     expect(count).toBe(1);
     console.log('P73 S2 OK — resend deduped');
@@ -97,7 +100,7 @@ describe('P73 webhook durability', () => {
 
   it('S3: v2 signature accepted; stale v2 timestamp refused with no row', async () => {
     const reference = 'P73-S3-' + runId.toUpperCase();
-    const raw = JSON.stringify(chargeSuccess(991003, reference));
+    const raw = JSON.stringify(chargeSuccess(E3, reference));
     const ok = await request(app)
       .post('/v1/payments/webhook')
       .set('paystack-signature', signV2(raw))
@@ -105,12 +108,12 @@ describe('P73 webhook durability', () => {
       .send(raw);
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     const evt = await prisma.paymentWebhookEvent.findFirst({
-      where: { provider: 'paystack', providerEventId: '991003' },
+      where: { provider: 'paystack', providerEventId: E3 },
     });
     expect(evt).toBeTruthy();
     expect(evt.signatureVersion).toBe('v2');
 
-    const staleRaw = JSON.stringify(chargeSuccess(991004, reference));
+    const staleRaw = JSON.stringify(chargeSuccess(E4, reference));
     const stale = await request(app)
       .post('/v1/payments/webhook')
       .set('paystack-signature', signV2(staleRaw, Math.floor(Date.now() / 1000) - 400))
@@ -119,14 +122,14 @@ describe('P73 webhook durability', () => {
     expect(stale.status, JSON.stringify(stale.body)).toBe(401);
     expect(
       await prisma.paymentWebhookEvent.findFirst({
-        where: { provider: 'paystack', providerEventId: '991004' },
+        where: { provider: 'paystack', providerEventId: E4 },
       })
     ).toBeNull();
     console.log('P73 S3 OK — v2 accepted, stale refused');
   }, 60000);
 
   it('S4: bad signature refused, nothing persisted', async () => {
-    const raw = JSON.stringify(chargeSuccess(991005, 'P73-S4-' + runId.toUpperCase()));
+    const raw = JSON.stringify(chargeSuccess(E5, 'P73-S4-' + runId.toUpperCase()));
     const r = await request(app)
       .post('/v1/payments/webhook')
       .set('x-paystack-signature', 'deadbeef'.repeat(16))
@@ -135,7 +138,7 @@ describe('P73 webhook durability', () => {
     expect(r.status, JSON.stringify(r.body)).toBe(401);
     expect(
       await prisma.paymentWebhookEvent.findFirst({
-        where: { provider: 'paystack', providerEventId: '991005' },
+        where: { provider: 'paystack', providerEventId: E5 },
       })
     ).toBeNull();
     console.log('P73 S4 OK — unsigned payload rejected, no row');
