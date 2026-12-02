@@ -944,11 +944,13 @@ model Notification {
   deliveredVia String[] @default([])
 
   createdAt DateTime @default(now())
+  guestId   String?
 
   @@index([tenantId])
   @@index([userId])
   @@index([read])
   @@index([createdAt])
+  @@index([tenantId, guestId])
   @@map("notifications")
 }
 

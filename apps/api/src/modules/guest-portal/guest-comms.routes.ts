@@ -393,6 +393,64 @@ guestCommsRouter.post(
   })
 );
 
+// ─── Guest notification centre (Batch-3 slice 4c) ───
+// Rows are written by feature writers (ticket replies today; payments,
+// requests and service updates land at their own anchors). Read state is
+// guest-owned and durable — clearing local storage never erases history.
+
+guestCommsRouter.get(
+  '/notifications/:token',
+  asyncRoute(async (req, res) => {
+    const reservation = await resolveToken(String(req.params.token));
+    const notifications = await prisma.notification.findMany({
+      where: { tenantId: reservation.tenantId, guestId: reservation.guestId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        type: true,
+        category: true,
+        title: true,
+        message: true,
+        actionUrl: true,
+        readAt: true,
+        createdAt: true,
+      },
+    });
+    return ok(res, { notifications });
+  })
+);
+
+guestCommsRouter.post(
+  '/notifications/:token/read',
+  asyncRoute(async (req, res) => {
+    const reservation = await resolveToken(String(req.params.token));
+    const input = z.object({ id: z.string().min(1) }).parse(req.body ?? {});
+    await prisma.notification.updateMany({
+      where: {
+        id: input.id,
+        tenantId: reservation.tenantId,
+        guestId: reservation.guestId,
+        readAt: null,
+      },
+      data: { readAt: new Date() },
+    });
+    return ok(res, { read: true });
+  })
+);
+
+guestCommsRouter.post(
+  '/notifications/:token/read-all',
+  asyncRoute(async (req, res) => {
+    const reservation = await resolveToken(String(req.params.token));
+    await prisma.notification.updateMany({
+      where: { tenantId: reservation.tenantId, guestId: reservation.guestId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    return ok(res, { read: true });
+  })
+);
+
 // ─── Errors ───
 
 guestCommsRouter.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {

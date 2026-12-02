@@ -1,104 +1,91 @@
 /* src/app/guest-portal/messages/notifications/page.jsx */
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bell,
-  ChevronLeft,
-  Mail,
-  MessageSquare,
-  Smartphone,
-  Volume2,
-  Moon,
-  Sun,
-  Trash2,
+  Check,
   CheckCheck,
-  Filter,
-  Search,
+  ChevronLeft,
+  CreditCard,
+  MessageSquare,
+  Sparkles,
+  CalendarCheck,
+  Loader2,
+  AlertTriangle,
 } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import { Button } from '../../../../components/ui/button';
-import { NotificationPrefCard, NotificationItem } from '../components';
+import { getGuestToken, guestPortalApi } from '../../../../hooks/guestPortalApi';
 
-const initialNotifications = [
-  {
-    id: 'notif-001',
-    type: 'message',
-    title: 'New message from Front Desk',
-    body: 'Sarah Mitchell: Your late checkout has been confirmed! You may keep your room until 2:00 PM...',
-    time: '2h ago',
-    read: false,
-  },
-  {
-    id: 'notif-002',
-    type: 'alert',
-    title: 'Pool Maintenance Alert',
-    body: 'The rooftop pool will be closed for maintenance on August 20 from 6:00 AM to 12:00 PM. We apologize for any inconvenience.',
-    time: '4h ago',
-    read: false,
-  },
-  {
-    id: 'notif-003',
-    type: 'promo',
-    title: 'Spa Special Offer',
-    body: 'Enjoy 20% off all spa treatments this week. Book through the Concierge section of your guest portal.',
-    time: '1d ago',
-    read: true,
-  },
-  {
-    id: 'notif-004',
-    type: 'system',
-    title: 'Digital Key Activated',
-    body: 'Your digital key for Room 204 is now active. You can use it to access your room and hotel amenities.',
-    time: '2d ago',
-    read: true,
-  },
-  {
-    id: 'notif-005',
-    type: 'message',
-    title: 'Room Service Update',
-    body: 'Your order #SVC-001 (Continental Breakfast) has been delivered to Room 204.',
-    time: '3d ago',
-    read: true,
-  },
-];
+const CATEGORY_META = {
+  support: { icon: MessageSquare, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+  chat: { icon: MessageSquare, color: 'text-secondary', bg: 'bg-secondary/10' },
+  payment: { icon: CreditCard, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+  service: { icon: Sparkles, color: 'text-purple-500', bg: 'bg-purple-500/10' },
+  booking: { icon: CalendarCheck, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+};
+
+function timeAgo(iso) {
+  if (!iso) return '';
+  const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (seconds < 60) return 'Just now';
+  const m = Math.floor(seconds / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
 
 export default function NotificationsPage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('inbox');
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const [prefs, setPrefs] = useState({
-    push: true,
-    email: true,
-    sms: false,
-    sound: true,
-    quietHours: false,
-    marketing: false,
-  });
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all');
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const load = useCallback(async () => {
+    const token = getGuestToken();
+    if (!token) {
+      setError('Sign in to see your notifications.');
+      setLoading(false);
+      return;
+    }
+    try {
+      const data = await guestPortalApi.notifications(token);
+      setNotifications(data?.notifications ?? []);
+    } catch (e) {
+      setError(e?.message ?? 'Could not load notifications.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const markAsRead = (id) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const openItem = async (n) => {
+    if (!n.readAt) {
+      setNotifications((prev) =>
+        prev.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x))
+      );
+      guestPortalApi.markNotificationRead(getGuestToken(), n.id).catch(() => {});
+    }
+    if (n.actionUrl) navigate(n.actionUrl);
   };
 
-  const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  const markAllRead = async () => {
+    setNotifications((prev) =>
+      prev.map((x) => ({ ...x, readAt: x.readAt ?? new Date().toISOString() }))
+    );
+    guestPortalApi.markAllNotificationsRead(getGuestToken()).catch(() => {});
   };
 
-  const archiveNotification = (id) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
-
-  const filteredNotifications =
-    activeTab === 'inbox' ? notifications : notifications.filter((n) => !n.read);
-
-  const togglePref = (key) => {
-    setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  const filtered = notifications.filter((n) => (filter === 'all' ? true : !n.readAt));
+  const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <button
           onClick={() => navigate('/guest-portal/messages')}
@@ -106,111 +93,107 @@ export default function NotificationsPage() {
         >
           <ChevronLeft className="h-5 w-5 text-text-secondary" />
         </button>
-        <div>
+        <div className="flex-1">
           <h1 className="text-xl font-bold text-text-primary">Notifications</h1>
           <p className="text-sm text-text-secondary">{unreadCount} unread</p>
         </div>
         {unreadCount > 0 && (
-          <button
-            onClick={markAllRead}
-            className="ml-auto text-xs text-secondary hover:underline flex items-center gap-1"
-          >
-            <CheckCheck className="h-3.5 w-3.5" /> Mark all read
-          </button>
+          <Button size="sm" variant="outline" onClick={markAllRead}>
+            <CheckCheck className="mr-1.5 h-4 w-4" /> Mark all read
+          </Button>
         )}
       </div>
 
-      {/* Tabs */}
       <div className="flex gap-2">
-        {[
-          { id: 'inbox', label: 'All', count: notifications.length },
-          { id: 'unread', label: 'Unread', count: unreadCount },
-        ].map((tab) => (
+        {['all', 'unread'].map((f) => (
           <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            key={f}
+            onClick={() => setFilter(f)}
             className={cn(
-              'flex-1 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors',
-              activeTab === tab.id
-                ? 'border-secondary bg-secondary/5 text-secondary'
-                : 'border-border bg-surface text-text-secondary hover:bg-surface-elevated'
+              'rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+              filter === f
+                ? 'bg-secondary text-white'
+                : 'border border-border bg-surface text-text-secondary hover:bg-surface-elevated'
             )}
           >
-            {tab.label}
-            <span className="ml-1.5 text-xs text-text-muted">({tab.count})</span>
+            {f === 'all' ? 'All' : 'Unread'}
           </button>
         ))}
       </div>
 
-      {/* Notifications List */}
-      <div className="space-y-3">
-        {filteredNotifications.length > 0 ? (
-          filteredNotifications.map((notification) => (
-            <NotificationItem
-              key={notification.id}
-              notification={notification}
-              onRead={markAsRead}
-              onArchive={archiveNotification}
-            />
-          ))
-        ) : (
-          <div className="text-center py-12">
-            <Bell className="mx-auto h-10 w-10 text-text-muted mb-3" />
-            <p className="text-sm text-text-muted">No notifications</p>
-          </div>
-        )}
-      </div>
-
-      {/* Preferences */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-text-primary uppercase tracking-wider">
-          Preferences
-        </h2>
-        <div className="space-y-3">
-          <NotificationPrefCard
-            icon={Bell}
-            label="Push Notifications"
-            description="Receive alerts on your device"
-            enabled={prefs.push}
-            onToggle={() => togglePref('push')}
-          />
-          <NotificationPrefCard
-            icon={Mail}
-            label="Email Notifications"
-            description="Get updates via email"
-            enabled={prefs.email}
-            onToggle={() => togglePref('email')}
-          />
-          <NotificationPrefCard
-            icon={Smartphone}
-            label="SMS Notifications"
-            description="Text messages for urgent updates"
-            enabled={prefs.sms}
-            onToggle={() => togglePref('sms')}
-          />
-          <NotificationPrefCard
-            icon={Volume2}
-            label="Sound"
-            description="Play sound for new notifications"
-            enabled={prefs.sound}
-            onToggle={() => togglePref('sound')}
-          />
-          <NotificationPrefCard
-            icon={Moon}
-            label="Quiet Hours"
-            description="Pause notifications 10 PM - 7 AM"
-            enabled={prefs.quietHours}
-            onToggle={() => togglePref('quietHours')}
-          />
-          <NotificationPrefCard
-            icon={MessageSquare}
-            label="Marketing"
-            description="Promotional offers and updates"
-            enabled={prefs.marketing}
-            onToggle={() => togglePref('marketing')}
-          />
+      {loading && (
+        <div className="flex justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-secondary" />
         </div>
-      </div>
+      )}
+
+      {!loading && error && (
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-surface p-4">
+          <AlertTriangle className="h-4 w-4 text-text-muted mt-0.5" />
+          <p className="text-sm text-text-secondary">{error}</p>
+        </div>
+      )}
+
+      {!loading && !error && filtered.length === 0 && (
+        <div className="text-center py-12 space-y-3">
+          <Bell className="mx-auto h-10 w-10 text-text-muted" />
+          <p className="text-sm text-text-muted">
+            {filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
+          </p>
+          <p className="text-xs text-text-muted">
+            Updates about your stay appear here — ticket replies, payments and hotel announcements.
+          </p>
+        </div>
+      )}
+
+      {!loading && (
+        <div className="space-y-2">
+          {filtered.map((n) => {
+            const meta = CATEGORY_META[n.category] ??
+              CATEGORY_META[n.type] ?? {
+                icon: Bell,
+                color: 'text-text-muted',
+                bg: 'bg-surface-elevated',
+              };
+            const Icon = meta.icon;
+            return (
+              <button
+                key={n.id}
+                onClick={() => openItem(n)}
+                className={cn(
+                  'w-full flex items-start gap-3 rounded-xl border p-4 text-left transition-colors',
+                  n.readAt
+                    ? 'border-border bg-surface hover:bg-surface-elevated'
+                    : 'border-secondary/40 bg-secondary/5 hover:bg-secondary/10'
+                )}
+              >
+                <div className={cn('shrink-0 rounded-full p-2', meta.bg)}>
+                  <Icon className={cn('h-4 w-4', meta.color)} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className={cn(
+                        'text-sm truncate',
+                        n.readAt ? 'text-text-secondary' : 'font-semibold text-text-primary'
+                      )}
+                    >
+                      {n.title}
+                    </p>
+                    {!n.readAt && <span className="h-2 w-2 rounded-full bg-secondary shrink-0" />}
+                  </div>
+                  {n.message && (
+                    <p className="text-xs text-text-muted mt-0.5 line-clamp-2">{n.message}</p>
+                  )}
+                  <p className="text-xs text-text-muted mt-1 flex items-center gap-1">
+                    <Check className="h-3 w-3" /> {timeAgo(n.createdAt)}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

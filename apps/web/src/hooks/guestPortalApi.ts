@@ -655,6 +655,18 @@ export const guestPortalApi = {
 
   myReview: (token: string) => request<any>(`/reviews/${encodeURIComponent(token)}/mine`),
 
+  notifications: (token: string) =>
+    request<{ notifications: any[] }>(`/notifications/${encodeURIComponent(token)}`),
+
+  markNotificationRead: (token: string, id: string) =>
+    request<any>(`/notifications/${encodeURIComponent(token)}/read`, {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }),
+
+  markAllNotificationsRead: (token: string) =>
+    request<any>(`/notifications/${encodeURIComponent(token)}/read-all`, { method: 'POST' }),
+
   /* ─── P6 · GDPR + telemetry ─── */
 
   gdprRequest: (token: string, kind: 'export' | 'erasure') =>

@@ -392,6 +392,25 @@ export async function addComment(
     }),
   ]);
 
+  // Guest notification centre: public staff replies surface in the portal.
+  if (!isInternal && ticket.guestId) {
+    await prisma.notification
+      .create({
+        data: {
+          tenantId,
+          guestId: ticket.guestId,
+          type: 'ticket',
+          category: 'support',
+          title: `Update on ${ticket.number}`,
+          message: message.slice(0, 140),
+          actionUrl: '/guest-portal/support/tickets',
+          entityType: 'ticket',
+          entityId: ticket.id,
+        },
+      })
+      .catch(() => {});
+  }
+
   // Notify the guest by email on any public staff reply
   if (!isInternal && ticket.guestId) {
     const guest = await prisma.guest.findUnique({ where: { id: ticket.guestId } });
