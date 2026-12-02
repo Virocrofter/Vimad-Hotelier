@@ -13,11 +13,8 @@ export const verifyIdentitySchema = z.object({
   documentNumber: z.string().optional(),
   // §9.2 challenge flow: when either is present, BOTH are required and the
   // challenge (not the name match) is the identity proof.
-  challengeId: z.string().optional(),
-  code: z
-    .string()
-    .regex(/^\d{6}$/)
-    .optional(),
+  challengeId: z.string(),
+  code: z.string().regex(/^\d{6}$/),
 });
 
 export const accessChallengeSchema = z.object({
@@ -231,108 +228,49 @@ export async function createAccessChallenge(input: z.infer<typeof accessChalleng
 // ─── Verify identity (step 2: issue portal token) ───
 
 export async function verifyIdentity(input: VerifyIdentityInput) {
-  // §9.2 challenge path: the challenge IS the identity proof — it is bound to
-  // the stay at creation, expires in 10 minutes, dies after 5 attempts, and
-  // can only be consumed once.
-  if (input.challengeId || input.code) {
-    if (!input.challengeId || !input.code) {
-      throw new AppError(400, 'challengeId and code are required together', 'VALIDATION_ERROR');
-    }
-    const challenge = await prisma.guestAccessChallenge.findFirst({
-      where: { id: input.challengeId },
-    });
-    if (!challenge || challenge.consumedAt) {
-      throw new AppError(401, 'Identity verification failed', 'VERIFY_FAILED');
-    }
-    if (challenge.expiresAt.getTime() < Date.now()) {
-      throw new AppError(401, 'Verification code expired — request a new one', 'CHALLENGE_EXPIRED');
-    }
-    if (challenge.attempts >= MAX_CHALLENGE_ATTEMPTS) {
-      throw new AppError(429, 'Too many attempts — request a new code', 'CHALLENGE_LOCKED');
-    }
-    const hash = createHash('sha256')
-      .update(`${challenge.reservationId}:${input.code}`)
-      .digest('hex');
-    const matches =
-      hash.length === challenge.codeHash.length &&
-      timingSafeEqual(Buffer.from(hash), Buffer.from(challenge.codeHash));
-    if (!matches) {
-      await prisma.guestAccessChallenge.update({
-        where: { id: challenge.id },
-        data: { attempts: { increment: 1 } },
-      });
-      throw new AppError(401, 'Identity verification failed', 'VERIFY_FAILED');
-    }
-    await prisma.guestAccessChallenge.updateMany({
-      where: { id: challenge.id, consumedAt: null },
-      data: { consumedAt: new Date() },
-    });
-    const reservation = await prisma.reservation.findFirst({
-      where: { id: challenge.reservationId },
-      include: { guest: true },
-    });
-    if (!reservation) throw new AppError(401, 'Identity verification failed', 'VERIFY_FAILED');
-
-    const token = issuePortalToken(reservation);
-    logger.info(
-      { reservationId: reservation.id, guestId: reservation.guestId },
-      'guest portal token issued via challenge'
-    );
-    return {
-      verified: true,
-      token,
-      guestName: `${reservation.guest.lastName}, ${reservation.guest.firstName}`,
-    };
-  }
-
-  const reservation = await prisma.reservation.findUnique({
-    where: { confirmationNumber: input.confirmationNumber },
-    include: { guest: { include: { documents: true } } },
+  // §9.2 (Batch-3 flip): the challenge is the identity proof. It is bound to
+  // the stay at creation (after the same confirmation+lastname match), and is
+  // expiring (10 min), attempt-limited (5), and single-use.
+  const challenge = await prisma.guestAccessChallenge.findFirst({
+    where: { id: input.challengeId },
   });
-
-  if (
-    !reservation ||
-    reservation.guest.lastName.toLowerCase() !== input.lastName.trim().toLowerCase()
-  ) {
+  if (!challenge || challenge.consumedAt) {
     throw new AppError(401, 'Identity verification failed', 'VERIFY_FAILED');
   }
-
-  if (['cancelled', 'no_show'].includes(reservation.status)) {
-    throw new AppError(
-      403,
-      `Reservation is ${reservation.status} — portal access not available`,
-      'RESERVATION_INACTIVE'
-    );
+  if (challenge.expiresAt.getTime() < Date.now()) {
+    throw new AppError(401, 'Verification code expired — request a new one', 'CHALLENGE_EXPIRED');
   }
-
-  // Optional document check: match against passport number or any stored
-  // guest document. Compared in constant time to avoid leaking partial matches.
-  if (input.documentNumber) {
-    const candidate = input.documentNumber.trim();
-    const known = [
-      reservation.guest.passportNumber,
-      ...reservation.guest.documents.map((d) => d.number),
-    ].filter((n): n is string => Boolean(n));
-
-    const matches = known.some((n) => {
-      const a = Buffer.from(n);
-      const b = Buffer.from(candidate);
-      return a.length === b.length && timingSafeEqual(a, b);
+  if (challenge.attempts >= MAX_CHALLENGE_ATTEMPTS) {
+    throw new AppError(429, 'Too many attempts — request a new code', 'CHALLENGE_LOCKED');
+  }
+  const hash = createHash('sha256')
+    .update(`${challenge.reservationId}:${input.code}`)
+    .digest('hex');
+  const matches =
+    hash.length === challenge.codeHash.length &&
+    timingSafeEqual(Buffer.from(hash), Buffer.from(challenge.codeHash));
+  if (!matches) {
+    await prisma.guestAccessChallenge.update({
+      where: { id: challenge.id },
+      data: { attempts: { increment: 1 } },
     });
-
-    if (!matches) {
-      logger.warn({ reservationId: reservation.id }, 'guest portal document verification failed');
-      throw new AppError(401, 'Identity verification failed', 'VERIFY_FAILED');
-    }
+    throw new AppError(401, 'Identity verification failed', 'VERIFY_FAILED');
   }
+  await prisma.guestAccessChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null },
+    data: { consumedAt: new Date() },
+  });
+  const reservation = await prisma.reservation.findFirst({
+    where: { id: challenge.reservationId },
+    include: { guest: true },
+  });
+  if (!reservation) throw new AppError(401, 'Identity verification failed', 'VERIFY_FAILED');
 
   const token = issuePortalToken(reservation);
-
   logger.info(
     { reservationId: reservation.id, guestId: reservation.guestId },
-    'guest portal token issued'
+    'guest portal token issued via challenge'
   );
-
   return {
     verified: true,
     token,
