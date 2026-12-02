@@ -48,8 +48,13 @@ export class GuestPortalError extends Error {
 }
 
 async function raw(path: string, init?: RequestInit): Promise<Response> {
+  const token = getGuestToken();
   return fetch(`${GP_PREFIX}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init?.headers,
+    },
     ...init,
   });
 }
@@ -112,6 +117,7 @@ export interface StayDetails {
   status: string;
   confirmationNumber: string;
   propertyName: string;
+  propertyContact?: { phone: string | null; email: string | null; address: string | null } | null;
   roomTypeName: string | null;
   nights: number;
   adults: number;
@@ -628,6 +634,26 @@ export const guestPortalApi = {
       `/profile/${encodeURIComponent(token)}/documents/${encodeURIComponent(docId)}/upload`,
       { method: 'POST', body: JSON.stringify(input) }
     ),
+
+  /* ─── Support tickets (Batch-3 slice 4) ─── */
+  tickets: () => request<{ tickets: any[] }>('/tickets'),
+
+  ticket: (ticketId: string) => request<any>(`/tickets/${encodeURIComponent(ticketId)}`),
+
+  createTicket: (input: {
+    subject: string;
+    message: string;
+    category?: string;
+    priority?: string;
+  }) => request<any>('/tickets', { method: 'POST', body: JSON.stringify(input) }),
+
+  replyTicket: (ticketId: string, message: string) =>
+    request<any>(`/tickets/${encodeURIComponent(ticketId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+
+  myReview: (token: string) => request<any>(`/reviews/${encodeURIComponent(token)}/mine`),
 
   /* ─── P6 · GDPR + telemetry ─── */
 
