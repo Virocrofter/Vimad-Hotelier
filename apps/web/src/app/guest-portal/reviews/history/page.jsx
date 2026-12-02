@@ -1,85 +1,77 @@
 /* src/app/guest-portal/reviews/history/page.jsx */
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ChevronLeft,
-  Star,
-  MessageSquare,
-  ThumbsUp,
-  Filter,
-  Search,
-  Calendar,
-  Hotel,
-  Edit3,
-  Trash2,
-} from 'lucide-react';
-import { cn } from '../../../../lib/utils';
+import { ChevronLeft, Star, MessageSquare, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
-import { ReviewCard, RatingBreakdown } from '../components';
+import { ReviewCard } from '../components';
+import { getGuestToken, guestPortalApi } from '../../../../hooks/guestPortalApi';
 
-const myReviews = [
-  {
-    id: 'rev-001',
-    author: 'John Smith',
-    rating: 5,
-    date: 'Aug 16, 2026',
-    property: 'Grand Hotel Boston',
-    stayDate: 'Aug 12-15, 2026',
-    comment:
-      'Wonderful stay! The staff was incredibly helpful, especially Sarah at the front desk who went above and beyond to accommodate our late checkout request. The room was spotless and the bed was extremely comfortable. Will definitely be returning!',
-    verified: true,
-    categories: { cleanliness: 5, service: 5, location: 4, value: 4, amenities: 5, comfort: 5 },
-    photos: [],
-    helpfulCount: 12,
-    status: 'published',
-  },
-  {
-    id: 'rev-002',
-    author: 'John Smith',
-    rating: 4,
-    date: 'Mar 10, 2026',
-    property: 'Seaside Resort Miami',
-    stayDate: 'Mar 5-8, 2026',
-    comment:
-      'Great location right on the beach. The pool area was beautiful and the restaurant had excellent seafood. Only minor complaint was the WiFi was a bit spotty in the room, but overall a very enjoyable stay.',
-    verified: true,
-    categories: { cleanliness: 4, service: 4, location: 5, value: 4, amenities: 4, comfort: 4 },
-    photos: [],
-    helpfulCount: 8,
-    status: 'published',
-  },
-  {
-    id: 'rev-003',
-    author: 'John Smith',
-    rating: 5,
-    date: 'Dec 22, 2025',
-    property: 'Mountain Lodge Aspen',
-    stayDate: 'Dec 18-22, 2025',
-    comment:
-      'Perfect winter getaway! The fireplace in the room was such a nice touch, and the ski-in/ski-out access was incredibly convenient. The hot chocolate service in the lobby every afternoon was delightful.',
-    verified: true,
-    categories: { cleanliness: 5, service: 5, location: 5, value: 4, amenities: 5, comfort: 5 },
-    photos: [],
-    helpfulCount: 24,
-    status: 'published',
-  },
-];
+function fmtDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
-const ratingDistribution = { 5: 2, 4: 1, 3: 0, 2: 0, 1: 0 };
+/* Map the API review onto the shape ReviewCard renders. */
+function toCard(r, propertyName) {
+  return {
+    id: r.id,
+    author: 'You',
+    rating: r.rating ?? 0,
+    date: fmtDate(r.createdAt),
+    property: propertyName ?? r.propertyName ?? '',
+    stayDate: r.stayDate ?? '',
+    comment: r.comment ?? r.body ?? '',
+    verified: true,
+    categories: r.categories ?? null,
+    photos: r.photos ?? [],
+    helpfulCount: r.helpfulCount ?? 0,
+    status: r.status ?? r.moderationStatus ?? 'submitted',
+  };
+}
+
+const STATUS_LABELS = {
+  published: 'Published',
+  pending: 'Awaiting moderation',
+  approved: 'Published',
+  rejected: 'Not published',
+  submitted: 'Submitted',
+};
 
 export default function ReviewHistoryPage() {
   const navigate = useNavigate();
-  const [filter, setFilter] = useState('all');
-  const [reviews, setReviews] = useState(myReviews);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [review, setReview] = useState(null);
+  const [propertyName, setPropertyName] = useState('');
 
-  const avgRating = (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1);
-
-  const filteredReviews =
-    filter === 'all' ? reviews : reviews.filter((r) => r.rating === parseInt(filter));
+  useEffect(() => {
+    const token = getGuestToken();
+    if (!token) {
+      setError('Sign in to see your review.');
+      setLoading(false);
+      return;
+    }
+    (async () => {
+      try {
+        const stay = await guestPortalApi.stay(token).catch(() => null);
+        setPropertyName(stay?.propertyName ?? '');
+        const data = await guestPortalApi.myReview(token);
+        const mine = data?.review ?? data ?? null;
+        setReview(mine && (mine.rating ?? mine.comment) ? mine : null);
+      } catch (e) {
+        setError(e?.message ?? 'Could not load your review.');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <button
           onClick={() => navigate('/guest-portal')}
@@ -88,72 +80,59 @@ export default function ReviewHistoryPage() {
           <ChevronLeft className="h-5 w-5 text-text-secondary" />
         </button>
         <div>
-          <h1 className="text-xl font-bold text-text-primary">My Reviews</h1>
-          <p className="text-sm text-text-secondary">{reviews.length} reviews submitted</p>
+          <h1 className="text-xl font-bold text-text-primary">My Review</h1>
+          <p className="text-sm text-text-secondary">
+            {loading ? 'Loading…' : review ? '1 review submitted' : 'No review yet'}
+          </p>
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-xl border border-border bg-surface p-5 text-center">
-          <div className="flex items-center justify-center gap-1 mb-1">
-            <Star className="h-6 w-6 text-warning fill-warning" />
-            <span className="text-3xl font-bold text-text-primary">{avgRating}</span>
-          </div>
-          <p className="text-xs text-text-muted">Average rating</p>
+      {loading && (
+        <div className="flex justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-secondary" />
         </div>
-        <div className="rounded-xl border border-border bg-surface p-5 text-center">
-          <div className="flex items-center justify-center gap-1 mb-1">
-            <ThumbsUp className="h-6 w-6 text-accent" />
-            <span className="text-3xl font-bold text-text-primary">
-              {reviews.reduce((s, r) => s + r.helpfulCount, 0)}
-            </span>
-          </div>
-          <p className="text-xs text-text-muted">Helpful votes</p>
+      )}
+
+      {!loading && error && (
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-surface p-4">
+          <AlertTriangle className="h-4 w-4 text-text-muted mt-0.5" />
+          <p className="text-sm text-text-secondary">{error}</p>
         </div>
-      </div>
+      )}
 
-      {/* Rating Breakdown */}
-      <div className="rounded-xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text-primary mb-4">Rating Breakdown</h3>
-        <RatingBreakdown ratings={ratingDistribution} />
-      </div>
-
-      {/* Filter */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {[
-          { id: 'all', label: 'All Reviews' },
-          { id: '5', label: '5 Stars' },
-          { id: '4', label: '4 Stars' },
-          { id: '3', label: '3 Stars' },
-        ].map((f) => (
-          <button
-            key={f.id}
-            onClick={() => setFilter(f.id)}
-            className={cn(
-              'rounded-full border px-4 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
-              filter === f.id
-                ? 'border-secondary bg-secondary/10 text-secondary'
-                : 'border-border bg-surface text-text-secondary hover:bg-surface-elevated'
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Reviews */}
-      <div className="space-y-4">
-        {filteredReviews.map((review) => (
-          <ReviewCard key={review.id} review={review} />
-        ))}
-        {filteredReviews.length === 0 && (
-          <div className="text-center py-12">
-            <MessageSquare className="mx-auto h-10 w-10 text-text-muted mb-3" />
-            <p className="text-sm text-text-muted">No reviews found</p>
+      {!loading && !error && !review && (
+        <div className="text-center py-12 space-y-4">
+          <MessageSquare className="mx-auto h-10 w-10 text-text-muted" />
+          <div>
+            <p className="text-sm text-text-muted">
+              You haven’t submitted a review for this stay yet.
+            </p>
+            <Button className="mt-4" onClick={() => navigate('/guest-portal/reviews')}>
+              <Star className="mr-1.5 h-4 w-4" /> Leave a Review
+            </Button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {!loading && review && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-2">
+            <p className="text-xs text-text-muted">
+              Status:{' '}
+              <span className="font-medium text-text-primary">
+                {STATUS_LABELS[review.status] ?? review.status}
+              </span>
+            </p>
+            <button
+              onClick={() => navigate('/guest-portal/reviews')}
+              className="text-xs text-secondary hover:underline"
+            >
+              Edit review
+            </button>
+          </div>
+          <ReviewCard review={toCard(review, propertyName)} />
+        </div>
+      )}
     </div>
   );
 }
