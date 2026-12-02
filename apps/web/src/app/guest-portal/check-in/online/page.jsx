@@ -18,7 +18,7 @@ import {
 import { ErrorState } from '../../../../components/ui/ErrorState';
 import { toast } from '../../../../hooks/use-toast';
 import { cn } from '../../../../lib/utils';
-import { getGuestToken } from '../../../../hooks/guestPortalApi';
+import { getGuestToken, guestPortalApi } from '../../../../hooks/guestPortalApi';
 import { StepIndicator, FileUploadZone } from '../../components';
 import {
   Camera,
@@ -32,29 +32,9 @@ import {
   Download,
 } from 'lucide-react';
 
-const API_BASE = import.meta.env?.VITE_API_URL ?? '/api/v1';
-
 const STEPS = ['Reservation', 'ID & selfie', 'Documents', 'Signature', 'Review & pay', 'Done'];
 
-async function api(path, { method = 'GET', body } = {}) {
-  const token = getGuestToken();
-  const res = await fetch(API_BASE + path, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: 'Bearer ' + token } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(json?.error?.message ?? 'Request failed');
-    err.status = res.status;
-    err.payload = json;
-    throw err;
-  }
-  return json.data;
-}
+const api = guestPortalApi.gpRequest;
 
 const toB64 = (file) =>
   new Promise((resolve, reject) => {
@@ -75,6 +55,25 @@ export default function OnlineCheckinPage() {
   const [cardUrl, setCardUrl] = useState(null);
   const [deposit, setDeposit] = useState(null);
   const [key, setKey] = useState(null);
+
+  // §9.3 resume: restore the durable session and the SERVER-derived step on
+  // refresh / second device. Deposit re-link stays idempotent (the server
+  // reuses the same payment request by reference).
+  useEffect(() => {
+    const savedId = sessionStorage.getItem('vimad.checkin.sessionId');
+    if (!savedId) return;
+    (async () => {
+      try {
+        const status = await api('/guest-portal/checkin/sessions/' + savedId + '/status');
+        setSession(status.session);
+        const idx = { reservation: 0, documents: 1, signature: 3, deposit: 4, review: 4, done: 5 };
+        setStep(idx[status.step] ?? 0);
+      } catch {
+        sessionStorage.removeItem('vimad.checkin.sessionId');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot resume on mount
+  }, []);
 
   const run = async (fn) => {
     setBusy(true);
@@ -105,6 +104,7 @@ export default function OnlineCheckinPage() {
         body: { confirmationNumber: conf.trim() },
       });
       setSession(s);
+      sessionStorage.setItem('vimad.checkin.sessionId', s.id);
       setStep(1);
     });
 
@@ -160,6 +160,7 @@ export default function OnlineCheckinPage() {
   const complete = () =>
     run(async () => {
       await api('/guest-portal/checkin/sessions/' + session.id + '/complete', { method: 'POST' });
+      sessionStorage.removeItem('vimad.checkin.sessionId');
       const k = await api('/guest-portal/checkin/sessions/' + session.id + '/key-status');
       setKey(k);
       setStep(5);

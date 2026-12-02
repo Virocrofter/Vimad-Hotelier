@@ -39,9 +39,9 @@ export async function getSessionStatus(
   let step: CheckinStep;
   if (['completed', 'approved'].includes(session.status)) step = 'done';
   else if (session.depositRequired) step = 'deposit';
-  else if (!session.idDocNumber) step = 'documents';
-  else if (session.status !== 'signed') step = 'signature';
-  else step = 'review';
+  else if (session.status === 'signed') step = 'review';
+  else if (session.status === 'documents_uploaded') step = 'signature';
+  else step = 'documents';
   return {
     session,
     step,
