@@ -133,6 +133,8 @@ export default function TapeChart({
   const [menu, setMenu] = useState(null);
   const [modal, setModal] = useState(null);
   const [collapsedTypes, setCollapsedTypes] = useState(() => new Set());
+  const [bulkReport, setBulkReport] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const invalidate = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['room-plan'] });
@@ -156,14 +158,81 @@ export default function TapeChart({
     },
     onError: onMutateError,
   });
-  const mCheckIn = useMutation({
-    mutationFn: (id) => checkInReservation(id),
-    onSuccess: () => {
-      invalidate();
-      notify('Checked in');
-    },
-    onError: onMutateError,
-  });
+  // §7.2/§11: bulk check-in evaluates each reservation independently through
+  // the SAME guarded mutation as the single-row dialog. ROOM_NOT_READY hands
+  // that reservation to the shared CheckInDialog (its exits: make-ready /
+  // reassign / check-in-anyway / cancel); the queue pauses there and the
+  // remaining selection stays selected. Results report per reservation.
+  const startBulkCheckIn = async () => {
+    const ids = [...selected];
+    const eligible = [];
+    const report = [];
+    for (const id of ids) {
+      const r = resById.get(id);
+      if (!r) continue;
+      if (canCheckIn(r)) {
+        eligible.push(r);
+      } else {
+        report.push({
+          id: r.id,
+          name: r.guestName,
+          conf: r.confirmationNumber,
+          outcome: 'skipped',
+          reason: 'Not check-in eligible (status, arrival date, or room)',
+        });
+      }
+    }
+    if (eligible.length === 0) {
+      setBulkReport(report);
+      setSelected(new Set());
+      return;
+    }
+    setBulkBusy(true);
+    for (const r of eligible) {
+      try {
+        await checkInReservation(r.id);
+        invalidate();
+        report.push({
+          id: r.id,
+          name: r.guestName,
+          conf: r.confirmationNumber,
+          outcome: 'checked in',
+          reason: null,
+        });
+      } catch (e) {
+        const body = e?.response?.data?.error;
+        if (body?.code === 'ROOM_NOT_READY') {
+          setBulkBusy(false);
+          const remaining = eligible.slice(eligible.indexOf(r) + 1);
+          setSelected(new Set(remaining.map((x) => x.id)));
+          const onResume = () => {
+            window.removeEventListener('vimad:checked-in', onResume);
+            report.push({
+              id: r.id,
+              name: r.guestName,
+              conf: r.confirmationNumber,
+              outcome: 'resolved via guard dialog',
+              reason: body.message,
+            });
+            setBulkReport(report);
+          };
+          window.addEventListener('vimad:checked-in', onResume);
+          requestCheckIn(r.id, r.assignedRoom ?? null);
+          return;
+        }
+        report.push({
+          id: r.id,
+          name: r.guestName,
+          conf: r.confirmationNumber,
+          outcome: 'failed',
+          reason: body?.message ?? 'Check-in failed',
+        });
+      }
+    }
+    setBulkBusy(false);
+    setSelected(new Set());
+    setBulkReport(report);
+  };
   const mCheckOut = useMutation({
     mutationFn: (id) => checkOutReservation(id),
     onSuccess: () => {
@@ -442,13 +511,7 @@ export default function TapeChart({
           {selected.size > 0 && (
             <BulkActionBar
               count={selected.size}
-              onCheckIn={() => {
-                selected.forEach((id) => {
-                  const r = resById.get(id);
-                  if (r && canCheckIn(r)) mCheckIn.mutate(id);
-                });
-                setSelected(new Set());
-              }}
+              onCheckIn={startBulkCheckIn}
               onCheckOut={() => {
                 selected.forEach((id) => {
                   const r = resById.get(id);
@@ -457,7 +520,7 @@ export default function TapeChart({
                 setSelected(new Set());
               }}
               onClear={() => setSelected(new Set())}
-              busy={mCheckIn.isPending || mCheckOut.isPending}
+              busy={bulkBusy || mCheckOut.isPending}
             />
           )}
 
@@ -648,6 +711,38 @@ export default function TapeChart({
             </button>
           )}
         </div>
+      )}
+
+      {bulkReport && (
+        <Modal title="Bulk check-in results" onClose={() => setBulkReport(null)}>
+          <ul className="max-h-72 space-y-1 overflow-y-auto text-xs">
+            {bulkReport.map((row) => (
+              <li
+                key={row.id}
+                className="flex items-start justify-between gap-2 rounded-md border px-2 py-1.5"
+              >
+                <span>
+                  <span className="font-medium">{row.name}</span>{' '}
+                  <span className="text-muted-foreground">{row.conf}</span>
+                </span>
+                <span
+                  className={
+                    row.outcome === 'checked in'
+                      ? 'text-right text-emerald-600'
+                      : row.outcome === 'failed'
+                        ? 'text-right text-rose-600'
+                        : 'text-right text-amber-600'
+                  }
+                >
+                  {row.outcome}
+                  {row.reason ? (
+                    <span className="block text-muted-foreground">{row.reason}</span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Modal>
       )}
 
       {modal?.kind === 'create' && (
