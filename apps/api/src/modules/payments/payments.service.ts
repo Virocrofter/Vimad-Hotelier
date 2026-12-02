@@ -46,6 +46,7 @@ export const chargeSavedCardSchema = z.object({
 export const refundPaymentSchema = z.object({
   amountMinor: z.number().int().positive().optional(), // omit = full refund
   reason: z.string().max(500).optional(),
+  idempotencyKey: z.string().min(8).max(128).optional(),
 });
 
 export const vccChargeSchema = z.object({
@@ -491,7 +492,106 @@ export async function chargeSavedCard(
   }
 }
 
-// ─── Refund ───
+// ─── Refund (durable state machine — handoff §8.9) ───
+
+// The ONLY writer that moves refundedMinor for staff-initiated refunds.
+// Compare-and-set on the outstanding amount; folio reversal strictly after
+// the durable claim; the merchant reference anchors provider idempotency.
+export async function settleRefund(
+  tenantId: string,
+  refundId: string
+): Promise<'settled' | 'already' | 'attention'> {
+  const outcome = await prisma.$transaction(async (tx) => {
+    const refund = await tx.paymentRefund.findFirst({ where: { id: refundId, tenantId } });
+    if (!refund) throw new AppError(404, 'Refund not found', 'NOT_FOUND');
+    if (refund.status === 'processed') return { kind: 'already' as const, refund };
+    const payment = await tx.payment.findFirst({ where: { id: refund.paymentId, tenantId } });
+    if (!payment) throw new AppError(404, 'Payment not found', 'NOT_FOUND');
+
+    // Atomic outstanding guard: refundedMinor can only advance by this refund once.
+    const claimed = await tx.payment.updateMany({
+      where: { id: payment.id, refundedMinor: { lte: payment.amountMinor - refund.amountMinor } },
+      data: { refundedMinor: { increment: refund.amountMinor } },
+    });
+    if (claimed.count === 0) {
+      await tx.paymentRefund.update({
+        where: { id: refund.id },
+        data: {
+          status: 'needs_attention',
+          failureReason: 'outstanding guard rejected the refund progression (race or over-refund)',
+        },
+      });
+      return { kind: 'attention' as const, refund };
+    }
+    const fresh = (await tx.payment.findUnique({ where: { id: payment.id } }))!;
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: fresh.refundedMinor >= payment.amountMinor ? 'refunded' : 'partially_refunded',
+      },
+    });
+    await tx.paymentRefund.update({
+      where: { id: refund.id },
+      data: { status: 'processed', processedAt: new Date() },
+    });
+    return { kind: 'settled' as const, refund, payment };
+  });
+
+  if (outcome.kind === 'settled' && outcome.payment) {
+    // Folio reversal AFTER the durable claim; folioPostedAt only on success, so
+    // a crash leaves a recon-visible "processed / folio unposted" row.
+    try {
+      await postRefundToFolio(outcome.payment.id, outcome.refund.amountMinor);
+      await prisma.paymentRefund.updateMany({
+        where: { id: outcome.refund.id, folioPostedAt: null },
+        data: { folioPostedAt: new Date() },
+      });
+      // Preserve the transaction-sheet metadata the UI already reads.
+      await prisma.payment.update({
+        where: { id: outcome.payment.id },
+        data: {
+          metadata: {
+            ...(outcome.payment.metadata as object),
+            lastRefund: {
+              refundId: outcome.refund.providerRefundId,
+              amountMinor: outcome.refund.amountMinor,
+              by: outcome.refund.requestedById,
+              at: new Date().toISOString(),
+              reason: outcome.refund.reason,
+            },
+          } as Prisma.InputJsonValue,
+        },
+      });
+    } catch (err) {
+      const message = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+      await prisma.paymentRefund.update({
+        where: { id: outcome.refund.id },
+        data: { status: 'needs_attention', failureReason: `folio reversal failed: ${message}` },
+      });
+      return 'attention';
+    }
+  }
+
+  // Crash-recovery: processed but the folio never got its reversal.
+  if (outcome.kind === 'already' && !outcome.refund.folioPostedAt) {
+    const payment = await prisma.payment.findFirst({
+      where: { id: outcome.refund.paymentId, tenantId },
+    });
+    if (payment) {
+      try {
+        await postRefundToFolio(payment.id, outcome.refund.amountMinor);
+        await prisma.paymentRefund.updateMany({
+          where: { id: outcome.refund.id, folioPostedAt: null },
+          data: { folioPostedAt: new Date() },
+        });
+      } catch {
+        return 'attention';
+      }
+    }
+  }
+
+  return outcome.kind;
+}
 
 export async function refundPayment(
   tenantId: string,
@@ -518,32 +618,65 @@ export async function refundPayment(
     );
   }
 
-  const refund = await createRefund({
-    transactionId: Number(payment.paystackId),
-    amountMinor: refundMinor,
-  });
+  // Idempotent retry: same key returns the existing refund record.
+  if (input.idempotencyKey) {
+    const existingRefund = await prisma.paymentRefund.findFirst({
+      where: { tenantId, idempotencyKey: input.idempotencyKey },
+    });
+    if (existingRefund) return existingRefund;
+  }
 
-  const newRefunded = payment.refundedMinor + refundMinor;
-  const updated = await prisma.payment.update({
-    where: { id: payment.id },
+  // Durable record first — the merchant reference anchors provider idempotency.
+  const reference = newReference('REF');
+  const refund = await prisma.paymentRefund.create({
     data: {
-      refundedMinor: newRefunded,
-      status: newRefunded >= payment.amountMinor ? 'refunded' : 'partially_refunded',
-      metadata: {
-        ...(payment.metadata as object),
-        lastRefund: {
-          refundId: refund.refundId,
-          amountMinor: refundMinor,
-          by: userId,
-          at: new Date().toISOString(),
-          reason: input.reason,
-        },
-      } as Prisma.InputJsonValue,
+      tenantId,
+      paymentId: payment.id,
+      reference,
+      idempotencyKey: input.idempotencyKey ?? null,
+      amountMinor: refundMinor,
+      currency: payment.currency,
+      reason: input.reason ?? null,
+      requestedById: userId,
+      status: 'requested',
     },
   });
 
-  await postRefundToFolio(payment.id, refundMinor);
-  return updated;
+  let provider: Awaited<ReturnType<typeof createRefund>>;
+  try {
+    provider = await createRefund({
+      transactionId: Number(payment.paystackId),
+      amountMinor: refundMinor,
+      currency: payment.currency,
+      reference,
+    });
+  } catch (err) {
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+    await prisma.paymentRefund.update({
+      where: { id: refund.id },
+      data: {
+        status: err instanceof AppError && err.statusCode === 502 ? 'needs_attention' : 'failed',
+        failureReason: message,
+      },
+    });
+    throw err;
+  }
+
+  await prisma.paymentRefund.update({
+    where: { id: refund.id },
+    data: { providerRefundId: provider.id, status: 'pending' },
+  });
+  // 'processed' is owned EXCLUSIVELY by settleRefund — pre-setting it here
+  // short-circuits the refundedMinor claim (the p77 S1/S4 lesson).
+
+  // Settle immediately when the provider already processed; otherwise the
+  // refund.processed webhook (worker delta) and the recon retry converge —
+  // both are claim-guarded, so no double reversal is possible.
+  if (provider.status === 'processed' || provider.status === 'success') {
+    await settleRefund(tenantId, refund.id);
+  }
+
+  return prisma.paymentRefund.findFirst({ where: { id: refund.id } });
 }
 
 // ─── VCC capture (OTA virtual card — funds arrive from the OTA) ───

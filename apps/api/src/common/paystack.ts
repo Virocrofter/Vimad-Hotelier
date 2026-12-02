@@ -112,7 +112,7 @@ async function paystackFetch<T>(path: string, init: RequestInit = {}): Promise<T
   if (!res.ok || !body?.status) {
     logger.warn({ path, status: res.status, message: body?.message }, 'Paystack API error');
     throw new AppError(
-      502,
+      res.status,
       body?.message ?? `Paystack request failed (${res.status})`,
       'PAYSTACK_ERROR'
     );
@@ -181,19 +181,41 @@ export async function chargeAuthorization(input: {
 
 // ─── Refund ───
 
+export interface PaystackRefund {
+  id: number;
+  reference?: string;
+  status: string; // pending | processed | failed | ...
+  amount: number;
+  currency: string;
+}
+
+export async function fetchRefund(reference: string): Promise<PaystackRefund> {
+  return paystackFetch(`/refund/${encodeURIComponent(reference)}`);
+}
+
 export async function createRefund(input: {
   transactionId: number;
   amountMinor?: number; // omit = full refund
   currency?: string;
-}): Promise<{ refundId: number }> {
-  const data = await paystackFetch<{ id: number }>('/refund', {
-    method: 'POST',
-    body: JSON.stringify({
-      transaction: input.transactionId,
-      ...(input.amountMinor ? { amount: input.amountMinor, currency: input.currency } : {}),
-    }),
-  });
-  return { refundId: data.id };
+  reference?: string; // merchant reference — duplicate-submission guard
+}): Promise<PaystackRefund> {
+  try {
+    return await paystackFetch<PaystackRefund>('/refund', {
+      method: 'POST',
+      body: JSON.stringify({
+        transaction: input.transactionId,
+        ...(input.reference ? { reference: input.reference } : {}),
+        ...(input.amountMinor ? { amount: input.amountMinor, currency: input.currency } : {}),
+      }),
+    });
+  } catch (err) {
+    // Duplicate merchant reference (409): converge on the existing refund
+    // instead of failing or double-refunding (handoff §8.9).
+    if (input.reference && err instanceof AppError && err.statusCode === 409) {
+      return fetchRefund(input.reference);
+    }
+    throw err;
+  }
 }
 
 // ─── Customers (Payment Requests require an existing customer code) ───

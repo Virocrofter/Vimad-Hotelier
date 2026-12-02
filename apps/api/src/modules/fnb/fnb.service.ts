@@ -193,6 +193,7 @@ export async function refund(tenantId: string, id: string, reason?: string) {
   const refundResult = await createRefund({
     transactionId: Number(order.paystackId),
     amountMinor: toMinor(Number(order.amount)),
+    reference: order.reference, // merchant reference — duplicate-refund converge
   });
   const updated = await prisma.fnBOrder.update({
     where: { id },
@@ -200,7 +201,7 @@ export async function refund(tenantId: string, id: string, reason?: string) {
   });
   const refundLines = order.items as Array<{ productId?: string; quantity: number }>;
   await applyRestock(tenantId, 'fnb_order', order.id, refundLines);
-  return { order: updated, refundId: refundResult.refundId };
+  return { order: updated, refundId: refundResult.id };
 }
 
 export async function listOrders(tenantId: string, q: { status?: string; propertyId?: string }) {

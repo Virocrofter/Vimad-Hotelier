@@ -4411,3 +4411,29 @@ model PaymentWebhookEvent {
   @@index([reference])
   @@map("payment_webhook_events")
 }
+
+// [Batch-2 §8.9] Durable refund state machine: the merchant reference is the
+// provider-side idempotency anchor; the folio reversal only happens after the
+// refundedMinor claim, and folioPostedAt is set only on posting success.
+model PaymentRefund {
+  id               String    @id @default(cuid())
+  tenantId         String
+  paymentId        String
+  reference        String    @unique
+  idempotencyKey   String?
+  providerRefundId Int?
+  amountMinor      Int
+  currency         String
+  reason           String?
+  status           String    @default("requested")
+  failureReason    String?
+  requestedById    String?
+  processedAt      DateTime?
+  folioPostedAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([tenantId, paymentId])
+  @@index([tenantId, status])
+  @@map("payment_refunds")
+}
