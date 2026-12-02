@@ -822,9 +822,14 @@ function CreateTaskDialog({ open, onOpenChange }) {
     description: '',
     priority: 'normal',
     assigneeId: '',
+    slaChoice: 'today',
     slaMinutes: '',
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target?.value ?? e }));
+
+  // §7.4: friendly choices map to the existing slaMinutes contract; raw
+  // minutes remain available as the 'custom' advanced option.
+  const SLA_BY_CHOICE = { asap: 30, today: 480, checkout: 720 };
 
   const submit = () => {
     createMut.mutate(
@@ -835,7 +840,12 @@ function CreateTaskDialog({ open, onOpenChange }) {
         description: form.description || undefined,
         priority: form.priority,
         assigneeId: form.assigneeId || undefined,
-        slaMinutes: form.slaMinutes ? Number(form.slaMinutes) : undefined,
+        slaMinutes:
+          form.slaChoice === 'custom'
+            ? form.slaMinutes
+              ? Number(form.slaMinutes)
+              : undefined
+            : SLA_BY_CHOICE[form.slaChoice],
       },
       {
         onSuccess: () => {
@@ -853,6 +863,7 @@ function CreateTaskDialog({ open, onOpenChange }) {
             description: '',
             priority: 'normal',
             assigneeId: '',
+            slaChoice: 'today',
             slaMinutes: '',
           });
         },
@@ -946,14 +957,30 @@ function CreateTaskDialog({ open, onOpenChange }) {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>SLA (minutes)</Label>
-              <Input
-                type="number"
-                min="1"
-                value={form.slaMinutes}
-                onChange={set('slaMinutes')}
-                placeholder="e.g. 60"
-              />
+              <Label>When is it needed?</Label>
+              <Select value={form.slaChoice} onValueChange={set('slaChoice')}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="asap">Within 30 minutes</SelectItem>
+                  <SelectItem value="today">Today</SelectItem>
+                  <SelectItem value="checkout">Before check-out</SelectItem>
+                  <SelectItem value="custom">Custom (advanced)</SelectItem>
+                </SelectContent>
+              </Select>
+              {form.slaChoice === 'custom' && (
+                <Input
+                  type="number"
+                  min="1"
+                  value={form.slaMinutes}
+                  onChange={set('slaMinutes')}
+                  placeholder="Minutes"
+                />
+              )}
+              <p className="text-xs text-muted-foreground">
+                The due time is calculated from the property's business date.
+              </p>
             </div>
           </div>
         </div>
