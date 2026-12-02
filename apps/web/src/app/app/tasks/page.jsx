@@ -103,6 +103,9 @@ function dueLabel(task) {
 import { useRooms } from '../../../hooks/useRooms';
 import { useReservations } from '../../../hooks/useReservations';
 
+import { useQuery } from '@tanstack/react-query';
+import { listGuests } from '../../../api/guests';
+
 export default function TasksPage() {
   const [tab, setTab] = useState('tasks');
   const [filters, setFilters] = useState({
@@ -829,6 +832,7 @@ function CreateTaskDialog({ open, onOpenChange }) {
     slaMinutes: '',
     roomId: '',
     reservationId: '',
+    guestId: '',
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target?.value ?? e }));
 
@@ -842,6 +846,13 @@ function CreateTaskDialog({ open, onOpenChange }) {
       (r.confirmationNumber ?? '').toLowerCase().includes(resSearch.toLowerCase()) ||
       (r.guestName ?? '').toLowerCase().includes(resSearch.toLowerCase())
   );
+
+  const [guestSearch, setGuestSearch] = useState('');
+  const guestsQ = useQuery({
+    queryKey: ['task-guest-pick', guestSearch],
+    queryFn: () => listGuests({ search: guestSearch || undefined, pageSize: 10 }),
+    staleTime: 30000,
+  });
 
   // §7.4: friendly choices map to the existing slaMinutes contract; raw
   // minutes remain available as the 'custom' advanced option.
@@ -858,6 +869,7 @@ function CreateTaskDialog({ open, onOpenChange }) {
         assigneeId: form.assigneeId || undefined,
         roomId: form.roomId || undefined,
         reservationId: form.reservationId || undefined,
+        guestId: form.guestId || undefined,
         slaMinutes:
           form.slaChoice === 'custom'
             ? form.slaMinutes
@@ -885,6 +897,7 @@ function CreateTaskDialog({ open, onOpenChange }) {
             slaMinutes: '',
             roomId: '',
             reservationId: '',
+            guestId: '',
           });
         },
         onError: (e) =>
@@ -1042,6 +1055,29 @@ function CreateTaskDialog({ open, onOpenChange }) {
               <p className="text-xs text-muted-foreground">
                 Links appear in the task inspector so staff can jump straight to the stay.
               </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Guest (optional)</Label>
+              <Input
+                value={guestSearch}
+                onChange={(e) => setGuestSearch(e.target.value)}
+                placeholder="Search guest name or email…"
+              />
+              <Select value={form.guestId} onValueChange={set('guestId')}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Link a guest" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">No guest</SelectItem>
+                  {(guestsQ.data?.data ?? []).map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.lastName}, {g.firstName}
+                      {g.email ? ` · ${g.email}` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </div>
