@@ -1,30 +1,72 @@
-/* apps/web/src/components/layout/BusinessDatePill.tsx
- * Business date pill (blueprint S4 topbar). V1 shows the operating date and
- * links to Night Audit; the audit-state dot + date jumper land with the
- * night-audit console migration (Phase 6) when business date becomes a
- * first-class store entity. */
-import { Link } from 'react-router-dom';
-import { CalendarClock } from 'lucide-react';
+/* src/components/layout/BusinessDatePill.tsx */
+import { useEffect, useState } from 'react';
+import { nightAuditApi, type AuditStatus } from '../../api/night-audit';
 
+/**
+ * §4.3: server-backed business date. The pill reflects the night-audit
+ * authority (property business date + day-closed state), never the browser
+ * clock. Polls on a slow interval; when the status can't be loaded it shows
+ * an honest placeholder instead of pretending the local date is the
+ * business date.
+ */
 export function BusinessDatePill() {
-  const today = new Date().toLocaleDateString('en-ZA', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  const [status, setStatus] = useState<AuditStatus | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await nightAuditApi.getStatus();
+        if (!cancelled) {
+          setStatus(res.data);
+          setFailed(false);
+        }
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    };
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
+  if (failed || !status?.businessDate) {
+    return (
+      <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-text-muted">
+        Business date unavailable
+      </div>
+    );
+  }
+
+  const parsed = new Date(status.businessDate);
+  const label = Number.isNaN(parsed.getTime())
+    ? status.businessDate
+    : parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
   return (
-    <Link
-      to="/app/night-audit"
-      className="hidden items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm lg:inline-flex"
-      style={{
-        borderColor: 'var(--hq-hairline)',
-        background: 'var(--hq-surface-1)',
-        color: 'var(--text-secondary)',
-      }}
-      title="Business date — open Night Audit"
+    <div
+      title={`${status.propertyName ?? 'Property'} · business date ${label}${
+        status.isDayClosed ? ' (day closed)' : ''
+      }${status.lastAuditStatus ? ` · last audit ${status.lastAuditStatus}` : ''}`}
+      className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${
+        status.isDayClosed
+          ? 'border-accent/40 bg-accent/5 text-text-primary'
+          : 'border-border bg-surface text-text-secondary'
+      }`}
     >
-      <CalendarClock className="h-4 w-4" />
-      <span className="font-medium">{today}</span>
-    </Link>
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${status.isDayClosed ? 'bg-accent' : 'bg-emerald-500'}`}
+      />
+      <span className="tabular-nums">{label}</span>
+      {status.isDayClosed && (
+        <span className="text-[10px] uppercase tracking-wide text-accent">Day closed</span>
+      )}
+    </div>
   );
 }
+
+export default BusinessDatePill;
