@@ -1,6 +1,15 @@
 /* apps/web/src/hooks/guestPortalApi.ts — full guest-portal client (P0-G4). */
 
-const API_BASE: string = (import.meta as any).env?.VITE_API_URL ?? '/api/v1';
+// §9.1: one server-relative base resolver. VITE_API_URL may be an origin
+// ('http://localhost:3001', direct) or a proxied prefix ending in /api/v1.
+// The guest portal is always served at <origin>/v1/guest-portal, so strip any
+// /api/v1 suffix instead of concatenating prefixes — the old code produced
+// /api/v1/v1/guest-portal against the real mounts.
+const envBase: string = ((import.meta as any).env?.VITE_API_URL ?? '').replace(/\/+$/, '');
+const API_BASE: string = envBase.endsWith('/api/v1')
+  ? envBase.slice(0, -'/api/v1'.length)
+  : envBase;
+const GP_PREFIX = `${API_BASE}/v1/guest-portal`;
 
 const TOKEN_KEY = 'gp_token';
 
@@ -39,7 +48,7 @@ export class GuestPortalError extends Error {
 }
 
 async function raw(path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${API_BASE}/v1/guest-portal${path}`, {
+  return fetch(`${GP_PREFIX}${path}`, {
     headers: { 'Content-Type': 'application/json', ...init?.headers },
     ...init,
   });
@@ -630,7 +639,7 @@ export const guestPortalApi = {
 
   track: (token: string, event: string, meta?: Record<string, unknown>) => {
     // Fire-and-forget guest analytics; failures are swallowed by design.
-    fetch(`${API_BASE}/guest-portal/comms/telemetry/${encodeURIComponent(token)}`, {
+    fetch(`${GP_PREFIX}/comms/telemetry/${encodeURIComponent(token)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ event, meta }),
