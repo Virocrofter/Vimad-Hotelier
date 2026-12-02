@@ -1079,6 +1079,37 @@ function CreateTaskDialog({ open, onOpenChange }) {
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="space-y-2">
+              <Label>Quick templates</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Clean room',
+                  'Inspect room',
+                  'Bring amenities',
+                  'Collect luggage',
+                  'Fix a room issue',
+                  'Prepare arrival',
+                  'Follow up with guest',
+                ].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, title: t }))}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                      form.title === t
+                        ? 'border-primary bg-primary/5 text-primary'
+                        : 'border-border text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                One tap fills the title — edit it freely for anything specific.
+              </p>
+            </div>
           </div>
         </div>
         <DialogFooter>
