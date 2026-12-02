@@ -100,6 +100,9 @@ function dueLabel(task) {
   return ms < 0 ? `overdue ${txt}` : `in ${txt}`;
 }
 
+import { useRooms } from '../../../hooks/useRooms';
+import { useReservations } from '../../../hooks/useReservations';
+
 export default function TasksPage() {
   const [tab, setTab] = useState('tasks');
   const [filters, setFilters] = useState({
@@ -824,8 +827,21 @@ function CreateTaskDialog({ open, onOpenChange }) {
     assigneeId: '',
     slaChoice: 'today',
     slaMinutes: '',
+    roomId: '',
+    reservationId: '',
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target?.value ?? e }));
+
+  // §7.4: linked-record pickers (the create API already accepts these ids).
+  const roomsQ = useRooms({ propertyId: form.propertyId || undefined });
+  const reservationsQ = useReservations({ status: 'confirmed', pageSize: 25 });
+  const [resSearch, setResSearch] = useState('');
+  const filteredRes = (reservationsQ.reservations ?? []).filter(
+    (r) =>
+      !resSearch ||
+      (r.confirmationNumber ?? '').toLowerCase().includes(resSearch.toLowerCase()) ||
+      (r.guestName ?? '').toLowerCase().includes(resSearch.toLowerCase())
+  );
 
   // §7.4: friendly choices map to the existing slaMinutes contract; raw
   // minutes remain available as the 'custom' advanced option.
@@ -840,6 +856,8 @@ function CreateTaskDialog({ open, onOpenChange }) {
         description: form.description || undefined,
         priority: form.priority,
         assigneeId: form.assigneeId || undefined,
+        roomId: form.roomId || undefined,
+        reservationId: form.reservationId || undefined,
         slaMinutes:
           form.slaChoice === 'custom'
             ? form.slaMinutes
@@ -865,6 +883,8 @@ function CreateTaskDialog({ open, onOpenChange }) {
             assigneeId: '',
             slaChoice: 'today',
             slaMinutes: '',
+            roomId: '',
+            reservationId: '',
           });
         },
         onError: (e) =>
@@ -980,6 +1000,47 @@ function CreateTaskDialog({ open, onOpenChange }) {
               )}
               <p className="text-xs text-muted-foreground">
                 The due time is calculated from the property's business date.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Room (optional)</Label>
+              <Select value={form.roomId} onValueChange={set('roomId')}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Link a room" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">No room</SelectItem>
+                  {(roomsQ.rooms ?? []).map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.number ?? r.name ?? r.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Reservation (optional)</Label>
+              <Input
+                value={resSearch}
+                onChange={(e) => setResSearch(e.target.value)}
+                placeholder="Search confirmation or guest…"
+              />
+              <Select value={form.reservationId} onValueChange={set('reservationId')}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Link a reservation" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">No reservation</SelectItem>
+                  {filteredRes.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.confirmationNumber ?? r.id} · {r.guestName ?? ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Links appear in the task inspector so staff can jump straight to the stay.
               </p>
             </div>
           </div>
