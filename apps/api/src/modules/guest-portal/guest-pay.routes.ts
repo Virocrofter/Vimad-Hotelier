@@ -232,6 +232,13 @@ guestPayRouter.get(
             .update({ where: { id: prId }, data: { paidAt: new Date() } })
             .catch(() => {});
         }
+        const splitId = (payment.metadata as { splitRequestId?: string } | null)?.splitRequestId;
+        if (splitId) {
+          await prisma.folioSplitRequest.updateMany({
+            where: { id: splitId, status: 'accepted' },
+            data: { status: 'paid', appliedAt: new Date() },
+          });
+        }
       } else if (tx.status === 'failed' || tx.status === 'abandoned') {
         await prisma.payment.update({
           where: { id: payment.id },
@@ -435,35 +442,111 @@ guestPayRouter.post(
       data: { status, respondedAt: new Date() },
     });
 
+    let payUrl: string | null = null;
     if (input.action === 'accept') {
-      // Folio.reservationId is unique — staff moves the charges to a second folio.
-      await prisma.task
-        .create({
-          data: {
-            tenantId: reservation.tenantId,
-            propertyId: reservation.propertyId,
-            department: 'front_desk',
-            title: `Apply folio split — move ${fmt(Number(split.amount))} to ${split.toName}`,
-            description: [
-              `${split.toName} accepted the split for ${fmt(Number(split.amount))} (${reservation.confirmationNumber}).`,
-              split.toEmail ? `Email: ${split.toEmail}` : null,
-              split.toPhone ? `Phone: ${split.toPhone}` : null,
-              input.note ? `Note: ${input.note}` : null,
-              'Move the agreed folio items to a separate folio and send the pay link.',
-            ]
-              .filter(Boolean)
-              .join('\n'),
-            status: 'open',
-            priority: 'high',
-            reservationId: reservation.id,
-            dedupeKey: `split-apply-${split.id}`,
-            source: 'guest_portal',
-          },
-        })
-        .catch(() => {});
+      // §8.8: acceptance creates a CONSTRAINED payment intent for the
+      // allocation; verified success credits the inviter's folio and marks
+      // the split paid. A front-desk task is the FALLBACK when automatic
+      // setup is impossible — never the default successful path.
+      const folio = split.folioId
+        ? await prisma.folio.findFirst({
+            where: { id: split.folioId, tenantId: reservation.tenantId },
+          })
+        : await prisma.folio.findFirst({ where: { reservationId: reservation.id } });
+      const balanceMajor = folio ? Number(folio.balance) : 0;
+      const amountMinor = Math.round(Number(split.amount) * 100);
+
+      let automatic = Boolean(
+        folio && amountMinor > 0 && Number(split.amount) <= balanceMajor + 0.005
+      );
+      if (automatic) {
+        try {
+          const existingIntent = await prisma.payment.findFirst({
+            where: {
+              tenantId: reservation.tenantId,
+              metadata: { path: ['splitRequestId'], equals: split.id },
+            },
+          });
+          if (existingIntent) {
+            payUrl =
+              (existingIntent.metadata as { authorizationUrl?: string } | null)?.authorizationUrl ??
+              null;
+          } else {
+            const reference = newReference('SPLIT');
+            const checkout = await initializeTransaction({
+              email: split.toEmail ?? `split-${split.id}@vimad.local`,
+              amountMinor,
+              currency: env.PAYSTACK_CURRENCY,
+              reference,
+              callbackUrl: `${env.WEB_URL.replace(/\/$/, '')}/guest-portal/billing`,
+              metadata: {
+                tenantId: reservation.tenantId,
+                type: 'balance_charge',
+                source: 'split_settlement',
+                reservationId: reservation.id,
+                folioId: folio!.id,
+                splitRequestId: split.id,
+              },
+            });
+            await prisma.payment.create({
+              data: {
+                tenantId: reservation.tenantId,
+                propertyId: reservation.propertyId,
+                reservationId: reservation.id,
+                guestId: reservation.guestId,
+                folioId: folio!.id,
+                reference,
+                amountMinor,
+                currency: env.PAYSTACK_CURRENCY,
+                type: 'balance_charge',
+                status: 'pending',
+                metadata: {
+                  authorizationUrl: checkout.authorization_url,
+                  source: 'split_settlement',
+                  splitRequestId: split.id,
+                  toName: split.toName,
+                },
+              },
+            });
+            payUrl = checkout.authorization_url;
+          }
+        } catch (err) {
+          logger.warn(
+            { err, splitId: split.id },
+            'split auto-settlement failed — escalating to front desk'
+          );
+          automatic = false;
+        }
+      }
+      if (!automatic) {
+        await prisma.task
+          .create({
+            data: {
+              tenantId: reservation.tenantId,
+              propertyId: reservation.propertyId,
+              department: 'front_desk',
+              title: `Apply folio split — move ${fmt(Number(split.amount))} to ${split.toName}`,
+              description: [
+                `${split.toName} accepted the split for ${fmt(Number(split.amount))} (${reservation.confirmationNumber}).`,
+                split.toEmail ? `Email: ${split.toEmail}` : null,
+                split.toPhone ? `Phone: ${split.toPhone}` : null,
+                input.note ? `Note: ${input.note}` : null,
+                'Automatic settlement was not possible — move the agreed folio items to a separate folio and send the pay link.',
+              ]
+                .filter(Boolean)
+                .join('\n'),
+              status: 'open',
+              priority: 'high',
+              reservationId: reservation.id,
+              dedupeKey: `split-apply-${split.id}`,
+              source: 'guest_portal',
+            },
+          })
+          .catch(() => {});
+      }
     }
 
-    return ok(res, { id: updated.id, status: updated.status });
+    return ok(res, { id: updated.id, status: updated.status, payUrl });
   })
 );
 

@@ -56,7 +56,7 @@ export const createPaymentRequestSchema = z.object({
 });
 
 export const listPaymentRequestsQuerySchema = z.object({
-  status: z.enum(['pending', 'sent', 'paid', 'expired', 'cancelled']).optional(),
+  status: z.enum(['pending', 'sent', 'partially_paid', 'paid', 'expired', 'cancelled']).optional(),
   reservationId: z.string().optional(),
   search: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -165,6 +165,14 @@ export async function createPaymentRequest(
       'EMAIL_REQUIRED'
     );
   }
+
+  // §8.7 duplicate-intent guard: one active request per reservation — a
+  // second click returns the existing request instead of double-reserving.
+  const active = await prisma.paymentRequest.findFirst({
+    where: { tenantId, reservationId: reservation.id, status: { in: ['pending', 'sent'] } },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (active) return active;
 
   const baseMinor = (reservation.folios ?? [])[0]
     ? Math.round(Number((reservation.folios ?? [])[0].balance) * 100)
@@ -480,25 +488,55 @@ export async function cancelPaymentRequest(tenantId: string, id: string, note?: 
 export async function settlePaymentRequestForPayment(paymentId: string): Promise<void> {
   const request = await prisma.paymentRequest.findFirst({ where: { paymentId } });
   if (!request) return; // not a payment-request payment
-  if (!['pending', 'sent'].includes(request.status)) return; // cancelled/expired — ignore
+  if (!['pending', 'sent', 'partially_paid'].includes(request.status)) return;
+  const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+  if (!payment) return;
 
-  await prisma.paymentRequest.update({
-    where: { id: request.id },
-    data: { status: 'paid', paidAt: new Date(), nextReminderAt: null },
+  // §8.7 remainder allocation: a payment applies up to the outstanding
+  // remainder — overpayment can never inflate the request's paid state; a
+  // short payment only marks partially_paid when the request allows partials,
+  // otherwise the request stays open for the remainder.
+  const remaining = request.amountMinor - request.paidMinor;
+  const allocated = Math.min(payment.amountMinor, remaining);
+  if (allocated <= 0) return;
+  const paidMinor = request.paidMinor + allocated;
+  const fullySettled = paidMinor >= request.amountMinor;
+  const nextStatus = fullySettled ? 'paid' : request.allowPartial ? 'partially_paid' : 'pending';
+  const claimed = await prisma.paymentRequest.updateMany({
+    where: {
+      id: request.id,
+      paidMinor: request.paidMinor,
+      status: { in: ['pending', 'sent', 'partially_paid'] },
+    },
+    data: {
+      status: nextStatus,
+      paidMinor,
+      paidAt: fullySettled ? new Date() : request.paidAt,
+      nextReminderAt: fullySettled ? null : request.nextReminderAt,
+    },
   });
+  if (claimed.count === 0) return; // a concurrent settle won
 
   await logAuditEvent({
     tenantId: request.tenantId,
-    action: 'payment_request.paid',
+    action: fullySettled ? 'payment_request.paid' : 'payment_request.partial',
     category: 'billing',
-    label: 'Deposit Paid',
-    description: `Payment request ${request.reference} settled`,
+    label: fullySettled ? 'Deposit Paid' : 'Partial Payment Received',
+    description: `Payment request ${request.reference} ${fullySettled ? 'settled' : `allocated ${allocated} of ${request.amountMinor}`}`,
     entityType: 'payment_request',
     entityId: request.id,
-    metadata: { reference: request.reference, amountMinor: request.amountMinor },
+    metadata: {
+      reference: request.reference,
+      allocated,
+      paidMinor,
+      excessMinor: payment.amountMinor - allocated,
+    },
   });
 
-  logger.info({ requestId: request.id, paymentId }, 'payment request settled');
+  logger.info(
+    { requestId: request.id, paymentId, allocated, paidMinor },
+    'payment request allocation'
+  );
 }
 
 // ─── EXPIRY + AUTO-CANCEL (called from the scheduler worker) ───
@@ -553,6 +591,18 @@ export async function expirePaymentRequest(requestId: string): Promise<void> {
   await prisma.paymentRequest.update({
     where: { id: request.id },
     data: { status: 'expired', nextReminderAt: null, reservationCancelled },
+  });
+
+  await logAuditEvent({
+    tenantId: request.tenantId,
+    action: 'payment_request.expired',
+    category: 'billing',
+    label: 'Payment Request Expired',
+    description: `Request ${request.reference} expired${reservationCancelled ? ' — reservation auto-cancelled' : ''}`,
+    entityType: 'payment_request',
+    entityId: request.id,
+    severity: 'medium',
+    metadata: { reference: request.reference, reservationCancelled },
   });
 
   logger.info({ requestId: request.id, reservationCancelled }, 'payment request expired');

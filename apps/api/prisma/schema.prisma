@@ -1319,9 +1319,11 @@ model PaymentRequest {
   autoCancelAt         DateTime?
   reservationCancelled Boolean   @default(false)
 
-  createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  paidMinor    Int      @default(0)
+  allowPartial Boolean  @default(false)
 
   @@index([tenantId, status])
   @@index([tenantId, dueDate])
