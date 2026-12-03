@@ -299,6 +299,7 @@ export async function pushAri(
   }
 
   const mappings = (conf.mappings ?? {}) as Record<string, string>;
+  const ratePlanMappings = (conf.ratePlanMappings ?? {}) as Record<string, string>;
 
   let property = configuredPropertyId
     ? await prisma.property.findFirst({
@@ -393,7 +394,13 @@ export async function pushAri(
   const planByType = new Map(plans.map((pl) => [pl.roomTypeId, pl]));
   const multiplier = typeof conf.rateMultiplier === 'number' ? conf.rateMultiplier : 1;
 
-  const updates: { roomTypeId: string; date: string; availability: number; rate?: number }[] = [];
+  const updates: {
+    roomTypeId: string;
+    date: string;
+    availability: number;
+    rate?: number;
+    ratePlanId?: string;
+  }[] = [];
   const skippedUnmapped: string[] = [];
 
   for (const rt of roomTypes) {
@@ -406,6 +413,7 @@ export async function pushAri(
     const totalRooms = rooms.filter((rm) => !ARI_UNSALEABLE.includes(rm.status)).length;
     const plan = planByType.get(rt.id);
     const rate = plan ? Number(plan.baseRate) * multiplier : undefined;
+    const cxPlanId = plan ? ratePlanMappings[plan.id] : undefined;
 
     for (let d = new Date(dateFrom); d <= dateTo; d.setDate(d.getDate() + 1)) {
       const dateKey = d.toISOString().split('T')[0];
@@ -420,7 +428,7 @@ export async function pushAri(
         roomTypeId: cxId,
         date: dateKey,
         availability,
-        ...(rate !== undefined ? { rate } : {}),
+        ...(rate !== undefined && cxPlanId ? { rate, ratePlanId: cxPlanId } : {}),
       });
     }
   }
