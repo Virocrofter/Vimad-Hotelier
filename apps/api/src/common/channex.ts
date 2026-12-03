@@ -72,13 +72,15 @@ export async function channexListRatePlans(
   const out = await channexFetch<{
     data?: {
       id: string;
-      attributes?: { id?: string; name?: string; title?: string; room_type_id?: string };
+      attributes?: { id?: string; name?: string; title?: string };
+      relationships?: { room_type?: { data?: { id?: string } } };
     }[];
   }>(cfg, `/rate_plans?filter[property_id]=${encodeURIComponent(cfg.propertyId)}`);
   return (out.data ?? []).map((r) => ({
     id: r.attributes?.id ?? r.id,
     name: r.attributes?.title ?? r.attributes?.name ?? r.id,
-    roomTypeId: r.attributes?.room_type_id,
+    roomTypeId: (r as { relationships?: { room_type?: { data?: { id?: string } } } }).relationships
+      ?.room_type?.data?.id,
   }));
 }
 
