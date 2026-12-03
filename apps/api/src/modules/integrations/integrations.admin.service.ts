@@ -41,6 +41,12 @@ export const INTEGRATION_CATALOG = [
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
+import {
+  channexGetProperty,
+  channexListRatePlans,
+  channexListRoomTypes,
+  type ChannexConfig,
+} from '../../common/channex.js';
 
 const toPublic = (row: {
   id: string;
@@ -135,10 +141,73 @@ export async function disconnect(tenantId: string, id: string) {
   return toPublic(updated);
 }
 
+/* Channex adapter: pull the key/property off the installation row. */
+function channexConfigOf(row: { credentials: unknown; config: unknown }): ChannexConfig {
+  const creds = (row.credentials ?? {}) as Record<string, unknown>;
+  const conf = (row.config ?? {}) as Record<string, unknown>;
+  const apiKey = typeof creds.apiKey === 'string' ? creds.apiKey : '';
+  const propertyId = typeof conf.propertyId === 'string' ? conf.propertyId : '';
+  if (!apiKey || !propertyId) {
+    throw new AppError(
+      409,
+      'Channex needs credentials.apiKey and config.propertyId',
+      'NOT_CONFIGURED'
+    );
+  }
+  return {
+    apiKey,
+    propertyId,
+    ...(typeof conf.baseUrl === 'string' ? { baseUrl: conf.baseUrl } : {}),
+  };
+}
+
 export async function sync(tenantId: string, id: string) {
   const row = await prisma.integrationInstallation.findFirst({ where: { id, tenantId } });
   if (!row) throw new AppError(404, 'Integration not found', 'NOT_FOUND');
-  // v1: record the sync attempt observably; per-provider adapters come later.
+  if (row.catalogKey === 'channex' && row.status === 'connected') {
+    // Mapping reconciliation: what Channex knows vs what this tenant has.
+    // ARI pushes land in the next slice once inventory internals are wired.
+    try {
+      const cfg = channexConfigOf(row);
+      const property = await channexGetProperty(cfg);
+      const [cxTypes, cxPlans] = await Promise.all([
+        channexListRoomTypes(cfg),
+        channexListRatePlans(cfg),
+      ]);
+      const ourTypes = await prisma.roomType.count({ where: { tenantId } });
+      const error =
+        cxTypes.length === 0
+          ? `Connected to "${property.name ?? property.id}" but no room types exist there yet — create room types (and rate plans) in Channex, then set mappings`
+          : null;
+      const updated = await prisma.integrationInstallation.update({
+        where: { id },
+        data: {
+          lastSyncAt: new Date(),
+          lastSyncStatus: 'ok',
+          lastSyncError: error,
+        },
+      });
+      return {
+        ...toPublic(updated),
+        reconciliation: {
+          channexRoomTypes: cxTypes.length,
+          channexRatePlans: cxPlans.length,
+          vimadRoomTypes: ourTypes,
+        },
+      };
+    } catch (e) {
+      const updated = await prisma.integrationInstallation.update({
+        where: { id },
+        data: {
+          lastSyncAt: new Date(),
+          lastSyncStatus: 'failed',
+          lastSyncError: e instanceof Error ? e.message : String(e),
+        },
+      });
+      return toPublic(updated);
+    }
+  }
+  // v1 for other providers: record the sync attempt observably.
   const updated = await prisma.integrationInstallation.update({
     where: { id },
     data: {
@@ -153,6 +222,22 @@ export async function sync(tenantId: string, id: string) {
 export async function test(tenantId: string, id: string) {
   const row = await prisma.integrationInstallation.findFirst({ where: { id, tenantId } });
   if (!row) throw new AppError(404, 'Integration not found', 'NOT_FOUND');
+  if (row.catalogKey === 'channex') {
+    // First real provider ping: the property must be readable with this key.
+    let status = 'ok';
+    let error: string | null = null;
+    try {
+      await channexGetProperty(channexConfigOf(row));
+    } catch (e) {
+      status = 'failed';
+      error = e instanceof Error ? e.message : String(e);
+    }
+    const updated = await prisma.integrationInstallation.update({
+      where: { id },
+      data: { lastSyncAt: new Date(), lastSyncStatus: status, lastSyncError: error },
+    });
+    return toPublic(updated);
+  }
   const hasAnyConfig = Boolean(row.credentials) || Boolean(row.config);
   const updated = await prisma.integrationInstallation.update({
     where: { id },
