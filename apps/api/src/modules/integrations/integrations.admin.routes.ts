@@ -14,6 +14,7 @@ import {
   sync,
   test,
   updateConfig,
+  pushAri,
   rotateCredentials,
 } from './integrations.admin.service.js';
 
@@ -132,6 +133,24 @@ integrationsAdminRouter.patch('/config/:id', async (req, res, next) => {
 integrationsAdminRouter.post('/:id/rotate', async (req, res, next) => {
   try {
     return res.json({ data: await rotateCredentials(req.tenantId, String(req.params.id)) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+integrationsAdminRouter.post('/ari/push', async (req, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        id: z.string().min(1),
+        dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        roomTypeIds: z.array(z.string()).optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success)
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid body' } });
+    return res.json({ data: await pushAri(req.tenantId, parsed.data) });
   } catch (err) {
     return next(err);
   }

@@ -43,6 +43,7 @@ import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import {
   channexGetProperty,
+  channexPushAri,
   channexListRatePlans,
   channexListRoomTypes,
   type ChannexConfig,
@@ -262,6 +263,188 @@ export async function updateConfig(
     data: { config: (patch.config ?? undefined) as object | undefined },
   });
   return toPublic(updated);
+}
+
+/* ARI push: Vimad -> Channex availability (+ rates) for mapped room types.
+ * Math identical to audited channel.service pushAvailability: stop-sell -> 0,
+ * holds subtract, adjustments add, overbooking cap adds on top. Channex-side
+ * IDs come from config.mappings ({vimadRoomTypeId: channexRoomTypeId});
+ * unmapped types land in skippedUnmapped, never pushed under a guessed ID. */
+const ARI_MAX_DAYS = 366;
+const ARI_UNSALEABLE = ['inactive', 'ooo', 'out_of_order'];
+
+export async function pushAri(
+  tenantId: string,
+  input: { id: string; dateFrom: string; dateTo: string; roomTypeIds?: string[] }
+) {
+  const row = await prisma.integrationInstallation.findFirst({ where: { id: input.id, tenantId } });
+  if (!row) throw new AppError(404, 'Integration not found', 'NOT_FOUND');
+  if (row.catalogKey !== 'channex' || row.status !== 'connected') {
+    throw new AppError(409, 'Channex installation is not connected', 'NOT_CONNECTED');
+  }
+  const cfg = channexConfigOf(row);
+  const conf = (row.config ?? {}) as Record<string, unknown>;
+  const configuredPropertyId =
+    (typeof conf.vimadPropertyId === 'string' && conf.vimadPropertyId) ||
+    (typeof conf.propertyId === 'string' && conf.propertyId) ||
+    '';
+
+  const dateFrom = new Date(input.dateFrom);
+  const dateTo = new Date(input.dateTo);
+  if (Number.isNaN(dateFrom.getTime()) || Number.isNaN(dateTo.getTime()) || dateFrom > dateTo) {
+    throw new AppError(400, 'Invalid date range', 'VALIDATION_ERROR');
+  }
+  if ((dateTo.getTime() - dateFrom.getTime()) / 86_400_000 > ARI_MAX_DAYS) {
+    throw new AppError(400, `Date range exceeds ${ARI_MAX_DAYS} days`, 'VALIDATION_ERROR');
+  }
+
+  const mappings = (conf.mappings ?? {}) as Record<string, string>;
+
+  let property = configuredPropertyId
+    ? await prisma.property.findFirst({
+        where: { id: configuredPropertyId, tenantId },
+        include: { rooms: true, roomTypes: true },
+      })
+    : null;
+  if (!property) {
+    property = await prisma.property.findFirst({
+      where: { tenantId },
+      include: { rooms: true, roomTypes: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+  if (!property) throw new AppError(404, 'No property found for this tenant', 'NOT_FOUND');
+
+  const roomTypes = property.roomTypes.filter((rt) =>
+    input.roomTypeIds?.length ? input.roomTypeIds.includes(rt.id) : true
+  );
+  const roomTypeIds = roomTypes.map((rt) => rt.id);
+
+  const occupiedRows = roomTypeIds.length
+    ? await prisma.reservationStay.groupBy({
+        by: ['date', 'roomId'],
+        where: {
+          date: { gte: dateFrom, lte: dateTo },
+          room: { roomTypeId: { in: roomTypeIds } },
+          reservation: {
+            tenantId,
+            propertyId: property.id,
+            status: { in: ['confirmed', 'checked_in'] },
+          },
+        },
+        _count: { _all: true },
+      })
+    : [];
+
+  const roomTypeByRoomId = new Map(property.rooms.map((rm) => [rm.id, rm.roomTypeId]));
+  const occupiedByTypeDate = new Map<string, number>();
+  for (const o of occupiedRows) {
+    const rtId = roomTypeByRoomId.get(o.roomId);
+    if (!rtId) continue;
+    const k = `${rtId}:${o.date.toISOString().split('T')[0]}`;
+    occupiedByTypeDate.set(k, (occupiedByTypeDate.get(k) ?? 0) + o._count._all);
+  }
+
+  const [holds, restrictions, obLimits, plans] = await Promise.all([
+    (prisma as any).inventoryAllocation.groupBy({
+      by: ['roomTypeId', 'date'],
+      where: { propertyId: property.id, status: 'active', date: { gte: dateFrom, lte: dateTo } },
+      _sum: { quantity: true },
+    }),
+    (prisma as any).inventoryRestriction.findMany({
+      where: { propertyId: property.id, date: { gte: dateFrom, lte: dateTo } },
+    }),
+    (prisma as any).inventoryOverbooking.findMany({
+      where: { roomType: { propertyId: property.id } },
+    }),
+    prisma.ratePlan.findMany({
+      where: {
+        tenantId,
+        propertyId: property.id,
+        status: 'active',
+        roomTypeId: { in: roomTypeIds },
+      },
+    }),
+  ]);
+
+  const heldByTypeDate = new Map<string, number>(
+    holds.map(
+      (h: { roomTypeId: string; date: Date; _sum: { quantity: number | null } }) =>
+        [`${h.roomTypeId}:${h.date.toISOString().split('T')[0]}`, h._sum.quantity ?? 0] as [
+          string,
+          number,
+        ]
+    )
+  );
+  const restrByTypeDate = new Map<string, { stopSell: boolean; adjustment: number }>(
+    restrictions.map(
+      (x: { roomTypeId: string; date: Date; stopSell: boolean; adjustment: number }) =>
+        [`${x.roomTypeId}:${x.date.toISOString().split('T')[0]}`, x] as [
+          string,
+          { stopSell: boolean; adjustment: number },
+        ]
+    )
+  );
+  const obByType = new Map<string, number>(
+    obLimits.map(
+      (o: { roomTypeId: string; limit: number }) => [o.roomTypeId, o.limit] as [string, number]
+    )
+  );
+  const planByType = new Map(plans.map((pl) => [pl.roomTypeId, pl]));
+  const multiplier = typeof conf.rateMultiplier === 'number' ? conf.rateMultiplier : 1;
+
+  const updates: { roomTypeId: string; date: string; availability: number; rate?: number }[] = [];
+  const skippedUnmapped: string[] = [];
+
+  for (const rt of roomTypes) {
+    const cxId = mappings[rt.id];
+    if (!cxId) {
+      skippedUnmapped.push(rt.id);
+      continue;
+    }
+    const rooms = property.rooms.filter((rm) => rm.roomTypeId === rt.id);
+    const totalRooms = rooms.filter((rm) => !ARI_UNSALEABLE.includes(rm.status)).length;
+    const plan = planByType.get(rt.id);
+    const rate = plan ? Number(plan.baseRate) * multiplier : undefined;
+
+    for (let d = new Date(dateFrom); d <= dateTo; d.setDate(d.getDate() + 1)) {
+      const dateKey = d.toISOString().split('T')[0];
+      const occupied = occupiedByTypeDate.get(`${rt.id}:${dateKey}`) ?? 0;
+      const restr = restrByTypeDate.get(`${rt.id}:${dateKey}`);
+      const held = heldByTypeDate.get(`${rt.id}:${dateKey}`) ?? 0;
+      const obLimit = obByType.get(rt.id) ?? 0;
+      const availability = restr?.stopSell
+        ? 0
+        : Math.max(totalRooms - occupied - held + (restr?.adjustment ?? 0), 0) + obLimit;
+      updates.push({
+        roomTypeId: cxId,
+        date: dateKey,
+        availability,
+        ...(rate !== undefined ? { rate } : {}),
+      });
+    }
+  }
+
+  if (updates.length === 0) {
+    throw new AppError(
+      409,
+      `Nothing to push - set config.mappings for this tenant's room types (unmapped: ${skippedUnmapped.length})`,
+      'NO_MAPPINGS'
+    );
+  }
+
+  const result = await channexPushAri(cfg, updates);
+  const updated = await prisma.integrationInstallation.update({
+    where: { id: row.id },
+    data: { lastSyncAt: new Date(), lastSyncStatus: 'ok', lastSyncError: null },
+  });
+  return {
+    ...toPublic(updated),
+    pushed: result.pushed,
+    totalUpdates: updates.length,
+    skippedUnmapped,
+    sample: updates.slice(0, 3),
+  };
 }
 
 /* Rotate: invalidate stored credentials and mark the connection unverified.
