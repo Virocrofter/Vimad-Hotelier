@@ -9,6 +9,20 @@ const fmt = (n) =>
   `R ${Number(n).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const time = (d) => new Date(d).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 
+function Elapsed({ createdAt }) {
+  const mins = createdAt
+    ? Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000))
+    : 0;
+  if (mins < 1) return <span className="text-[11px] text-text-muted">just now</span>;
+  const tone =
+    mins > 30
+      ? 'text-xs font-bold text-danger'
+      : mins > 15
+        ? 'text-xs font-bold text-amber-600'
+        : 'text-[11px] text-text-muted';
+  return <span className={tone}>{mins}m old</span>;
+}
+
 function Column({ title, icon, list, accent, actions, onAdvance }) {
   return (
     <section className="flex-1 rounded-2xl border border-border bg-surface p-3">
@@ -28,6 +42,7 @@ function Column({ title, icon, list, accent, actions, onAdvance }) {
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-text-muted">{o.reference}</span>
               <span className="text-[11px] text-text-muted">{time(o.createdAt)}</span>
+              <Elapsed createdAt={o.createdAt} />
             </div>
             {o.tableLabel && (
               <p className="mt-1 text-xs font-semibold text-text-primary">{o.tableLabel}</p>
@@ -61,6 +76,7 @@ function Column({ title, icon, list, accent, actions, onAdvance }) {
 export default function KdsPage() {
   const [orders, setOrders] = useState(null);
   const [err, setErr] = useState(null);
+  const [lastSync, setLastSync] = useState(null);
   const [filter, setFilter] = useState('all'); // all | food | beverage
 
   const refresh = useCallback(async () => {
@@ -68,6 +84,7 @@ export default function KdsPage() {
       const r = await apiClient.get('/fnb/staff/orders', { params: { status: 'all' } });
       setOrders(r?.data?.data ?? []);
       setErr(null);
+      setLastSync(new Date().toISOString());
     } catch (e) {
       setErr(e?.data?.error?.msg ?? 'Board failed to load');
     }
@@ -81,9 +98,7 @@ export default function KdsPage() {
 
   const board = useMemo(() => {
     const list = (orders ?? []).filter((o) =>
-      filter === 'all'
-        ? true
-        : (o.items ?? []).some((i) => i.category === filter || String(i.name ?? '').length >= 0)
+      filter === 'all' ? true : (o.items ?? []).some((i) => i.category === filter)
     );
     const byStatus = (s) => list.filter((o) => o.status === s);
     return {
@@ -128,7 +143,9 @@ export default function KdsPage() {
           ))}
         </div>
         {err && <span className="text-xs text-danger">{err}</span>}
-        <span className="ml-auto text-xs text-text-muted">Auto-refreshes every 4s</span>
+        <span className="ml-auto text-xs text-text-muted">
+          {lastSync ? `Synced ${time(lastSync)} · ` : ''}auto-refresh 4s
+        </span>
       </header>
 
       <div className="flex flex-col gap-4 lg:flex-row">
