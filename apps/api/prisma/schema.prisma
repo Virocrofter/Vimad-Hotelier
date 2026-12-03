@@ -4003,7 +4003,7 @@ model IntegrationInstallation {
   updatedAt      DateTime  @updatedAt
 
   @@index([tenantId, status])
-  @@index([tenantId, catalogKey])
+  @@unique([tenantId, catalogKey], name: "integration_installation_tenant_provider")
   @@map("integration_installations")
 }
 

@@ -111,17 +111,36 @@ export async function connect(
   const existing = await prisma.integrationInstallation.findFirst({
     where: { tenantId, catalogKey: input.provider },
   });
+  // Merge, never clobber: a partial reconnect keeps stored credentials/config
+  // (mappings, ratePlanMappings etc. survive); an explicit {} merges to the
+  // stored value instead of wiping it.
+  const mergedCredentials = input.credentials
+    ? ({
+        ...((existing?.credentials ?? {}) as Record<string, unknown>),
+        ...input.credentials,
+      } as object)
+    : undefined;
+  const mergedConfig = input.config
+    ? ({
+        ...((existing?.config ?? {}) as Record<string, unknown>),
+        ...input.config,
+      } as object)
+    : undefined;
   const data = {
-    credentials: (input.credentials ?? undefined) as object | undefined,
-    config: (input.config ?? undefined) as object | undefined,
+    ...(mergedCredentials ? { credentials: mergedCredentials } : {}),
+    ...(mergedConfig ? { config: mergedConfig } : {}),
     status: 'connected',
     lastSyncAt: new Date(),
     lastSyncStatus: 'ok',
     lastSyncError: null,
   };
-  const row = existing
-    ? await prisma.integrationInstallation.update({ where: { id: existing.id }, data })
-    : await prisma.integrationInstallation.create({
+
+  let row;
+  if (existing) {
+    row = await prisma.integrationInstallation.update({ where: { id: existing.id }, data });
+  } else {
+    try {
+      row = await prisma.integrationInstallation.create({
         data: {
           tenantId,
           catalogKey: input.provider,
@@ -130,6 +149,20 @@ export async function connect(
           ...data,
         },
       });
+    } catch (err) {
+      // Unique guard: a concurrent connect for the same provider won the race —
+      // merge into the winner's row instead of creating a duplicate.
+      if ((err as { code?: string }).code === 'P2002') {
+        const winner = await prisma.integrationInstallation.findFirst({
+          where: { tenantId, catalogKey: input.provider },
+        });
+        if (!winner) throw err;
+        row = await prisma.integrationInstallation.update({ where: { id: winner.id }, data });
+      } else {
+        throw err;
+      }
+    }
+  }
   return toPublic(row);
 }
 
