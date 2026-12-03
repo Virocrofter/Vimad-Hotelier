@@ -1,6 +1,7 @@
 /* apps/api/src/common/prisma.ts */
 import { PrismaClient } from '@prisma/client';
 import { logger } from './logger.js';
+import { withAriAutosync } from '../modules/integrations/ari-autosync.js';
 import { env } from './env.js';
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
@@ -8,15 +9,20 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 const logOptions =
   env.NODE_ENV === 'development' ? (['query', 'error', 'warn'] as const) : (['error'] as const);
 
-export const prisma =
+const basePrisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: logOptions.map((level) => ({ emit: 'event', level })),
   });
 
+// ARI autosync rides an extended client outside tests; tests get the raw
+// client so unit tests never fan out network pushes. $on below attaches
+// to basePrisma — Prisma 5 does not support $on on extended clients.
+export const prisma = process.env.NODE_ENV === 'test' ? basePrisma : withAriAutosync(basePrisma);
+
 // Attach query logging with request correlation
 if (env.NODE_ENV === 'development') {
-  prisma.$on('query' as never, (e: { query: string; params: string; duration: number }) => {
+  basePrisma.$on('query' as never, (e: { query: string; params: string; duration: number }) => {
     logger.debug(
       {
         prisma: {
@@ -30,7 +36,7 @@ if (env.NODE_ENV === 'development') {
   });
 }
 
-prisma.$on('error' as never, (e: { message: string; code?: string }) => {
+basePrisma.$on('error' as never, (e: { message: string; code?: string }) => {
   // P2002 = unique-constraint races the app layer handles by design (task dedupe, upserts).
   if (e.code === 'P2002') {
     logger.debug(
