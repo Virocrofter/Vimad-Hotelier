@@ -78,14 +78,49 @@ export async function channexListRatePlans(
   }));
 }
 
-/* ── ARI push (wired in the next slice once inventory internals are read) ── */
+/* ARI push. Channex expects availability and rates/restrictions as two
+ * separate POST messages (per the Channex PMS guide):
+ *   POST /availability  {values: [{property_id, room_type_id, date, availability}]}
+ *   POST /restrictions  {values: [{rate_plan_id, date, rate, ...}]} — also carries
+ *                         min-stay/stop-sell; rates require a Channex rate plan id.
+ * Rate limits: 10 availability + 10 restrictions requests/min/property. */
 export async function channexPushAri(
   cfg: ChannexConfig,
-  updates: { roomTypeId: string; date: string; availability: number; rate?: number }[]
+  updates: {
+    roomTypeId: string;
+    date: string;
+    availability: number;
+    rate?: number;
+    ratePlanId?: string;
+  }[]
 ): Promise<{ pushed: number }> {
-  const out = await channexFetch<{ meta?: { total?: number } }>(cfg, '/ari', {
-    method: 'PUT',
-    body: JSON.stringify({ data: updates }),
+  const availabilityValues = updates.map((u) => ({
+    property_id: cfg.propertyId,
+    room_type_id: u.roomTypeId,
+    date: u.date,
+    availability: u.availability,
+  }));
+  const out = await channexFetch<{ meta?: { total?: number } }>(cfg, '/availability', {
+    method: 'POST',
+    body: JSON.stringify({ values: availabilityValues }),
   });
-  return { pushed: out.meta?.total ?? updates.length };
+  let pushed = out.meta?.total ?? availabilityValues.length;
+
+  const rateValues = updates
+    .filter((u) => u.rate !== undefined && u.ratePlanId)
+    .map((u) => ({
+      property_id: cfg.propertyId,
+      rate_plan_id: u.ratePlanId as string,
+      date: u.date,
+      rate: u.rate as number,
+    }));
+  if (rateValues.length > 0) {
+    const out2 = await channexFetch<{ meta?: { total?: number } }>(cfg, '/restrictions', {
+      method: 'POST',
+      body: JSON.stringify({ values: rateValues }),
+    });
+    pushed += out2.meta?.total ?? rateValues.length;
+  }
+
+  return { pushed };
 }
