@@ -16,6 +16,7 @@ import {
   updateConfig,
   pushAri,
   rotateCredentials,
+  pullBookings,
 } from './integrations.admin.service.js';
 
 export const integrationsAdminRouter = Router();
@@ -151,6 +152,17 @@ integrationsAdminRouter.post('/ari/push', async (req, res, next) => {
     if (!parsed.success)
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid body' } });
     return res.json({ data: await pushAri(req.tenantId, parsed.data) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+integrationsAdminRouter.post('/bookings/pull', async (req, res, next) => {
+  try {
+    const parsed = z.object({ id: z.string().min(1) }).safeParse(req.body);
+    if (!parsed.success)
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid body' } });
+    return res.json({ data: await pullBookings(req.tenantId, parsed.data) });
   } catch (err) {
     return next(err);
   }

@@ -130,3 +130,72 @@ export async function channexPushAri(
 
   return { pushed };
 }
+
+export interface ChannexBooking {
+  id: string;
+  uniqueId: string;
+  otaReservationCode?: string;
+  otaName?: string;
+  status: string;
+  arrivalDate: string;
+  departureDate: string;
+  amount?: string;
+  currency?: string;
+  notes?: string | null;
+  occupancy?: { adults?: number; children?: number; infants?: number };
+  customer?: { name?: string; surname?: string; mail?: string; phone?: string };
+  rooms?: { roomTypeId?: string; ratePlanId?: string; amount?: string }[];
+}
+
+/* Booking pull: GET /bookings?filter[property_id]=... — paginated via
+ * meta.total/page/limit; each data[] item is the latest revision of a
+ * booking, so unique_id is stable across new/modified/cancelled messages. */
+export async function channexListBookings(
+  cfg: ChannexConfig,
+  opts?: { limit?: number }
+): Promise<{ bookings: ChannexBooking[]; total: number }> {
+  const limit = opts?.limit ?? 100;
+  const out: ChannexBooking[] = [];
+  let page = 1;
+  let total = Number.POSITIVE_INFINITY;
+  while (out.length < total) {
+    const q = new URLSearchParams({
+      'filter[property_id]': cfg.propertyId,
+      limit: String(limit),
+      page: String(page),
+    });
+    const res = await channexFetch<{
+      meta?: { total?: number };
+      data?: { id: string; attributes?: Record<string, unknown> }[];
+    }>(cfg, `/bookings?${q.toString()}`);
+    total = res.meta?.total ?? res.data?.length ?? 0;
+    const rows = (res.data ?? []).map((r) => {
+      const a = (r.attributes ?? {}) as Record<string, unknown>;
+      const roomsRaw = Array.isArray(a.rooms) ? (a.rooms as Record<string, unknown>[]) : [];
+      return {
+        id: String(a.id ?? r.id),
+        uniqueId: String(a.unique_id ?? a.ota_reservation_code ?? r.id),
+        otaReservationCode: a.ota_reservation_code as string | undefined,
+        otaName: a.ota_name as string | undefined,
+        status: String(a.status ?? 'new'),
+        arrivalDate: String(a.arrival_date ?? ''),
+        departureDate: String(a.departure_date ?? ''),
+        amount: a.amount as string | undefined,
+        currency: a.currency as string | undefined,
+        notes: (a.notes as string | null | undefined) ?? null,
+        occupancy: a.occupancy as ChannexBooking['occupancy'],
+        customer: a.customer as ChannexBooking['customer'],
+        rooms: roomsRaw.map((rm) => ({
+          roomTypeId: rm.room_type_id as string | undefined,
+          ratePlanId: rm.rate_plan_id as string | undefined,
+          amount: rm.amount as string | undefined,
+        })),
+      };
+    });
+    out.push(...rows);
+    if (rows.length < limit) break;
+    page += 1;
+    if (page > 100) break;
+  }
+  return { bookings: out, total: out.length };
+}
