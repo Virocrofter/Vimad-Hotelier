@@ -149,18 +149,33 @@ export default function RibbonNav() {
                     </summary>
                     <div className="pb-1 pl-8 pr-1">
                       {g.items.map((item) => (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          className={cn(
-                            'block rounded-lg px-2 py-1.5 text-[13px]',
-                            isActive(item.to)
-                              ? 'bg-[var(--hq-accent-soft)] font-medium text-[var(--primary)]'
-                              : 'text-[var(--text-secondary)]'
-                          )}
-                        >
-                          {item.label}
-                        </Link>
+                        <div key={item.to}>
+                          <Link
+                            to={item.to}
+                            className={cn(
+                              'block rounded-lg px-2 py-1.5 text-[13px]',
+                              isActive(item.to)
+                                ? 'bg-[var(--hq-accent-soft)] font-medium text-[var(--primary)]'
+                                : 'text-[var(--text-secondary)]'
+                            )}
+                          >
+                            {item.label}
+                          </Link>
+                          {(item.children ?? []).map((child) => (
+                            <Link
+                              key={child.to}
+                              to={child.to}
+                              className={cn(
+                                'block rounded-lg py-1 pl-6 pr-2 text-[12px]',
+                                isActive(child.to)
+                                  ? 'bg-[var(--hq-accent-soft)] font-medium text-[var(--primary)]'
+                                  : 'text-[var(--text-secondary)]'
+                              )}
+                            >
+                              {child.label}
+                            </Link>
+                          ))}
+                        </div>
                       ))}
                     </div>
                   </details>

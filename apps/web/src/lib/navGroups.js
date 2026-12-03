@@ -53,7 +53,16 @@ export const NAV_GROUPS = [
       { label: 'Housekeeping', to: '/app/housekeeping' },
       { label: 'Tasks', to: '/app/tasks' },
       { label: 'Room Status', to: '/app/rooms' },
-      { label: 'Food & Beverage', to: '/app/fnb' },
+      {
+        label: 'Food & Beverage',
+        to: '/app/fnb',
+        children: [
+          { label: 'Floor Plan', to: '/app/floor' },
+          { label: 'Till', to: '/app/till' },
+          { label: 'Kitchen Display', to: '/app/kds' },
+          { label: 'Stock & Recipes', to: '/app/stock' },
+        ],
+      },
       { label: 'Night Audit', to: '/app/night-audit' },
       { label: 'Logbook', to: '/app/logbook' },
       // F&B is ONE workspace: Orders / Floor / Till / Kitchen / Stock live as

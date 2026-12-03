@@ -53,7 +53,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   );
 
   const activeKey = useMemo(() => {
-    for (const g of groups) if (g.items.some((i) => isActive(i.to))) return g.key;
+    for (const g of groups)
+      if (g.items.some((i) => isActive(i.to) || (i.children ?? []).some((c) => isActive(c.to))))
+        return g.key;
     return ui.group;
   }, [groups, ui.group, isActive]);
 
@@ -153,6 +155,32 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
                 >
                   {item.label}
                 </Link>
+                {item.children && item.children.length > 0 && (
+                  <ul
+                    className="mb-1 ml-3 mt-0.5 space-y-0.5 border-l pl-2"
+                    style={{ borderColor: 'var(--hq-hairline)' }}
+                  >
+                    {item.children.map((child) => (
+                      <li key={child.to}>
+                        <Link
+                          to={child.to}
+                          onClick={onNavigate}
+                          className={cn(
+                            'block rounded-md px-2 py-1.5 text-[12px]',
+                            isActive(child.to)
+                              ? 'bg-[var(--hq-accent-soft)] font-medium text-[var(--accent-foreground)]'
+                              : 'hover:bg-[var(--hq-surface-2)]'
+                          )}
+                          style={
+                            !isActive(child.to) ? { color: 'var(--text-secondary)' } : undefined
+                          }
+                        >
+                          {child.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
