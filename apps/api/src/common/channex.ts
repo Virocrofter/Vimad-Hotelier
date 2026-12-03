@@ -46,8 +46,11 @@ export async function channexGetProperty(
     cfg,
     `/properties/${encodeURIComponent(cfg.propertyId)}`
   );
-  if (!out.data?.id) throw new Error('Unexpected Channex response (check baseUrl)');
-  return { id: out.data.id, name: out.data.attributes?.name };
+  const attrs = ((out.data as any)?.attributes ?? {}) as Record<string, unknown>;
+  const id = (attrs.id as string) ?? (out.data as any)?.id;
+  if (!id) throw new Error('Unexpected Channex response (check baseUrl)');
+  // Channex names properties 'title'; fall back to 'name' for tolerance.
+  return { id, name: (attrs.title as string) ?? (attrs.name as string) };
 }
 
 /* ── Mapping reconciliation: what Channex knows about this property ── */
@@ -55,18 +58,24 @@ export async function channexListRoomTypes(
   cfg: ChannexConfig
 ): Promise<{ id: string; name: string }[]> {
   const out = await channexFetch<{
-    data?: { id: string; attributes?: { name?: string } }[];
+    data?: { id: string; attributes?: { id?: string; name?: string; title?: string } }[];
   }>(cfg, `/room_types?filter[property_id]=${encodeURIComponent(cfg.propertyId)}`);
-  return (out.data ?? []).map((r) => ({ id: r.id, name: r.attributes?.name ?? r.id }));
+  return (out.data ?? []).map((r) => ({
+    id: r.attributes?.id ?? r.id,
+    name: r.attributes?.title ?? r.attributes?.name ?? r.id,
+  }));
 }
 
 export async function channexListRatePlans(
   cfg: ChannexConfig
 ): Promise<{ id: string; name: string }[]> {
   const out = await channexFetch<{
-    data?: { id: string; attributes?: { name?: string } }[];
+    data?: { id: string; attributes?: { id?: string; name?: string; title?: string } }[];
   }>(cfg, `/rate_plans?filter[property_id]=${encodeURIComponent(cfg.propertyId)}`);
-  return (out.data ?? []).map((r) => ({ id: r.id, name: r.attributes?.name ?? r.id }));
+  return (out.data ?? []).map((r) => ({
+    id: r.attributes?.id ?? r.id,
+    name: r.attributes?.title ?? r.attributes?.name ?? r.id,
+  }));
 }
 
 /* ── ARI push (wired in the next slice once inventory internals are read) ── */
