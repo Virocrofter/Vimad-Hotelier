@@ -24,6 +24,9 @@ import {
   isWeekend,
 } from './RateUtils';
 
+const SYM = { ZAR: 'R', USD: '$', EUR: '€', GBP: '£' };
+const sym = (c) => SYM[c] ?? `${c} `;
+
 export default function RateCalendar() {
   const [dateOffset, setDateOffset] = useState(0);
   const [selectedRoomType, setSelectedRoomType] = useState('all');
@@ -175,6 +178,8 @@ export default function RateCalendar() {
     URL.revokeObjectURL(url);
   };
 
+  const statsCurrency = ratePlans[0]?.currency ?? 'ZAR';
+
   const statCards = [
     { label: 'Min Rate', value: stats.min, icon: TrendingDown, accent: 'text-accent' },
     { label: 'Max Rate', value: stats.max, icon: TrendingUp, accent: 'text-danger' },
@@ -263,7 +268,7 @@ export default function RateCalendar() {
                 revenue ? 'hq-revenue' : 'text-text-primary'
               }`}
             >
-              {isLoading ? '—' : `$${value}`}
+              {isLoading ? '—' : `${sym(statsCurrency)}${Number(value).toLocaleString()}`}
             </p>
           </div>
         ))}
@@ -328,6 +333,7 @@ export default function RateCalendar() {
             {!isLoading &&
               filteredRoomTypes.map((rt) => {
                 const base = baseRateByType[rt.id];
+                const cur = ratePlans.find((p) => p.roomTypeId === rt.id)?.currency ?? 'ZAR';
                 return (
                   <tr key={rt.id} className="border-b border-border last:border-0">
                     <td className="sticky left-0 bg-surface px-4 py-3">
@@ -336,7 +342,7 @@ export default function RateCalendar() {
                         <div>
                           <p className="font-medium text-text-primary">{rt.name}</p>
                           <p className="text-xs text-text-muted">
-                            Base {base != null ? `$${base}` : '—'} · {rt.code}
+                            Base {base != null ? `${sym(cur)}${base}` : '—'} · {rt.code}
                           </p>
                         </div>
                       </div>
@@ -364,12 +370,24 @@ export default function RateCalendar() {
                                 if (e.key === 'Enter') {
                                   const rate = Number(draft);
                                   if (rate > 0) {
-                                    saveOverride.mutate({
-                                      ratePlanId: plan.id,
-                                      date,
-                                      rate,
-                                      propertyId: plan.propertyId,
-                                    });
+                                    // §11.4 guardrail: a rate far from base is
+                                    // almost always a typo — confirm before it
+                                    // publishes to the calendar (and channels).
+                                    const deviates =
+                                      base != null && (rate < base * 0.5 || rate > base * 2);
+                                    if (
+                                      !deviates ||
+                                      window.confirm(
+                                        `${sym(cell.currency)}${rate} is ${rate < base ? 'well below' : 'well above'} the base rate (${sym(cell.currency)}${base}). Publish anyway?`
+                                      )
+                                    ) {
+                                      saveOverride.mutate({
+                                        ratePlanId: plan.id,
+                                        date,
+                                        rate,
+                                        propertyId: plan.propertyId,
+                                      });
+                                    }
                                   }
                                   setEditing(null);
                                 } else if (e.key === 'Escape') {
@@ -390,7 +408,10 @@ export default function RateCalendar() {
                                 ov !== undefined ? 'ring-1 ring-[#F453A4]' : ''
                               }`}
                             >
-                              <p className="font-semibold tabular-nums">${cell.rate}</p>
+                              <p className="font-semibold tabular-nums">
+                                {sym(cell.currency)}
+                                {cell.rate}
+                              </p>
                               {cell.minStay > 1 && (
                                 <p className="text-[10px] opacity-80">min {cell.minStay}</p>
                               )}
