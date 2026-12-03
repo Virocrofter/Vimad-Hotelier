@@ -4,7 +4,7 @@
  * config carries { propertyId, baseUrl? }. Staging vs production is just a
  * different baseUrl — point config.baseUrl at the staging API while testing.
  */
-const DEFAULT_BASE = 'https://api.channex.io';
+const DEFAULT_BASE = 'https://staging.channex.io/api/v1';
 
 export interface ChannexConfig {
   apiKey: string;
@@ -21,12 +21,12 @@ async function channexFetch<T>(cfg: ChannexConfig, path: string, init?: RequestI
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      'X-Channex-Api-Key': cfg.apiKey,
+      'user-api-key': cfg.apiKey,
       ...init?.headers,
     },
   });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body === null || typeof body !== 'object') {
     const err = new Error(
       (body as any)?.error?.message ??
         (body as any)?.message ??
@@ -46,7 +46,8 @@ export async function channexGetProperty(
     cfg,
     `/properties/${encodeURIComponent(cfg.propertyId)}`
   );
-  return { id: out.data?.id ?? cfg.propertyId, name: out.data?.attributes?.name };
+  if (!out.data?.id) throw new Error('Unexpected Channex response (check baseUrl)');
+  return { id: out.data.id, name: out.data.attributes?.name };
 }
 
 /* ── Mapping reconciliation: what Channex knows about this property ── */

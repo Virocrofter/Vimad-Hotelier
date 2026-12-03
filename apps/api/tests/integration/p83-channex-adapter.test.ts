@@ -119,6 +119,17 @@ describe('P83 channex adapter', () => {
     expect(r2.body.data.reconciliation).toMatchObject({ channexRoomTypes: 1, channexRatePlans: 1 });
     console.log('P83 S2 OK — reconciliation honest');
   }, 60000);
+
+  it('S3: a 200 HTML page can never impersonate a successful ping', async () => {
+    stubChannex(() => ({ ok: true, status: 200, body: {} }));
+    const r = await request(app)
+      .post('/v1/admin/integrations/test')
+      .set({ Authorization: 'Bearer ' + agent.token })
+      .send({ id: installId });
+    expect(r.body.data.lastSyncStatus).toBe('failed');
+    expect(r.body.data.lastSyncError).toBeTruthy();
+    console.log('P83 S3 OK — HTML 200 rejected');
+  }, 60000);
 });
 
 afterAll(async () => {
