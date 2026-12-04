@@ -50,6 +50,7 @@ import {
   channexListRoomTypes,
   type ChannexConfig,
 } from '../../common/channex.js';
+import { getGrid } from '../inventory/inventory.service.js';
 
 const toPublic = (row: {
   id: string;
@@ -306,7 +307,6 @@ export async function updateConfig(
  * IDs come from config.mappings ({vimadRoomTypeId: channexRoomTypeId});
  * unmapped types land in skippedUnmapped, never pushed under a guessed ID. */
 const ARI_MAX_DAYS = 366;
-const ARI_UNSALEABLE = ['inactive', 'ooo', 'out_of_order'];
 
 export async function pushAri(
   tenantId: string,
@@ -337,95 +337,50 @@ export async function pushAri(
   const ratePlanMappings = (conf.ratePlanMappings ?? {}) as Record<string, string>;
 
   let property = configuredPropertyId
-    ? await prisma.property.findFirst({
-        where: { id: configuredPropertyId, tenantId },
-        include: { rooms: true, roomTypes: true },
-      })
+    ? await prisma.property.findFirst({ where: { id: configuredPropertyId, tenantId } })
     : null;
   if (!property) {
     property = await prisma.property.findFirst({
       where: { tenantId },
-      include: { rooms: true, roomTypes: true },
       orderBy: { createdAt: 'asc' },
     });
   }
   if (!property) throw new AppError(404, 'No property found for this tenant', 'NOT_FOUND');
 
-  const roomTypes = property.roomTypes.filter((rt) =>
+  // Single source of truth: the inventory grid computes occupancy, holds,
+  // restrictions and overbooking exactly as every other surface. Channel
+  // availability = remaining floored at 0 (never push negative availability
+  // when oversold) and 0 under stop-sell.
+  const grid = await getGrid(
+    tenantId,
+    property.id,
+    dateFrom.toISOString().split('T')[0],
+    dateTo.toISOString().split('T')[0]
+  );
+  const roomTypes = grid.roomTypes.filter((rt) =>
     input.roomTypeIds?.length ? input.roomTypeIds.includes(rt.id) : true
   );
-  const roomTypeIds = roomTypes.map((rt) => rt.id);
-
-  const occupiedRows = roomTypeIds.length
-    ? await prisma.reservationStay.groupBy({
-        by: ['date', 'roomId'],
-        where: {
-          date: { gte: dateFrom, lte: dateTo },
-          room: { roomTypeId: { in: roomTypeIds } },
-          reservation: {
-            tenantId,
-            propertyId: property.id,
-            status: { in: ['confirmed', 'checked_in'] },
-          },
-        },
-        _count: { _all: true },
-      })
-    : [];
-
-  const roomTypeByRoomId = new Map(property.rooms.map((rm) => [rm.id, rm.roomTypeId]));
-  const occupiedByTypeDate = new Map<string, number>();
-  for (const o of occupiedRows) {
-    const rtId = roomTypeByRoomId.get(o.roomId);
-    if (!rtId) continue;
-    const k = `${rtId}:${o.date.toISOString().split('T')[0]}`;
-    occupiedByTypeDate.set(k, (occupiedByTypeDate.get(k) ?? 0) + o._count._all);
+  const availabilityByTypeDate = new Map<string, number>();
+  for (const rt of grid.roomTypes) {
+    for (const cell of rt.cells) {
+      availabilityByTypeDate.set(
+        `${rt.id}:${cell.date}`,
+        cell.stopSell ? 0 : Math.max(cell.remaining, 0)
+      );
+    }
   }
 
-  const [holds, restrictions, obLimits, plans] = await Promise.all([
-    (prisma as any).inventoryAllocation.groupBy({
-      by: ['roomTypeId', 'date'],
-      where: { propertyId: property.id, status: 'active', date: { gte: dateFrom, lte: dateTo } },
-      _sum: { quantity: true },
-    }),
-    (prisma as any).inventoryRestriction.findMany({
-      where: { propertyId: property.id, date: { gte: dateFrom, lte: dateTo } },
-    }),
-    (prisma as any).inventoryOverbooking.findMany({
-      where: { roomType: { propertyId: property.id } },
-    }),
-    prisma.ratePlan.findMany({
-      where: {
-        tenantId,
-        propertyId: property.id,
-        status: 'active',
-        roomTypeId: { in: roomTypeIds },
-      },
-    }),
-  ]);
-
-  const heldByTypeDate = new Map<string, number>(
-    holds.map(
-      (h: { roomTypeId: string; date: Date; _sum: { quantity: number | null } }) =>
-        [`${h.roomTypeId}:${h.date.toISOString().split('T')[0]}`, h._sum.quantity ?? 0] as [
-          string,
-          number,
-        ]
-    )
-  );
-  const restrByTypeDate = new Map<string, { stopSell: boolean; adjustment: number }>(
-    restrictions.map(
-      (x: { roomTypeId: string; date: Date; stopSell: boolean; adjustment: number }) =>
-        [`${x.roomTypeId}:${x.date.toISOString().split('T')[0]}`, x] as [
-          string,
-          { stopSell: boolean; adjustment: number },
-        ]
-    )
-  );
-  const obByType = new Map<string, number>(
-    obLimits.map(
-      (o: { roomTypeId: string; limit: number }) => [o.roomTypeId, o.limit] as [string, number]
-    )
-  );
+  const roomTypeIds = roomTypes.map((rt) => rt.id);
+  const plans = roomTypeIds.length
+    ? await prisma.ratePlan.findMany({
+        where: {
+          tenantId,
+          propertyId: property.id,
+          status: 'active',
+          roomTypeId: { in: roomTypeIds },
+        },
+      })
+    : [];
   const planByType = new Map(plans.map((pl) => [pl.roomTypeId, pl]));
   const multiplier = typeof conf.rateMultiplier === 'number' ? conf.rateMultiplier : 1;
 
@@ -444,25 +399,16 @@ export async function pushAri(
       skippedUnmapped.push(rt.id);
       continue;
     }
-    const rooms = property.rooms.filter((rm) => rm.roomTypeId === rt.id);
-    const totalRooms = rooms.filter((rm) => !ARI_UNSALEABLE.includes(rm.status)).length;
     const plan = planByType.get(rt.id);
     const rate = plan ? Number(plan.baseRate) * multiplier : undefined;
     const cxPlanId = plan ? ratePlanMappings[plan.id] : undefined;
 
     for (let d = new Date(dateFrom); d <= dateTo; d.setDate(d.getDate() + 1)) {
       const dateKey = d.toISOString().split('T')[0];
-      const occupied = occupiedByTypeDate.get(`${rt.id}:${dateKey}`) ?? 0;
-      const restr = restrByTypeDate.get(`${rt.id}:${dateKey}`);
-      const held = heldByTypeDate.get(`${rt.id}:${dateKey}`) ?? 0;
-      const obLimit = obByType.get(rt.id) ?? 0;
-      const availability = restr?.stopSell
-        ? 0
-        : Math.max(totalRooms - occupied - held + (restr?.adjustment ?? 0), 0) + obLimit;
       updates.push({
         roomTypeId: cxId,
         date: dateKey,
-        availability,
+        availability: availabilityByTypeDate.get(`${rt.id}:${dateKey}`) ?? 0,
         ...(rate !== undefined && cxPlanId ? { rate, ratePlanId: cxPlanId } : {}),
       });
     }
