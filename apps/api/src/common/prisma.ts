@@ -1,7 +1,7 @@
 /* apps/api/src/common/prisma.ts */
 import { PrismaClient } from '@prisma/client';
 import { logger } from './logger.js';
-import { withAriAutosync } from '../modules/integrations/ari-autosync.js';
+import { ariAutosyncMiddleware } from '../modules/integrations/ari-autosync.js';
 import { env } from './env.js';
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
@@ -15,10 +15,11 @@ const basePrisma =
     log: logOptions.map((level) => ({ emit: 'event', level })),
   });
 
-// ARI autosync rides an extended client outside tests; tests get the raw
-// client so unit tests never fan out network pushes. $on below attaches
-// to basePrisma — Prisma 5 does not support $on on extended clients.
-export const prisma = process.env.NODE_ENV === 'test' ? basePrisma : withAriAutosync(basePrisma);
+// ARI autosync runs as $use middleware on the single client so it composes
+// with the profiler's $use/$on (Prisma 5: $extends and $use/$on are mutually
+// exclusive on one client - middleware keeps runtime boot working).
+if (process.env.NODE_ENV !== 'test') basePrisma.$use(ariAutosyncMiddleware());
+export const prisma = basePrisma;
 
 // Attach query logging with request correlation
 if (env.NODE_ENV === 'development') {
