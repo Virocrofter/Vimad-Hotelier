@@ -147,15 +147,34 @@ export interface ChannexBooking {
   rooms?: { roomTypeId?: string; ratePlanId?: string; amount?: string }[];
 }
 
-/* Booking pull: GET /bookings?filter[property_id]=... — paginated via
- * meta.total/page/limit; each data[] item is the latest revision of a
- * booking, so unique_id is stable across new/modified/cancelled messages. */
-export async function channexListBookings(
+/* Certified booking pull: the revisions feed (Channex docs forbid the
+ * /bookings list for PMS integrations — feed + ack is mandatory for
+ * certification). Revision attributes ARE the booking payload. Unacked
+ * revisions are re-served after ~30 minutes, so ack only after the DB
+ * write lands. */
+export interface ChannexRevision {
+  revisionId: string;
+  bookingId: string;
+  uniqueId: string;
+  otaReservationCode?: string;
+  otaName?: string;
+  status: string;
+  arrivalDate: string;
+  departureDate: string;
+  amount?: string;
+  currency?: string;
+  notes?: string | null;
+  occupancy?: { adults?: number; children?: number; infants?: number };
+  customer?: { name?: string; surname?: string; mail?: string; phone?: string };
+  rooms?: { roomTypeId?: string; ratePlanId?: string; amount?: string }[];
+}
+
+export async function channexBookingFeed(
   cfg: ChannexConfig,
   opts?: { limit?: number }
-): Promise<{ bookings: ChannexBooking[]; total: number }> {
+): Promise<{ revisions: ChannexRevision[]; total: number }> {
   const limit = opts?.limit ?? 100;
-  const out: ChannexBooking[] = [];
+  const out: ChannexRevision[] = [];
   let page = 1;
   let total = Number.POSITIVE_INFINITY;
   while (out.length < total) {
@@ -167,14 +186,15 @@ export async function channexListBookings(
     const res = await channexFetch<{
       meta?: { total?: number };
       data?: { id: string; attributes?: Record<string, unknown> }[];
-    }>(cfg, `/bookings?${q.toString()}`);
+    }>(cfg, `/booking_revisions/feed?${q.toString()}`);
     total = res.meta?.total ?? res.data?.length ?? 0;
-    const rows = (res.data ?? []).map((r) => {
+    for (const r of res.data ?? []) {
       const a = (r.attributes ?? {}) as Record<string, unknown>;
       const roomsRaw = Array.isArray(a.rooms) ? (a.rooms as Record<string, unknown>[]) : [];
-      return {
-        id: String(a.id ?? r.id),
-        uniqueId: String(a.unique_id ?? a.ota_reservation_code ?? r.id),
+      out.push({
+        revisionId: r.id,
+        bookingId: String(a.booking_id ?? a.id ?? r.id),
+        uniqueId: String(a.unique_id ?? a.ota_reservation_code ?? a.booking_id ?? r.id),
         otaReservationCode: a.ota_reservation_code as string | undefined,
         otaName: a.ota_name as string | undefined,
         status: String(a.status ?? 'new'),
@@ -183,19 +203,26 @@ export async function channexListBookings(
         amount: a.amount as string | undefined,
         currency: a.currency as string | undefined,
         notes: (a.notes as string | null | undefined) ?? null,
-        occupancy: a.occupancy as ChannexBooking['occupancy'],
-        customer: a.customer as ChannexBooking['customer'],
+        occupancy: a.occupancy as ChannexRevision['occupancy'],
+        customer: a.customer as ChannexRevision['customer'],
         rooms: roomsRaw.map((rm) => ({
           roomTypeId: rm.room_type_id as string | undefined,
           ratePlanId: rm.rate_plan_id as string | undefined,
           amount: rm.amount as string | undefined,
         })),
-      };
-    });
-    out.push(...rows);
-    if (rows.length < limit) break;
+      });
+    }
+    if ((res.data ?? []).length < limit) break;
     page += 1;
     if (page > 100) break;
   }
-  return { bookings: out, total: out.length };
+  return { revisions: out, total: out.length };
+}
+
+/* Ack after the Vimad write lands; acked revisions leave the feed and their
+ * guest PII is masked in later responses. */
+export async function channexAckRevision(cfg: ChannexConfig, revisionId: string): Promise<void> {
+  await channexFetch(cfg, `/booking_revisions/${encodeURIComponent(revisionId)}/ack`, {
+    method: 'POST',
+  });
 }

@@ -43,7 +43,8 @@ import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import {
   channexGetProperty,
-  channexListBookings,
+  channexAckRevision,
+  channexBookingFeed,
   channexPushAri,
   channexListRatePlans,
   channexListRoomTypes,
@@ -529,104 +530,135 @@ export async function pullBookings(tenantId: string, input: { id: string }) {
   const vimadRoomTypeByCx = new Map(Object.entries(mappings).map(([v, c]) => [c, v]));
   const vimadPlanByCx = new Map(Object.entries(ratePlanMappings).map(([v, c]) => [c, v]));
 
-  const { bookings } = await channexListBookings(cfg);
-  const summary = { fetched: bookings.length, created: 0, updated: 0, cancelled: 0, skipped: 0 };
+  // Certified pattern: revisions feed + ack. Ack ONLY after the DB write
+  // lands — unacked revisions are re-served (~30 min), so failures retry
+  // on the next pull (at-least-once).
+  const { revisions } = await channexBookingFeed(cfg);
+  const summary = {
+    fetched: revisions.length,
+    created: 0,
+    updated: 0,
+    cancelled: 0,
+    skipped: 0,
+    acked: 0,
+    failed: 0,
+  };
+  let firstFailure: string | null = null;
 
-  for (const b of bookings) {
-    if (!b.arrivalDate || !b.departureDate) {
-      summary.skipped++;
-      continue;
-    }
-    const confirmationNumber = `CX-${b.uniqueId}`;
-    const arrival = new Date(b.arrivalDate);
-    const departure = new Date(b.departureDate);
-    const nights = Math.round((departure.getTime() - arrival.getTime()) / 86_400_000);
+  for (const b of revisions) {
+    try {
+      if (!b.arrivalDate || !b.departureDate) {
+        summary.skipped++;
+        await channexAckRevision(cfg, b.revisionId);
+        summary.acked++;
+        continue;
+      }
+      const confirmationNumber = `CX-${b.uniqueId}`;
+      const arrival = new Date(b.arrivalDate);
+      const departure = new Date(b.departureDate);
+      const nights = Math.round((departure.getTime() - arrival.getTime()) / 86_400_000);
 
-    const existing = await prisma.reservation.findFirst({
-      where: { tenantId, confirmationNumber },
-    });
+      const existing = await prisma.reservation.findFirst({
+        where: { tenantId, confirmationNumber },
+      });
 
-    if (b.status === 'cancelled') {
-      if (existing && existing.status !== 'cancelled') {
+      if (b.status === 'cancelled') {
+        if (existing && existing.status !== 'cancelled') {
+          await prisma.reservation.update({
+            where: { id: existing.id },
+            data: {
+              status: 'cancelled',
+              cancelledAt: new Date(),
+              cancelReason: 'Cancelled at source (Channex)',
+            },
+          });
+          summary.cancelled++;
+        } else {
+          summary.skipped++;
+        }
+        await channexAckRevision(cfg, b.revisionId);
+        summary.acked++;
+        continue;
+      }
+
+      if (existing) {
+        // Never touch the guest on updates: Channex strips customer PII from
+        // acked revisions, so the guest row saved at create is the truth.
         await prisma.reservation.update({
           where: { id: existing.id },
           data: {
-            status: 'cancelled',
-            cancelledAt: new Date(),
-            cancelReason: 'Cancelled at source (Channex)',
+            arrivalDate: arrival,
+            departureDate: departure,
+            nights,
+            adults: b.occupancy?.adults ?? existing.adults,
+            children: b.occupancy?.children ?? existing.children,
+            ...(b.amount !== undefined ? { totalAmount: Number(b.amount) } : {}),
+            notes: b.notes ?? existing.notes,
           },
         });
-        summary.cancelled++;
-      } else {
-        summary.skipped++;
+        summary.updated++;
+        await channexAckRevision(cfg, b.revisionId);
+        summary.acked++;
+        continue;
       }
-      continue;
-    }
 
-    if (existing) {
-      await prisma.reservation.update({
-        where: { id: existing.id },
+      const cust = b.customer ?? {};
+      const email = typeof cust.mail === 'string' && cust.mail ? cust.mail.toLowerCase() : null;
+      let guest = email ? await prisma.guest.findFirst({ where: { tenantId, email } }) : null;
+      if (!guest) {
+        guest = await prisma.guest.create({
+          data: {
+            tenantId,
+            firstName: cust.name || 'Channex',
+            lastName: cust.surname || 'Guest',
+            ...(email ? { email } : {}),
+            ...(cust.phone ? { phone: cust.phone } : {}),
+          },
+        });
+      }
+
+      const cxRoomTypeId = b.rooms?.[0]?.roomTypeId;
+      const cxRatePlanId = b.rooms?.[0]?.ratePlanId;
+      const roomTypeId = cxRoomTypeId ? vimadRoomTypeByCx.get(cxRoomTypeId) : undefined;
+      const ratePlanId = cxRatePlanId ? vimadPlanByCx.get(cxRatePlanId) : undefined;
+      const totalAmount = Number(b.amount ?? b.rooms?.[0]?.amount ?? 0);
+
+      await prisma.reservation.create({
         data: {
+          tenantId,
+          propertyId: property.id,
+          guestId: guest.id,
+          confirmationNumber,
+          status: 'confirmed',
+          source: b.otaName ? `channex:${b.otaName}` : 'channex',
           arrivalDate: arrival,
           departureDate: departure,
           nights,
-          adults: b.occupancy?.adults ?? existing.adults,
-          children: b.occupancy?.children ?? existing.children,
-          ...(b.amount !== undefined ? { totalAmount: Number(b.amount) } : {}),
-          notes: b.notes ?? existing.notes,
+          adults: b.occupancy?.adults ?? 1,
+          children: b.occupancy?.children ?? 0,
+          ...(roomTypeId ? { roomTypeId } : {}),
+          ...(ratePlanId ? { ratePlanId } : {}),
+          totalAmount,
+          balance: totalAmount,
+          notes: b.notes ?? null,
         },
       });
-      summary.updated++;
-      continue;
+      summary.created++;
+      await channexAckRevision(cfg, b.revisionId);
+      summary.acked++;
+    } catch (err) {
+      summary.failed++;
+      if (!firstFailure) firstFailure = String((err as Error)?.message ?? err).slice(0, 300);
     }
-
-    const cust = b.customer ?? {};
-    const email = typeof cust.mail === 'string' && cust.mail ? cust.mail.toLowerCase() : null;
-    let guest = email ? await prisma.guest.findFirst({ where: { tenantId, email } }) : null;
-    if (!guest) {
-      guest = await prisma.guest.create({
-        data: {
-          tenantId,
-          firstName: cust.name || 'Channex',
-          lastName: cust.surname || 'Guest',
-          ...(email ? { email } : {}),
-          ...(cust.phone ? { phone: cust.phone } : {}),
-        },
-      });
-    }
-
-    const cxRoomTypeId = b.rooms?.[0]?.roomTypeId;
-    const cxRatePlanId = b.rooms?.[0]?.ratePlanId;
-    const roomTypeId = cxRoomTypeId ? vimadRoomTypeByCx.get(cxRoomTypeId) : undefined;
-    const ratePlanId = cxRatePlanId ? vimadPlanByCx.get(cxRatePlanId) : undefined;
-    const totalAmount = Number(b.amount ?? b.rooms?.[0]?.amount ?? 0);
-
-    await prisma.reservation.create({
-      data: {
-        tenantId,
-        propertyId: property.id,
-        guestId: guest.id,
-        confirmationNumber,
-        status: 'confirmed',
-        source: b.otaName ? `channex:${b.otaName}` : 'channex',
-        arrivalDate: arrival,
-        departureDate: departure,
-        nights,
-        adults: b.occupancy?.adults ?? 1,
-        children: b.occupancy?.children ?? 0,
-        ...(roomTypeId ? { roomTypeId } : {}),
-        ...(ratePlanId ? { ratePlanId } : {}),
-        totalAmount,
-        balance: totalAmount,
-        notes: b.notes ?? null,
-      },
-    });
-    summary.created++;
   }
 
   const updated = await prisma.integrationInstallation.update({
     where: { id: row.id },
-    data: { lastSyncAt: new Date(), lastSyncStatus: 'ok', lastSyncError: null },
+    data: {
+      lastSyncAt: new Date(),
+      lastSyncStatus: summary.failed > 0 ? 'error' : 'ok',
+      lastSyncError: firstFailure,
+    },
   });
   return { ...toPublic(updated), ...summary };
 }
