@@ -226,3 +226,60 @@ export async function channexAckRevision(cfg: ChannexConfig, revisionId: string)
     method: 'POST',
   });
 }
+
+/* Room type / rate plan creation — pushes an unmapped Vimad room type to
+ * Channex so it can be distributed. Shapes verified from
+ * openapi.channex.io (RoomTypes.RoomTypeCreate / RatePlans.RatePlanCreate). */
+export interface ChannexRoomTypeInput {
+  title: string;
+  countOfRooms: number;
+  occAdults: number;
+  occChildren: number;
+  occInfants: number;
+}
+
+export async function channexCreateRoomType(
+  cfg: ChannexConfig,
+  input: ChannexRoomTypeInput
+): Promise<string> {
+  const out = await channexFetch<{ data?: { id?: string } }>(cfg, '/room_types', {
+    method: 'POST',
+    body: JSON.stringify({
+      room_type: {
+        title: input.title,
+        count_of_rooms: input.countOfRooms,
+        occ_adults: input.occAdults,
+        occ_children: input.occChildren,
+        occ_infants: input.occInfants,
+        property_id: cfg.propertyId,
+      },
+    }),
+  });
+  const id = out.data?.id;
+  if (!id) throw new Error('Channex room type create returned no id');
+  return id;
+}
+
+export async function channexCreateRatePlan(
+  cfg: ChannexConfig,
+  input: { title: string; roomTypeId: string; options: { occupancy: number; rate: number }[] }
+): Promise<string> {
+  const out = await channexFetch<{ data?: { id?: string } }>(cfg, '/rate_plans', {
+    method: 'POST',
+    body: JSON.stringify({
+      rate_plan: {
+        title: input.title,
+        property_id: cfg.propertyId,
+        room_type_id: input.roomTypeId,
+        options: input.options.map((o) => ({
+          occupancy: o.occupancy,
+          rate: o.rate,
+          is_primary: true,
+        })),
+      },
+    }),
+  });
+  const id = out.data?.id;
+  if (!id) throw new Error('Channex rate plan create returned no id');
+  return id;
+}
