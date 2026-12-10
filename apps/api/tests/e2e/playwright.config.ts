@@ -32,6 +32,6 @@ export default defineConfig({
     { name: 'Mobile Safari', use: { ...devices['iPhone 12'] }, dependencies: ['setup'] },
     { name: 'setup', testMatch: /.*\.setup\.ts/ },
   ],
-  globalSetup: require.resolve('./e2e/global-setup.ts'),
-  globalTeardown: require.resolve('./e2e/global-teardown.ts'),
+  globalSetup: './e2e/global-setup.ts',
+  globalTeardown: './e2e/global-teardown.ts',
 });

@@ -101,8 +101,14 @@ jobs:
       - name: Verify zero schema drift (drift-safe rule A.4)
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel apps/api/prisma/schema.prisma --exit-code
 
-      - name: Run tests
-        run: npm run test
+      - name: Run API unit + integration tests (ephemeral DB, e2e excluded)
+        run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**"
+
+      - name: Run web tests
+        run: npm run test:web
+
+      - name: Run shared tests
+        run: npm run test:shared
 
   build:
     name: Build

@@ -8,6 +8,12 @@ import { nightAuditApi, type AuditStatus } from '../../api/night-audit';
  * clock. Polls on a slow interval; when the status can't be loaded it shows
  * an honest placeholder instead of pretending the local date is the
  * business date.
+ *
+ * Runbook R1 fix: nightAuditApi.getStatus() resolves the API envelope
+ * { data: AuditStatus } (see api/night-audit.ts), so the payload is
+ * res.data.data — assigning res.data stored the envelope, not the status.
+ * Property-scoped query keys + reset on property change land with the
+ * Round 4 property-context hierarchy (runbook §3.2 P1).
  */
 export function BusinessDatePill() {
   const [status, setStatus] = useState<AuditStatus | null>(null);
@@ -19,7 +25,7 @@ export function BusinessDatePill() {
       try {
         const res = await nightAuditApi.getStatus();
         if (!cancelled) {
-          setStatus(res.data);
+          setStatus(res.data.data);
           setFailed(false);
         }
       } catch {

@@ -11,6 +11,10 @@ const fmtDate = (d) =>
 const badge = (s) =>
   ({ published: 'ok', draft: 'muted', scheduled: 'info', archived: 'muted' })[s] || 'muted';
 
+// Pure predicate of its argument - module scope keeps the reference stable
+// for the useMemo consumers below (react-hooks/memo-dependencies).
+const isScheduled = (r) => r.scheduledAt && !r.publishedAt;
+
 export default function AnnouncementsPage() {
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
@@ -49,8 +53,6 @@ export default function AnnouncementsPage() {
   useEffect(() => {
     Promise.resolve().then(load);
   }, [load]);
-
-  const isScheduled = (r) => r.scheduledAt && !r.publishedAt;
 
   const filtered = useMemo(() => {
     let list = rows || [];
