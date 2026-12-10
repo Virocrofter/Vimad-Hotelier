@@ -19,7 +19,6 @@ export interface AdminTenant {
 
 const client = getApiClient();
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeAdminTenant(raw: any): AdminTenant {
   // Exact getAdminTenants contract (2026-11-29 verified): no rooms/region/
   // last-active exist server-side - we do not render dead columns.

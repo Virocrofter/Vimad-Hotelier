@@ -312,9 +312,12 @@ export default function TapeChart({
     };
   }, [menu]);
 
-  const resById = useMemo(() => new Map(reservations.map((r) => [r.id, r])), [reservations]);
-  const roomById = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
-  const stayMap = useMemo(() => buildStayMap(stays), [stays]);
+  // react-hooks/preserve-manual-memoization: manual useMemo here made the
+  // compiler skip this component. Plain computation lets React Compiler
+  // auto-memoize instead.
+  const resById = new Map(reservations.map((r) => [r.id, r]));
+  const roomById = new Map(rooms.map((r) => [r.id, r]));
+  const stayMap = buildStayMap(stays);
 
   const filteredRooms = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
