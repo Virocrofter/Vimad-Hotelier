@@ -1,8 +1,9 @@
 // apps/web/src/api/adminTenants.ts
 // Control-plane tenant directory client.
 // GET /admin/tenants is the single source of truth; normalizeAdminTenant maps
-// whatever the service returns onto the view model. If a column renders blank,
-// tighten the candidate keys in pick() - one place, no JSX surgery.
+// whatever the service returns onto the view model. If a column renders
+// blank, tighten normalizeAdminTenant's field mapping — one place, no JSX
+// surgery.
 import { getApiClient } from './client';
 
 export interface AdminTenant {
@@ -18,15 +19,6 @@ export interface AdminTenant {
 
 const client = getApiClient();
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function pick(raw: any, keys: string[]): any {
-  for (const k of keys) {
-    if (raw[k] !== undefined && raw[k] !== null && raw[k] !== '') return raw[k];
-  }
-  return undefined;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeAdminTenant(raw: any): AdminTenant {
   // Exact getAdminTenants contract (2026-11-29 verified): no rooms/region/
   // last-active exist server-side - we do not render dead columns.

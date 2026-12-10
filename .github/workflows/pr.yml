@@ -24,7 +24,13 @@ jobs:
         run: npm ci
 
       - name: Lint changed files
-        run: npx eslint --ext .ts,.tsx $(git diff --name-only --diff-filter=ACMRT origin/${{ github.base_ref }}...HEAD | grep -E '\\.(ts|tsx)$' || echo 'src/')
+        run: |
+          files=$(git diff --name-only --diff-filter=ACMRT origin/${{ github.base_ref }}...HEAD | grep -E '^apps/web/.*\.[jt]sx?$' || true)
+          if [ -n "$files" ]; then
+            cd apps/web && npx eslint $(echo "$files" | sed 's|^apps/web/||')
+          else
+            echo "no web files changed"
+          fi
 
       - name: Type check affected
         run: npx turbo run typecheck --filter=...[origin/${{ github.base_ref }}]

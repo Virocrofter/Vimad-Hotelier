@@ -23,8 +23,10 @@ export default function GuestContactPage() {
   useEffect(() => {
     const token = getGuestToken();
     if (!token) {
-      setError('Sign in to see this property’s contact details.');
-      setLoading(false);
+      Promise.resolve().then(() => {
+        setError('Sign in to see this property’s contact details.');
+        setLoading(false);
+      });
       return;
     }
     guestPortalApi

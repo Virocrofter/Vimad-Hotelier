@@ -69,7 +69,9 @@ export default function CommandCenterPage() {
 
   const latest = ops?.series?.length ? ops.series[ops.series.length - 1] : null;
   const movement = ops?.movement ?? null;
-  const dunning = ops?.dunning ?? { overdueCents: 0, count: 0 };
+  // R1 lint fix: stable reference so the exceptions useMemo below does not
+  // see a fresh object (and recompute) on every render.
+  const dunning = useMemo(() => ops?.dunning ?? { overdueCents: 0, count: 0 }, [ops?.dunning]);
 
   const exceptions = useMemo(() => {
     const items = [];

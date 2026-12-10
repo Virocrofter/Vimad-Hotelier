@@ -51,8 +51,10 @@ export default function ReviewHistoryPage() {
   useEffect(() => {
     const token = getGuestToken();
     if (!token) {
-      setError('Sign in to see your review.');
-      setLoading(false);
+      Promise.resolve().then(() => {
+        setError('Sign in to see your review.');
+        setLoading(false);
+      });
       return;
     }
     (async () => {

@@ -10,8 +10,15 @@ const fmt = (n) =>
 const time = (d) => new Date(d).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 
 function Elapsed({ createdAt }) {
+  // react-hooks/purity: Date.now() may not run during render. Tick a clock
+  // instead - lazy initializer for the first value, 30s interval after.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
   const mins = createdAt
-    ? Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000))
+    ? Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 60000))
     : 0;
   if (mins < 1) return <span className="text-[11px] text-text-muted">just now</span>;
   const tone =
