@@ -915,11 +915,15 @@ model AuditLog {
   @@index([tenantId, createdAt])
   @@index([tenantId, propertyId, createdAt])
   @@map("audit_logs")
+
+  entry_hash String?
+  prev_hash  String?
 }
 
 // ─── Notifications ───
 
 model Notification {
+
   id       String  @id @default(cuid())
   tenantId String
   tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -946,11 +950,12 @@ model Notification {
   createdAt DateTime @default(now())
   guestId   String?
 
+  @@index([createdAt])
+  @@index([guestId])
+  @@index([read])
   @@index([tenantId])
   @@index([userId])
-  @@index([read])
-  @@index([createdAt])
-  @@index([tenantId, guestId])
+
   @@map("notifications")
 }
 
@@ -3298,6 +3303,15 @@ model ProfilerQuerySnapshot {
 
   @@index([fingerprint, capturedAt], map: "profiler_query_snapshots_fp_cap_idx")
   @@map("profiler_query_snapshots")
+
+  dbid         String?
+  deallocCount Int?
+  deltaCalls   Int?
+  deltaTotalMs Float?
+  queryid      String?
+  statsResetAt DateTime? @db.Timestamptz(6)
+  toplevel     Boolean   @default(true)
+  userid       String?
 }
 
 model ProfilerSlowQuery {
@@ -3312,6 +3326,16 @@ model ProfilerSlowQuery {
   @@index([tenantId, createdAt], map: "profiler_slow_queries_tenant_created_idx")
   @@index([createdAt])
   @@map("profiler_slow_queries")
+
+  dbid        String?
+  environment String   @default("dev")
+  instanceId  String?
+  queryid     String?
+  release     String?
+  requestId   String?
+  toplevel    Boolean?
+  traceId     String?
+  userid      String?
 }
 
 model ProfilerTenantCost {
@@ -3987,6 +4011,7 @@ model WebhookDispatch {
 }
 
 model IntegrationInstallation {
+
   id             String    @id @default(cuid())
   tenantId       String
   tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -4002,12 +4027,15 @@ model IntegrationInstallation {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  @@unique([tenantId, catalogKey], map: "integration_installation_tenant_provider")
+  @@index([tenantId, catalogKey])
   @@index([tenantId, status])
-  @@unique([tenantId, catalogKey], name: "integration_installation_tenant_provider")
+
   @@map("integration_installations")
 }
 
 model GiftVoucher {
+
   id              String    @id @default(cuid())
   tenantId        String
   tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -4031,6 +4059,7 @@ model GiftVoucher {
 
   @@unique([tenantId, code])
   @@index([tenantId, status])
+
   @@map("gift_vouchers")
 }
 
@@ -4387,6 +4416,12 @@ model Lead {
   @@index([status, createdAt])
   @@index([email])
   @@map("leads")
+
+  convertedAt     DateTime? @db.Timestamptz(6)
+  demoSessionId   String?
+  lastContactedAt DateTime? @db.Timestamptz(6)
+  walkInNotes     String?
+  zone            String?
 }
 
 // [P0] Durable inbound provider events: persisted BEFORE the HTTP webhook
@@ -4459,4 +4494,245 @@ model GuestAccessChallenge {
   @@index([reservationId])
   @@index([expiresAt])
   @@map("guest_access_challenges")
+}
+
+// R1 drift reconcile (2026-12-10): schema was pruned without migrations;
+// the migration chain is the truth for these admin-plane/profiler tables.
+// Restored verbatim from introspection of the fully-migrated reference DB.
+// Do not remove without writing a drop migration first.
+model auth_events {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tenantId  String
+  userId    String
+  kind      String   @default("login")
+  at        DateTime @default(now()) @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenantId, at(sort: Desc)], map: "auth_events_tenant_at_idx")
+  @@index([userId, at(sort: Desc)], map: "auth_events_user_at_idx")
+}
+
+model impersonation_sessions {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  adminEmail String
+  tenantId   String
+  mode       String    @default("READ_ONLY")
+  ticket     String
+  startedAt  DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt  DateTime  @db.Timestamptz(6)
+  endedAt    DateTime? @db.Timestamptz(6)
+  ipAddress  String?
+
+  @@index([adminEmail, endedAt], map: "impersonation_sessions_admin_idx")
+  @@index([tenantId, startedAt(sort: Desc)], map: "impersonation_sessions_tenant_idx")
+}
+
+model internal_admin_users {
+  id                 String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  email              String
+  fullName           String?
+  role               String    @default("FOUNDER")
+  totpEnabled        Boolean   @default(false)
+  totpSecret         String?
+  allowedIps         Json      @default("[]")
+  isActive           Boolean   @default(true)
+  provisionedFromEnv Boolean   @default(false)
+  lastLoginAt        DateTime? @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  totpPendingSecret  String?
+}
+
+model plan_catalog {
+  code             String   @id
+  label            String
+  bandMinZar       Int      @default(0)
+  bandMaxZar       Int?
+  monthlyZar       Int      @default(0)
+  perRoomZar       Int      @default(0)
+  includedRooms    Int      @default(0)
+  includedFeatures Json     @default("[]")
+  overageRates     Json     @default("{}")
+  usageLimits      Json     @default("{}")
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  updatedAt        DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model profiler_alert_rules {
+  id            String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  workload      String
+  sloSuccessPct Float    @default(99.9)
+  p95Ms         Float?
+  p99Ms         Float?
+  minSamples    Int      @default(30)
+  burnRateFast  Float    @default(14.4)
+  burnRateSlow  Float    @default(6)
+  enabled       Boolean  @default(true)
+  severity      String   @default("warning")
+  updatedBy     String?
+  updatedAt     DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model profiler_collector_leases {
+  name       String   @id
+  instanceId String
+  expiresAt  DateTime @db.Timestamptz(6)
+}
+
+model profiler_collector_runs {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  collector  String
+  instanceId String?
+  status     String    @default("ok")
+  durationMs Int       @default(0)
+  error      String?
+  records    Int       @default(0)
+  startedAt  DateTime  @default(now()) @db.Timestamptz(6)
+  finishedAt DateTime? @db.Timestamptz(6)
+
+  @@index([collector, startedAt(sort: Desc)], map: "pcr_collector_ts")
+}
+
+model profiler_instances {
+  id          String   @id
+  environment String   @default("dev")
+  release     String?
+  bootedAt    DateTime @default(now()) @db.Timestamptz(6)
+  lastSeenAt  DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model profiler_metric_buckets {
+  id            String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  environment   String   @default("dev")
+  instanceId    String?
+  bucketStart   DateTime @db.Timestamptz(6)
+  bucketMinutes Int      @default(5)
+  kind          String   @default("http")
+  label         String   @default("")
+  workload      String?
+  release       String?
+  count         Int      @default(0)
+  errorCount    Int      @default(0)
+  sumMs         Float    @default(0)
+  buckets       Json     @default("{}")
+  queryCount    Int      @default(0)
+  queryTimeMs   Float    @default(0)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([environment, kind, label, bucketStart(sort: Desc)], map: "pmb_lookup")
+  @@index([bucketStart(sort: Desc)], map: "pmb_start")
+}
+
+model profiler_release_markers {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  environment String   @default("dev")
+  service     String   @default("api")
+  release     String
+  commitSha   String?
+  observedAt  DateTime @default(now()) @db.Timestamptz(6)
+  source      String   @default("unknown")
+}
+
+model profiler_request_samples {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  environment  String   @default("dev")
+  timestamp    DateTime @default(now()) @db.Timestamptz(6)
+  instanceId   String?
+  release      String?
+  method       String?
+  route        String?
+  workload     String?
+  statusCode   Int?
+  errorClass   String?
+  durationMs   Float    @default(0)
+  queryCount   Int      @default(0)
+  queryTimeMs  Float    @default(0)
+  tenantId     String?
+  requestId    String?
+  traceId      String?
+  spanId       String?
+  sampleReason String   @default("baseline")
+
+  @@index([environment, timestamp(sort: Desc)], map: "prs_env_ts")
+  @@index([requestId], map: "prs_request_id")
+  @@index([route, timestamp(sort: Desc)], map: "prs_route_ts")
+  @@index([tenantId, timestamp(sort: Desc)], map: "prs_tenant_ts")
+  @@index([traceId], map: "prs_trace_id")
+}
+
+model profiler_span_samples {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  traceId      String
+  parentSpanId String?
+  spanId       String
+  kind         String   @default("http")
+  operation    String   @default("")
+  timestamp    DateTime @default(now()) @db.Timestamptz(6)
+  durationMs   Float    @default(0)
+  status       String?
+  tenantId     String?
+  requestId    String?
+  environment  String   @default("dev")
+
+  @@index([traceId], map: "pss_trace")
+  @@index([timestamp(sort: Desc)], map: "pss_ts")
+}
+
+model profiler_tenant_cost_buckets {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tenantId    String
+  bucketStart DateTime @db.Timestamptz(6)
+  bucketHours Int      @default(24)
+  queryCount  Int      @default(0)
+  queryTimeMs Float    @default(0)
+  slowQueries Int      @default(0)
+  apiCalls    Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenantId, bucketStart(sort: Desc)], map: "ptcb_tenant_bucket")
+}
+
+model saas_invoice_seq {
+  year Int @id
+  seq  Int @default(0)
+}
+
+model tenant_cutover {
+  tenantId  String   @id
+  gates     Json     @default("[]")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model tenant_health_snapshots {
+  id             String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tenantId       String
+  date           DateTime @db.Date
+  score          Int
+  band           String
+  subScores      Json     @default("{}")
+  triggers       Json     @default("[]")
+  weightsVersion String
+  computedAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenantId, date], map: "tenant_health_snapshots_tenant_date_key")
+  @@index([date(sort: Desc)])
+}
+
+model tenant_ops_daily {
+  id            String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  date          DateTime @db.Date
+  tenantId      String
+  status        String   @default("active")
+  plan          String   @default("")
+  mrrCents      Int      @default(0)
+  rooms         Int      @default(0)
+  properties    Int      @default(0)
+  healthScore   Int      @default(0)
+  healthBand    String   @default("new")
+  logins7d      Int      @default(0)
+  exceptions24h Int      @default(0)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenantId, date], map: "tenant_ops_daily_tenant_date_key")
+  @@index([date(sort: Desc)])
 }
