@@ -21,6 +21,7 @@ vi.mock('../../common/prisma.js', () => ({
     ratePlan: { findMany: vi.fn() },
     user: { findMany: vi.fn() },
     auditLog: { create: vi.fn() },
+    task: { findMany: vi.fn(), updateMany: vi.fn() },
   },
 }));
 
@@ -56,6 +57,7 @@ const mockAuditSchedule = prisma.nightAuditSchedule as unknown as Record<
   string,
   ReturnType<typeof vi.fn>
 >;
+const mockTask = prisma.task as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
 const auditInput = nightAuditSchema.parse({
   propertyId: 'p1',
@@ -140,6 +142,9 @@ function wireHappyPath() {
 
   // loadRatesForNewDate
   mockRatePlan.findMany.mockResolvedValue([]);
+
+  // resolveNightAuditTasks: no stale "business date not rolled" tasks
+  mockTask.findMany.mockResolvedValue([]);
 
   // sendAuditCompletionNotification
   mockUser.findMany.mockResolvedValue([]);

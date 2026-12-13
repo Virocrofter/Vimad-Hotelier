@@ -4040,7 +4040,7 @@ model GiftVoucher {
   tenantId        String
   tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   propertyId      String?
-  code            String
+  code            String @unique(map: "gift_vouchers_code_key")
   amount          Decimal   @db.Decimal(10, 2)
   currency        String    @default("ZAR")
   purchaserName   String

@@ -6,6 +6,9 @@ vi.mock('../../common/prisma.js', () => ({
     property: { findFirst: vi.fn() },
     ratePlan: { findMany: vi.fn() },
     reservationStay: { count: vi.fn(), groupBy: vi.fn() },
+    inventoryAllocation: { groupBy: vi.fn() },
+    inventoryRestriction: { findMany: vi.fn() },
+    inventoryOverbooking: { findMany: vi.fn() },
     reservation: { findUnique: vi.fn(), create: vi.fn() },
     channelConnection: {
       findMany: vi.fn(),
@@ -75,7 +78,13 @@ const connectInput = {
   credentials: { apiKey: 'key', hotelId: 'H1', endpoint: 'https://channel.example.com/api' },
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // pushAvailability also reads holds, restrictions and overbooking caps.
+  prismaAny.inventoryAllocation.groupBy.mockResolvedValue([]);
+  prismaAny.inventoryRestriction.findMany.mockResolvedValue([]);
+  prismaAny.inventoryOverbooking.findMany.mockResolvedValue([]);
+});
 
 afterEach(() => {
   vi.useRealTimers();

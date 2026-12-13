@@ -1,6 +1,7 @@
 /* apps/api/src/modules/guest-portal/guest-portal.service.test.ts */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import jwt from 'jsonwebtoken';
+import { createHash } from 'crypto';
 
 const JWT_SECRET = vi.hoisted(() => 'test-secret-test-secret-test-secret-32');
 
@@ -23,11 +24,18 @@ vi.mock('../../common/prisma.js', () => ({
     guestDocument: { create: vi.fn() },
     guestPreference: { upsert: vi.fn() },
     housekeepingTask: { create: vi.fn() },
+    guestAccessChallenge: {
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      create: vi.fn(),
+    },
   },
 }));
 
 import { prisma } from '../../common/prisma.js';
 import {
+  createAccessChallenge,
   lookupReservation,
   verifyIdentity,
   getStayDetails,
@@ -123,49 +131,115 @@ describe('lookupReservation', () => {
   });
 });
 
-describe('verifyIdentity', () => {
-  it('rejects when the last name does not match', async () => {
-    mockReservation.findUnique.mockResolvedValue(reservationRecord());
+function challengeRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'chal1',
+    tenantId: 't1',
+    reservationId: 'r1',
+    // sha256('r1:123456') - the correct code for every happy-path test
+    codeHash: createHash('sha256').update('r1:123456').digest('hex'),
+    attempts: 0,
+    consumedAt: null,
+    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    ...overrides,
+  };
+}
+
+const mockChallenge = prisma.guestAccessChallenge as unknown as Record<
+  string,
+  ReturnType<typeof vi.fn>
+>;
+
+describe('createAccessChallenge', () => {
+  it('rejects portal access for cancelled or no-show reservations', async () => {
+    mockReservation.findUnique.mockResolvedValue(reservationRecord({ status: 'cancelled' }));
 
     await expect(
-      verifyIdentity({ confirmationNumber: 'RSV-1001', lastName: 'nope' })
-    ).rejects.toMatchObject({ statusCode: 401, code: 'VERIFY_FAILED' });
+      createAccessChallenge({ confirmationNumber: 'RSV-1001', lastName: 'Lovelace' })
+    ).rejects.toMatchObject({ statusCode: 403, code: 'RESERVATION_INACTIVE' });
   });
 
-  it.each(['cancelled', 'no_show', 'checked_out'])(
-    'rejects portal access for a %s reservation',
-    async (status) => {
-      mockReservation.findUnique.mockResolvedValue(reservationRecord({ status }));
-
-      await expect(
-        verifyIdentity({ confirmationNumber: 'RSV-1001', lastName: 'Lovelace' })
-      ).rejects.toMatchObject({ statusCode: 403, code: 'RESERVATION_INACTIVE' });
-    }
-  );
-
-  it('rejects when the supplied document matches neither passport nor stored documents', async () => {
+  it('issues an expiring challenge bound to the reservation', async () => {
     mockReservation.findUnique.mockResolvedValue(reservationRecord());
+    mockChallenge.updateMany.mockResolvedValue({ count: 0 });
+    mockChallenge.create.mockResolvedValue(challengeRecord({ id: 'chal-new' }));
 
-    await expect(
-      verifyIdentity({
-        confirmationNumber: 'RSV-1001',
-        lastName: 'Lovelace',
-        documentNumber: 'WRONGDOC',
-      })
-    ).rejects.toMatchObject({ statusCode: 401, code: 'VERIFY_FAILED' });
-  });
-
-  it('accepts a matching passport number and issues a portal token', async () => {
-    mockReservation.findUnique.mockResolvedValue(reservationRecord());
-
-    const result = await verifyIdentity({
+    const result = await createAccessChallenge({
       confirmationNumber: 'RSV-1001',
       lastName: 'Lovelace',
-      documentNumber: 'P123456',
     });
+
+    expect(result.challengeId).toBe('chal-new');
+    expect(result.delivery).toBe('none');
+    expect(result.devCode).toMatch(/^\d{6}$/);
+    expect(mockChallenge.create.mock.calls[0][0].data.reservationId).toBe('r1');
+  });
+});
+
+describe('verifyIdentity', () => {
+  it('rejects when the challenge does not exist', async () => {
+    mockChallenge.findFirst.mockResolvedValue(null);
+
+    await expect(verifyIdentity({ challengeId: 'nope', code: '123456' })).rejects.toMatchObject({
+      statusCode: 401,
+      code: 'VERIFY_FAILED',
+    });
+  });
+
+  it('rejects an already-consumed challenge', async () => {
+    mockChallenge.findFirst.mockResolvedValue(challengeRecord({ consumedAt: new Date() }));
+
+    await expect(verifyIdentity({ challengeId: 'chal1', code: '123456' })).rejects.toMatchObject({
+      statusCode: 401,
+      code: 'VERIFY_FAILED',
+    });
+  });
+
+  it('rejects an expired challenge', async () => {
+    mockChallenge.findFirst.mockResolvedValue(
+      challengeRecord({ expiresAt: new Date(Date.now() - 1000) })
+    );
+
+    await expect(verifyIdentity({ challengeId: 'chal1', code: '123456' })).rejects.toMatchObject({
+      statusCode: 401,
+      code: 'CHALLENGE_EXPIRED',
+    });
+  });
+
+  it('rejects after five failed attempts', async () => {
+    mockChallenge.findFirst.mockResolvedValue(challengeRecord({ attempts: 5 }));
+
+    await expect(verifyIdentity({ challengeId: 'chal1', code: '123456' })).rejects.toMatchObject({
+      statusCode: 429,
+      code: 'CHALLENGE_LOCKED',
+    });
+  });
+
+  it('increments attempts and rejects a wrong code', async () => {
+    mockChallenge.findFirst.mockResolvedValue(challengeRecord());
+    mockChallenge.update.mockResolvedValue({});
+
+    await expect(verifyIdentity({ challengeId: 'chal1', code: '000000' })).rejects.toMatchObject({
+      statusCode: 401,
+      code: 'VERIFY_FAILED',
+    });
+    expect(mockChallenge.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { attempts: { increment: 1 } } })
+    );
+  });
+
+  it('consumes the challenge and issues a portal token on the right code', async () => {
+    mockChallenge.findFirst.mockResolvedValue(challengeRecord());
+    mockChallenge.updateMany.mockResolvedValue({ count: 1 });
+    mockReservation.findFirst.mockResolvedValue(reservationRecord());
+
+    const result = await verifyIdentity({ challengeId: 'chal1', code: '123456' });
 
     expect(result.verified).toBe(true);
     expect(result.guestName).toBe('Lovelace, Ada');
+    expect(mockChallenge.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { consumedAt: expect.any(Date) } })
+    );
 
     const payload = jwt.verify(result.token, JWT_SECRET) as Record<string, unknown>;
     expect(payload).toMatchObject({
@@ -174,18 +248,6 @@ describe('verifyIdentity', () => {
       guestId: 'g1',
       tenantId: 't1',
     });
-  });
-
-  it('matches against stored guest documents too', async () => {
-    mockReservation.findUnique.mockResolvedValue(reservationRecord());
-
-    const result = await verifyIdentity({
-      confirmationNumber: 'RSV-1001',
-      lastName: 'Lovelace',
-      documentNumber: 'D999',
-    });
-
-    expect(result.verified).toBe(true);
   });
 });
 
