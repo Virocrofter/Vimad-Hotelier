@@ -356,7 +356,7 @@ describe('updateReservation', () => {
       totalAmount: 300,
       balance: 200,
     });
-    expect(mockFolio.update).toHaveBeenCalledWith({
+    expect(mockFolio.updateMany).toHaveBeenCalledWith({
       where: { reservationId: 'res1' },
       data: { balance: 200 }, // 150 × 2 nights − 100 paid
     });
