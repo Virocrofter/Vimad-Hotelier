@@ -14,7 +14,7 @@ vi.mock('../../common/prisma.js', () => ({
     property: { findFirst: vi.fn() },
     guest: { findFirst: vi.fn() },
     room: { findFirst: vi.fn() },
-    folio: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn() },
+    folio: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     reservationStay: { createMany: vi.fn() },
     auditLog: { create: vi.fn() },
     $transaction: (() => {
