@@ -341,7 +341,8 @@ describe('updateReservation', () => {
     mockReservation.findUniqueOrThrow.mockResolvedValue({
       ...existing,
       stays: [{ rate: 150 }, { rate: 150 }],
-      folio: { totalPayments: 100 },
+      // syncReservationTotals reads folios[0].totalPayments (asc-first)
+      folios: [{ totalPayments: 100 }],
     });
     mockFolio.update.mockResolvedValue({});
     mockReservation.update.mockResolvedValue(full);
