@@ -101,7 +101,13 @@ jobs:
       - name: Verify zero schema drift (drift-safe rule A.4)
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel apps/api/prisma/schema.prisma --exit-code
 
+      - name: Seed demo tenant (C-prime suites assume seeded roles/permissions)
+        run: cd apps/api && npx prisma db seed
+
       - name: Install Playwright browser for API integration tests
+        run: npx playwright install chromium
+
+      - name: Install Playwright browser (c4a ID-OCR suite renders ID images)
         run: npx playwright install chromium
 
       - name: Run API unit + integration tests (ephemeral DB, e2e excluded)
