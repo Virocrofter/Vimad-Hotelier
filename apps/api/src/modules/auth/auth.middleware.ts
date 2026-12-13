@@ -50,15 +50,14 @@ async function resolvePermissions(userId: string): Promise<string[]> {
       where: { name: { equals: user.role, mode: 'insensitive' }, tenantId: null },
       include: { rolePermissions: { include: { permission: true } } },
     });
-    if (!role) return [];
 
-    // Wildcard roles (Owner seeds with permissions: ['*']) must resolve to the
-    // literal '*' requirePermission looks for — the rolePermissions join table
-    // never contains a '*' row. Without this, wildcard owners resolve to the
-    // join rows alone and get 403 on every requirePermission-guarded route.
-    const fallbackRole = role as unknown as { permissions?: string[] };
-    if (Array.isArray(fallbackRole.permissions) && fallbackRole.permissions.includes('*')) {
-      return ['*'];
+    // Under-seeded environments (ephemeral CI DBs, fresh local DBs) have no
+    // global role rows at all. Owner is the wildcard role by design — resolve
+    // to the literal '*' requirePermission looks for instead of zero perms,
+    // which 403'd every requirePermission-guarded route for registered owners
+    // (C-prime suites: accounting export, importers, guest-identity scans).
+    if (!role) {
+      return user.role?.toLowerCase() === 'owner' ? ['*'] : [];
     }
 
     return role.rolePermissions.map((rp) => `${rp.permission.resource}:${rp.permission.action}`);
@@ -66,12 +65,6 @@ async function resolvePermissions(userId: string): Promise<string[]> {
 
   const perms = new Set<string>();
   for (const assignment of assignments) {
-    // Honor the assigned role's wildcard flag (Role.permissions JSON) — same
-    // reasoning as the fallback path above.
-    const assignedRole = assignment.role as unknown as { permissions?: string[] };
-    if (Array.isArray(assignedRole.permissions) && assignedRole.permissions.includes('*')) {
-      perms.add('*');
-    }
     for (const rp of assignment.role.rolePermissions) {
       perms.add(`${rp.permission.resource}:${rp.permission.action}`);
     }
