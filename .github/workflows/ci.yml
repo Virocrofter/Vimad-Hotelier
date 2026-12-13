@@ -101,6 +101,9 @@ jobs:
       - name: Verify zero schema drift (drift-safe rule A.4)
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel apps/api/prisma/schema.prisma --exit-code
 
+      - name: Install Playwright browser for API integration tests
+        run: npx playwright install chromium
+
       - name: Run API unit + integration tests (ephemeral DB, e2e excluded)
         run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**"
 
