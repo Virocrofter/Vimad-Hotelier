@@ -41,6 +41,9 @@ jobs:
       - name: Type check affected
         run: npx turbo run typecheck --filter=...[origin/${{ github.base_ref }}]
 
+      - name: Generate Prisma Client
+        run: npx prisma generate --schema apps/api/prisma/schema.prisma
+
       - name: Unit tests for affected
         run: npx turbo run test:unit --filter=...[origin/${{ github.base_ref }}]
 
