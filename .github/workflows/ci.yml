@@ -104,11 +104,11 @@ jobs:
       - name: Seed demo tenant (C-prime suites assume seeded roles/permissions)
         run: cd apps/api && npx prisma db seed
 
-      - name: Install Playwright browser for API integration tests
-        run: npx playwright install chromium
-
       - name: Install Playwright browser (c4a ID-OCR suite renders ID images)
         run: npx playwright install chromium
+
+      - name: Build shared package
+        run: npm run build --workspace=@unified-pms/shared
 
       - name: Run API unit + integration tests (ephemeral DB, e2e excluded)
         run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**" --maxWorkers=1 --minWorkers=1 # serial: shared-DB global-truncate design requires it; per-worker DB isolation is the proper parallel fix (M05)
