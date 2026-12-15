@@ -92,7 +92,7 @@ describe('P40 gift vouchers (D7)', () => {
         amount: 1500,
         purchaserName: 'Ada Buyer',
         purchaserEmail: `ada-${runId}@example.com`,
-        paymentRef: 'paystack-test-ref-1',
+        paymentRef: 'paystack-test-ref-1-' + runId,
       });
     expect(r.status).toBe(201);
     expect(r.body.data.code).toMatch(/^VIM-/);
