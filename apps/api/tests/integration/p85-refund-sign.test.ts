@@ -3,11 +3,11 @@
  * balance to 4940, lower totalPayments to 60, and record a +40 refund item.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { prisma as appPrisma } from '../../src/common/prisma.js';
 import { postPayment } from '../../src/modules/folios/folios.service.js';
 import { canConnectToDatabase } from '../helpers/prisma.js';
 
-const prisma: any = new PrismaClient();
+const prisma: any = appPrisma;
 const runId = Date.now().toString(36);
 const ctx: Record<string, any> = {};
 const dbAvailable = await canConnectToDatabase();
@@ -74,8 +74,4 @@ describe.runIf(dbAvailable)('P85 refund sign (D5)', () => {
     expect(items).toHaveLength(1);
     expect(Number(items[0].amount)).toBe(40);
   }, 60000);
-
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
 });

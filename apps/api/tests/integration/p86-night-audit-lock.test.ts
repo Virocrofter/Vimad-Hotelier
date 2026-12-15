@@ -3,11 +3,11 @@
  * second audit row is ever created.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { prisma as appPrisma } from '../../src/common/prisma.js';
 import { runNightAudit } from '../../src/modules/night-audit/night-audit.service.js';
 import { canConnectToDatabase } from '../helpers/prisma.js';
 
-const prisma: any = new PrismaClient();
+const prisma: any = appPrisma;
 const runId = Date.now().toString(36);
 const ctx: Record<string, any> = {};
 const dbAvailable = await canConnectToDatabase();
@@ -53,8 +53,4 @@ describe.runIf(dbAvailable)('P86 night-audit start serialization (D10)', () => {
     });
     expect(audits).toBe(1);
   }, 60000);
-
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
 });
