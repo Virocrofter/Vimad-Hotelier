@@ -11,7 +11,7 @@ export const fmtDate = (d) =>
 
 const VIP_COLORS = {
   bronze: 'bg-amber-700/15 text-amber-700',
-  silver: 'bg-slate-400/15 text-slate-500',
+  silver: 'bg-slate-400/15 text-slate-600',
   gold: 'bg-yellow-500/15 text-yellow-700',
   platinum: 'bg-violet-500/15 text-violet-700',
   diamond: 'bg-cyan-500/15 text-cyan-700',
