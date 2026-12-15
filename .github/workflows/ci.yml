@@ -111,7 +111,7 @@ jobs:
         run: npx playwright install chromium
 
       - name: Run API unit + integration tests (ephemeral DB, e2e excluded)
-        run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**"
+        run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**" --maxWorkers=1 --minWorkers=1
 
       - name: Run web tests
         run: npm run test:web
