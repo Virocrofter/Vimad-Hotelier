@@ -57,7 +57,7 @@ async function buildApp(): Promise<any> {
 async function getToken(app: any): Promise<string> {
   const res = await request(app)
     .post(API.login)
-    .send({ email: 'admin@demo.com', password: 'admin123' });
+    .send({ email: 'owner@demo.com', password: 'owner123' });
   const tok = res.body?.token ?? res.body?.data?.token ?? res.body?.accessToken;
   if (res.status === 200 && tok) return tok;
   return signToken({

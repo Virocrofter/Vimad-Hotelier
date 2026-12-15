@@ -2233,6 +2233,25 @@ async function main() {
   }
   console.log('Chain admin user seeded (chainadmin@demo.com / chainadmin123).');
 
+  // Non-2FA owner login — integration suites authenticate with this account.
+  // admin@demo.com deliberately requires 2FA for the demo flows, which pushed
+  // tests onto hand-forged token fallbacks before token typing (M02) existed.
+  const plainOwnerPasswordHash = await bcrypt.hash('owner123', 10);
+  await prisma.user.upsert({
+    where: { tenantId_email: { tenantId: tenant.id, email: 'owner@demo.com' } },
+    update: { passwordHash: plainOwnerPasswordHash },
+    create: {
+      tenantId: tenant.id,
+      email: 'owner@demo.com',
+      passwordHash: plainOwnerPasswordHash,
+      firstName: 'Demo',
+      lastName: 'Owner',
+      role: 'owner',
+      lastPropertyId: property.id,
+    },
+  });
+  console.log('Plain owner login seeded (owner@demo.com / owner123).');
+
   // ─── S&C: demo catalog + one client/event/BEO chain ───
   const venue = await prisma.venue.upsert({
     where: { tenantId_code: { tenantId: tenant.id, code: 'BALLROOM' } },
