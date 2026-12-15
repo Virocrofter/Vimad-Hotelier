@@ -12,7 +12,10 @@ export const folioCreateSchema = z.object({
 export const chargeSchema = z.object({
   type: z.enum(['room_charge', 'tax', 'service', 'incidental', 'adjustment', 'penalty']),
   description: z.string().min(1),
-  amount: z.coerce.number(),
+  amount: z.coerce
+    .number()
+    .int('amount must be integer minor units')
+    .positive('amount must be positive'),
   quantity: z.number().int().min(1).default(1),
   postedAt: z.coerce.date().optional(),
 });
@@ -20,7 +23,10 @@ export const chargeSchema = z.object({
 export const paymentSchema = z.object({
   type: z.enum(['cash', 'card', 'bank_transfer', 'check', 'voucher', 'refund']),
   description: z.string().optional(),
-  amount: z.coerce.number(),
+  amount: z.coerce
+    .number()
+    .int('amount must be integer minor units')
+    .positive('amount must be positive'),
   reference: z.string().optional(),
   processedAt: z.coerce.date().optional(),
 });
