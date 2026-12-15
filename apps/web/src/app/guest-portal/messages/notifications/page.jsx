@@ -61,7 +61,7 @@ export default function NotificationsPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    Promise.resolve().then(load);
   }, [load]);
 
   const openItem = async (n) => {

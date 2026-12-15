@@ -75,11 +75,11 @@ jobs:
           --health-retries 5
 
     env:
-      DATABASE_URL: postgresql://vimad:test-password@localhost:5432/vimad_test
+      DATABASE_URL: postgresql://vimad:test-password@localhost:5432/vimad_test?connection_limit=10&pool_timeout=30&connect_timeout=10
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-test-secret-ci-test-secret-ci-test-secret-ci
       NODE_ENV: test
-      RUN_DB_TESTS: "true"
+      RUN_DB_TESTS: 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -101,8 +101,23 @@ jobs:
       - name: Verify zero schema drift (drift-safe rule A.4)
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel apps/api/prisma/schema.prisma --exit-code
 
-      - name: Run tests
-        run: npm run test
+      - name: Seed demo tenant (C-prime suites assume seeded roles/permissions)
+        run: cd apps/api && npx prisma db seed
+
+      - name: Install Playwright browser for API integration tests
+        run: npx playwright install chromium
+
+      - name: Install Playwright browser (c4a ID-OCR suite renders ID images)
+        run: npx playwright install chromium
+
+      - name: Run API unit + integration tests (ephemeral DB, e2e excluded)
+        run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**" --maxWorkers=1 --minWorkers=1
+
+      - name: Run web tests
+        run: npm run test:web
+
+      - name: Run shared tests
+        run: npm run test:shared
 
   build:
     name: Build
@@ -192,7 +207,7 @@ jobs:
       - name: Annotate a11y violations
         if: failure()
         run: |
-          node -e "const r=require('./docs/design-system/a11y-report.json');for(const [n,p] of Object.entries(r.pages||{}))for(const v of (p.violations||[]))console.log('::error title=A11Y '+v.impact+' ['+n+']::'+v.id+' — '+v.help+' ('+v.nodes+' nodes) '+(v.targets||[]).slice(0,2).join(' | '))"
+          node -e "const r=require('./docs/design-system/a11y-report.json');for(const [n,p] of Object.entries(r.pages||{}))for(const v of (p.violations||[])){for(const t of (v.targets||[]))console.log('::error title=A11Y '+v.impact+' ['+n+'] '+v.id+'::'+String(t).slice(0,220));for(const h of (v.html||[]))console.log('::error title=A11Y '+v.impact+' ['+n+'] '+v.id+'::'+String(h).slice(0,220))}"
 
       - name: Surface a11y violations
         if: always()

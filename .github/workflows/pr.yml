@@ -8,6 +8,12 @@ jobs:
   pr-check:
     name: PR Validation
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://vimad:test-placeholder@localhost:5432/unused
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: pr-checks-secret-pr-checks-secret-32
+      NODE_ENV: test
+      RATE_LIMIT_ENABLED: 'false'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,10 +30,19 @@ jobs:
         run: npm ci
 
       - name: Lint changed files
-        run: npx eslint --ext .ts,.tsx $(git diff --name-only --diff-filter=ACMRT origin/${{ github.base_ref }}...HEAD | grep -E '\\.(ts|tsx)$' || echo 'src/')
+        run: |
+          files=$(git diff --name-only --diff-filter=ACMRT origin/${{ github.base_ref }}...HEAD | grep -E '^apps/web/.*\.[jt]sx?$' || true)
+          if [ -n "$files" ]; then
+            cd apps/web && npx eslint $(echo "$files" | sed 's|^apps/web/||')
+          else
+            echo "no web files changed"
+          fi
 
       - name: Type check affected
         run: npx turbo run typecheck --filter=...[origin/${{ github.base_ref }}]
+
+      - name: Generate Prisma Client
+        run: npx prisma generate --schema apps/api/prisma/schema.prisma
 
       - name: Unit tests for affected
         run: npx turbo run test:unit --filter=...[origin/${{ github.base_ref }}]

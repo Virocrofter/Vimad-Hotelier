@@ -5,7 +5,8 @@ import bcrypt from 'bcryptjs';
 // ─── Mock prisma before importing the service ───
 vi.mock('../../common/prisma.js', () => ({
   prisma: {
-    tenant: { findUnique: vi.fn(), create: vi.fn() },
+    tenant: { findUnique: vi.fn(), create: vi.fn(), findFirst: vi.fn() },
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
     user: { findUnique: vi.fn(), update: vi.fn() },
     role: { findFirst: vi.fn() },
     roleAssignment: { create: vi.fn() },
@@ -33,6 +34,7 @@ import {
 const mockTenant = prisma.tenant as unknown as {
   findUnique: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
+  findFirst: ReturnType<typeof vi.fn>;
 };
 const mockUser = prisma.user as unknown as { findUnique: ReturnType<typeof vi.fn> };
 const mockRole = prisma.role as unknown as { findFirst: ReturnType<typeof vi.fn> };
@@ -150,6 +152,8 @@ describe('login', () => {
     mockTenant.findUnique.mockResolvedValue({ id: 'tenant-1' });
     mockUser.findUnique.mockResolvedValue(fakeUser());
     mockRefreshToken.create.mockResolvedValue({ id: 'rt1' });
+    // P67: enforced tenants — the require2fa probe must resolve.
+    mockTenant.findFirst.mockResolvedValue({ require2fa: false });
 
     const result = await login(input);
     const payload = verifyToken(result.token);

@@ -190,7 +190,7 @@ export function UnsettledDepartures({ data, currency, loading }) {
           <CalendarX className="h-4 w-4 text-warning" />
           <h3 className="text-sm font-semibold text-text-primary">Un-settled Departures</h3>
           {!loading && data && data.count > 0 && (
-            <span className="rounded-full bg-warning/25 px-2 py-0.5 text-[11px] font-semibold text-warning">
+            <span className="rounded-full bg-warning/25 px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-soft-fg)]">
               {data.count}
             </span>
           )}
@@ -214,7 +214,7 @@ export function UnsettledDepartures({ data, currency, loading }) {
         </p>
       ) : (
         <>
-          <p className="mb-2 rounded-lg bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+          <p className="mb-2 rounded-lg bg-warning/10 px-3 py-2 text-xs font-medium text-[var(--warning-soft-fg)]">
             {formatCurrency(data.totalBalance, currency)} outstanding across {data.count}{' '}
             {data.count === 1 ? 'departure' : 'departures'}
           </p>

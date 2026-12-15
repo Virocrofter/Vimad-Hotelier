@@ -62,13 +62,19 @@ describe('createFolio', () => {
     });
   });
 
-  it('rejects a duplicate folio for the same reservation', async () => {
+  it('allows additional folios for the same reservation (master = first-created, P24)', async () => {
     mockReservation.findFirst.mockResolvedValue({ id: 'r1' });
-    mockFolio.findUnique.mockResolvedValue({ id: 'f1' });
-    await expect(createFolio('t1', { reservationId: 'r1', type: 'guest' })).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'CONFLICT',
-    });
+    mockFolio.findFirst.mockResolvedValue({ id: 'f1', createdAt: new Date('2026-01-01') });
+    mockFolio.create.mockResolvedValue(openFolio({ id: 'f2', totalCharges: 0, balance: 0 }));
+
+    const folio = await createFolio('t1', { reservationId: 'r1', type: 'guest' });
+
+    expect(mockFolio.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ tenantId: 't1', reservationId: 'r1', balance: 0 }),
+      })
+    );
+    expect((folio as { id?: string }).id).toBe('f2');
   });
 
   it('creates a zeroed folio for a valid reservation', async () => {

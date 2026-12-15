@@ -1,8 +1,55 @@
 /* apps/api/src/modules/admin/admin.service.test.ts */
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../../common/prisma.js', () => ({
-  prisma: {
+vi.mock('../../common/prisma.js', () => {
+  const CATALOG_ROWS = [
+    {
+      code: 'starter',
+      label: 'Starter',
+      bandMinZar: 0,
+      bandMaxZar: null,
+      monthlyZar: 199,
+      perRoomZar: 0,
+      includedRooms: 1000,
+      includedFeatures: {},
+      overageRates: {},
+      usageLimits: { apiCalls: 100000, storageGb: 10, sms: 1000, includedProperties: 10 },
+      isActive: true,
+      sortOrder: 1,
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      code: 'professional',
+      label: 'Professional',
+      bandMinZar: 0,
+      bandMaxZar: null,
+      monthlyZar: 499,
+      perRoomZar: 0,
+      includedRooms: 1000,
+      includedFeatures: {},
+      overageRates: {},
+      usageLimits: { apiCalls: 100000, storageGb: 10, sms: 1000, includedProperties: 10 },
+      isActive: true,
+      sortOrder: 2,
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      code: 'enterprise',
+      label: 'Enterprise',
+      bandMinZar: 0,
+      bandMaxZar: null,
+      monthlyZar: 999,
+      perRoomZar: 0,
+      includedRooms: 1000,
+      includedFeatures: {},
+      overageRates: {},
+      usageLimits: { apiCalls: 100000, storageGb: 10, sms: 1000, includedProperties: 10 },
+      isActive: true,
+      sortOrder: 3,
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  const prisma: any = {
     tenant: {
       count: vi.fn(),
       groupBy: vi.fn(),
@@ -10,10 +57,7 @@ vi.mock('../../common/prisma.js', () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
     },
-    user: {
-      count: vi.fn(),
-      findMany: vi.fn(),
-    },
+    user: { count: vi.fn(), findMany: vi.fn() },
     invoice: {
       findMany: vi.fn(),
       aggregate: vi.fn(),
@@ -24,24 +68,32 @@ vi.mock('../../common/prisma.js', () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-    auditLog: {
-      findMany: vi.fn(),
-      count: vi.fn(),
-      groupBy: vi.fn(),
-    },
-    supportCase: {
-      findMany: vi.fn(),
-      count: vi.fn(),
-    },
-    usageRecord: {
-      aggregate: vi.fn(),
-      groupBy: vi.fn(),
-    },
-    room: {
-      count: vi.fn(),
-    },
+    auditLog: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
+    supportCase: { findMany: vi.fn(), count: vi.fn() },
+    usageRecord: { aggregate: vi.fn(), groupBy: vi.fn() },
+    room: { count: vi.fn(), groupBy: vi.fn() },
+    property: { count: vi.fn() },
+    contract: { findFirst: vi.fn() },
+    contractEvent: { findFirst: vi.fn() },
     $queryRaw: vi.fn(),
-  },
+    // plan catalog SELECTs return CATALOG_ROWS; the SARS invoice-number
+    // sequence INSERT...RETURNING returns seq 1; anything else returns [].
+    $queryRawUnsafe: vi.fn((sql: string) => {
+      const q = String(sql);
+      if (q.includes('saas_invoice_seq')) return Promise.resolve([{ seq: 1 }]);
+      return Promise.resolve(CATALOG_ROWS);
+    }),
+    $executeRawUnsafe: vi.fn().mockResolvedValue({ count: 0 }),
+  };
+  // The SARS builder runs inside prisma.$transaction(cb) — pass the mocked
+  // client through as the tx handle so per-test wiring reaches the service.
+  prisma.$transaction = vi.fn((cb: any) => cb(prisma));
+  return { prisma };
+});
+
+vi.mock('./internal-admin.service.js', () => ({
+  resolveAdminAccess: vi.fn(),
+  platformAdminEmails: vi.fn(() => []),
 }));
 
 vi.mock('../../common/logger.js', () => ({
@@ -75,9 +127,11 @@ import {
   getAdminCreditNotes,
   applyAdminCreditNote,
   getAdminDunning,
+  triggerAdminDunning,
   deleteAdminInvoice,
 } from './admin.service.js';
 import { requireAdminRole } from './admin.middleware.js';
+import { resolveAdminAccess, platformAdminEmails } from './internal-admin.service.js';
 
 const mockTenant = prisma.tenant as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockUser = prisma.user as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -88,8 +142,13 @@ const mockTenantList = prisma.tenant as unknown as Record<string, ReturnType<typ
 const mockUsage = prisma.usageRecord as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockRoom = prisma.room as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockRedis = getRedisClient as unknown as ReturnType<typeof vi.fn>;
+const mockResolveAccess = resolveAdminAccess as unknown as ReturnType<typeof vi.fn>;
+const mockPlatformEmails = platformAdminEmails as unknown as ReturnType<typeof vi.fn>;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockRoom.groupBy.mockResolvedValue([]);
+});
 
 describe('getAdminKpis', () => {
   it('returns KPIs with real database counts', async () => {
@@ -359,39 +418,37 @@ describe('A3 admin tenants', () => {
 });
 
 describe('B0 platform-admin guard', () => {
-  const ORIG = process.env.PLATFORM_ADMIN_EMAILS;
-  afterEach(() => {
-    if (ORIG === undefined) delete process.env.PLATFORM_ADMIN_EMAILS;
-    else process.env.PLATFORM_ADMIN_EMAILS = ORIG;
-  });
   const mkRes = () => ({ status: vi.fn(), json: vi.fn() }) as any;
   const mkReq = (email: string, role = 'owner') => ({ auth: { user: { email, role } } }) as any;
-  const run = (req: any, res: any) => {
+  const run = async (req: any, res: any) => {
     const next = vi.fn();
-    requireAdminRole(req, res, next);
+    await requireAdminRole(req, res, next);
     return next;
   };
 
-  it('fail-closed: unset PLATFORM_ADMIN_EMAILS denies everyone with 503-class error', () => {
-    delete process.env.PLATFORM_ADMIN_EMAILS;
-    const next = run(mkReq('owner@demov2.test'), mkRes());
+  it('fail-closed: empty env list and no internal admin denies with 503-class error', async () => {
+    mockResolveAccess.mockResolvedValue(null);
+    mockPlatformEmails.mockReturnValue([]);
+    const next = await run(mkReq('owner@demov2.test'), mkRes());
     expect(next).toHaveBeenCalledTimes(1);
-    const err = next.mock.calls[0][0];
-    expect(String(err?.message ?? '')).toContain('not configured');
+    expect(String(next.mock.calls[0][0]?.message ?? '')).toContain('not configured');
   });
 
-  it('denies a tenant owner whose email is not designated', () => {
-    process.env.PLATFORM_ADMIN_EMAILS = 'vin@example.com';
-    const next = run(mkReq('owner@somehotel.co.za'), mkRes());
+  it('denies a tenant owner whose email is not designated', async () => {
+    mockResolveAccess.mockResolvedValue(null);
+    mockPlatformEmails.mockReturnValue(['vin@example.com']);
+    const next = await run(mkReq('owner@somehotel.co.za'), mkRes());
     expect(next).toHaveBeenCalledTimes(1);
     expect(String(next.mock.calls[0][0]?.message ?? '')).toContain('Platform admin only');
   });
 
-  it('passes a designated platform admin regardless of tenant role', () => {
-    process.env.PLATFORM_ADMIN_EMAILS = 'vin@example.com, ops@example.com';
-    const next = run(mkReq('OPS@example.com', 'staff'), mkRes());
+  it('passes a designated platform admin and attaches the identity', async () => {
+    mockResolveAccess.mockResolvedValue({ id: 'ia1', email: 'ops@example.com', role: 'FOUNDER' });
+    const req = mkReq('OPS@example.com', 'staff');
+    const next = await run(req, mkRes());
     expect(next).toHaveBeenCalledTimes(1);
     expect(next.mock.calls[0][0]).toBeUndefined();
+    expect((req as any).internalAdmin.role).toBe('FOUNDER');
   });
 });
 
@@ -477,7 +534,7 @@ describe('B3 derived subscriptions', () => {
       data: { plan: 'professional' },
     });
     await expect(updateAdminSubscription('t1', { plan: 'platinum' })).rejects.toThrow(
-      'unknown plan'
+      'unknown or inactive plan'
     );
 
     const cancelled = await cancelAdminSubscription('t1', { immediately: true });
@@ -505,10 +562,12 @@ describe('B2 generate idempotency', () => {
     expect(mockInvoice.create).not.toHaveBeenCalled();
   });
 
-  it('creates once with reconciled total = planFee, usage itemised at 0', async () => {
+  it('creates once via the SARS builder: base line ex-VAT, usage recorded', async () => {
     mockTenantList.findUnique.mockResolvedValue({ id: 't1', plan: 'professional' });
     mockInvoice.findFirst.mockResolvedValue(null);
-    mockUsage.groupBy.mockResolvedValue([{ metric: 'sms', _sum: { quantity: 1200 } }]);
+    mockUsage.groupBy.mockResolvedValue([{ metric: 'sms_sent', _sum: { quantity: 1200 } }]);
+    mockRoom.count.mockResolvedValue(6);
+    (prisma.property.count as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(1);
     mockInvoice.create.mockImplementation(({ data }: any) =>
       Promise.resolve({ id: 'inv-new', ...data })
     );
@@ -518,15 +577,16 @@ describe('B2 generate idempotency', () => {
       periodStart: '2026-10-01',
       periodEnd: '2026-10-31',
     });
+
     expect(Number(inv.totalAmount)).toBe(499);
     expect(Number(inv.baseAmount)).toBe(499);
     expect(inv.status).toBe('sent');
-    expect(inv.items.lines[0]).toMatchObject({ type: 'base', amount: 499 });
-    expect(inv.items.lines[1]).toMatchObject({
-      type: 'usage',
-      description: 'usage: sms × 1200',
-      amount: 0,
-    });
+    expect(inv.items.sars.number).toBe('INV-' + new Date().getFullYear() + '-000001');
+    expect(inv.items.sars.lines[0]).toMatchObject({ kind: 'base', amountEx: 499 });
+    expect(inv.items.sars.totalEx).toBe(499);
+    expect(inv.items.usage.smsSent).toBe(1200);
+    // overage rate card is 0 in the fixture catalog -> no usage lines pushed
+    expect(inv.items.sars.lines).toHaveLength(1);
     expect(new Date(inv.dueDate).getTime()).toBe(new Date('2026-10-31').getTime() + 14 * 86400_000);
   });
 
@@ -602,7 +662,13 @@ describe('B4 credit notes + dunning', () => {
     mockInvoice.findMany.mockResolvedValue([overdue]);
     const queue = await getAdminDunning();
     expect(queue).toHaveLength(1);
-    expect(queue[0]).toMatchObject({ invoiceId: 'inv-d1', attempt: 1, status: 'sent' });
+    // Derived queue: nothing dispatched yet -> attempt 0, pending. The daily
+    // job (or a manual trigger) moves it to sent.
+    expect(queue[0]).toMatchObject({ invoiceId: 'inv-d1', attempt: 0, status: 'pending' });
+
+    mockInvoice.findUnique.mockResolvedValue(overdue);
+    const nudge = await triggerAdminDunning('inv-d1');
+    expect(nudge).toMatchObject({ invoiceId: 'inv-d1', attempt: 1, status: 'sent' });
 
     mockInvoice.findUnique.mockResolvedValue({ id: 'inv-p1', status: 'paid' });
     await expect(deleteAdminInvoice('inv-p1')).rejects.toThrow('only draft or cancelled');

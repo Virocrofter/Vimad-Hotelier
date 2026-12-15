@@ -48,6 +48,7 @@ for (const [path, name] of PAGES) {
       help: v.help,
       nodes: v.nodes.length,
       targets: v.nodes.map((n) => n.target.join(' ')),
+      html: v.nodes.map((n) => n.html),
     })),
     counts,
   };

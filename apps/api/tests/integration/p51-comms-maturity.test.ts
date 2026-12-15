@@ -162,10 +162,12 @@ describe('P51 comms maturity (9.3)', () => {
       const th = await prisma.chatThread.findFirst({ where: { id: tid } });
       expect(th.unreadForGuest).toBeGreaterThanOrEqual(1);
     }
-    const confirmedThread = await prisma.chatThread.findFirst({
-      where: { reservationId: ctx.resC.id },
+    // resC has a closed thread from setup; the pin is that the broadcast did
+    // NOT post an announcement into it (confirmed stays are excluded)
+    const confirmedMsgs = await prisma.chatMessage.findMany({
+      where: { thread: { reservationId: ctx.resC.id }, type: 'announcement' },
     });
-    expect(confirmedThread).toBeNull();
+    expect(confirmedMsgs.length).toBe(0);
     console.log('P51 S3 OK — broadcast fan-out exact');
   }, 60000);
 

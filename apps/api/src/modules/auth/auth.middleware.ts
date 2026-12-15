@@ -50,15 +50,27 @@ async function resolvePermissions(userId: string): Promise<string[]> {
       where: { name: { equals: user.role, mode: 'insensitive' }, tenantId: null },
       include: { rolePermissions: { include: { permission: true } } },
     });
-    if (!role) return [];
 
-    return role.rolePermissions.map((rp) => `${rp.permission.resource}:${rp.permission.action}`);
+    // Under-seeded environments (ephemeral CI DBs, fresh local DBs) have no
+    // global role rows at all. Owner is the wildcard role by design — resolve
+    // to the literal '*' requirePermission looks for instead of zero perms,
+    // which 403'd every requirePermission-guarded route for registered owners
+    // (C-prime suites: accounting export, importers, guest-identity scans).
+    if (!role) {
+      return user.role?.toLowerCase() === 'owner' ? ['*'] : [];
+    }
+
+    return role.rolePermissions.map((rp) =>
+      rp.permission.resource === '*' ? '*' : `${rp.permission.resource}:${rp.permission.action}`
+    );
   }
 
   const perms = new Set<string>();
   for (const assignment of assignments) {
     for (const rp of assignment.role.rolePermissions) {
-      perms.add(`${rp.permission.resource}:${rp.permission.action}`);
+      perms.add(
+        rp.permission.resource === '*' ? '*' : `${rp.permission.resource}:${rp.permission.action}`
+      );
     }
   }
   return [...perms];

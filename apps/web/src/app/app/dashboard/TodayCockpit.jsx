@@ -220,7 +220,7 @@ function WorklistColumn({ title, icon: Icon, items, busyId, actionError, onActio
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-text-secondary">
                   {r.eta && <span>ETA {r.eta}</span>}
                   {typeof r.balance === 'number' && r.balance > 0 && (
-                    <span className="rounded-full bg-warning/10 px-1.5 py-0.5 font-medium text-warning">
+                    <span className="rounded-full bg-warning/10 px-1.5 py-0.5 font-medium text-[var(--warning-soft-fg)]">
                       balance {r.balance}
                     </span>
                   )}

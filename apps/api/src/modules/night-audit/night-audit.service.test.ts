@@ -21,6 +21,7 @@ vi.mock('../../common/prisma.js', () => ({
     ratePlan: { findMany: vi.fn() },
     user: { findMany: vi.fn() },
     auditLog: { create: vi.fn() },
+    task: { findMany: vi.fn(), updateMany: vi.fn() },
   },
 }));
 
@@ -56,6 +57,7 @@ const mockAuditSchedule = prisma.nightAuditSchedule as unknown as Record<
   string,
   ReturnType<typeof vi.fn>
 >;
+const mockTask = prisma.task as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
 const auditInput = nightAuditSchema.parse({
   propertyId: 'p1',
@@ -78,18 +80,30 @@ function wireHappyPath() {
   // autoPostRoomCharges: one active stay with a folio, one without
   mockStay.findMany.mockResolvedValue([
     {
-      date: new Date('2026-09-04'),
+      id: 'stay1',
+      date: new Date('2026-10-15T00:00:00.000Z'),
       rate: 120,
-      roomId: 'r1',
-      room: { id: 'r1' },
-      reservation: { folio: { id: 'f1' } },
+      reservation: {
+        id: 'r1',
+        tenantId: 't1',
+        propertyId: 'p1',
+        status: 'checked_in',
+        folios: [{ id: 'f1' }],
+      },
+      room: { id: 'room1', number: '101' },
     },
     {
-      date: new Date('2026-09-04'),
-      rate: 90,
-      roomId: 'r2',
-      room: { id: 'r2' },
-      reservation: { folio: null }, // no folio → skipped
+      id: 'stay2',
+      date: new Date('2026-10-15T00:00:00.000Z'),
+      rate: 200,
+      reservation: {
+        id: 'r2',
+        tenantId: 't1',
+        propertyId: 'p1',
+        status: 'checked_in',
+        folios: [],
+      },
+      room: { id: 'room2', number: '102' },
     },
   ]);
   mockFolioItem.findFirst.mockResolvedValue(null); // no duplicate charge
@@ -140,6 +154,9 @@ function wireHappyPath() {
 
   // loadRatesForNewDate
   mockRatePlan.findMany.mockResolvedValue([]);
+
+  // resolveNightAuditTasks: no stale "business date not rolled" tasks
+  mockTask.findMany.mockResolvedValue([]);
 
   // sendAuditCompletionNotification
   mockUser.findMany.mockResolvedValue([]);

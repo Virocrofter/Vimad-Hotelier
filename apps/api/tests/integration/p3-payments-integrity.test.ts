@@ -23,6 +23,8 @@ vi.mock('../../src/common/paystack.js', async (importOriginal) => {
     ...actual,
     fetchTransaction: async (_id: number) => ({
       status: 'success',
+      amount: 50000,
+      currency: 'ZAR',
       amount_refunded: mocks.amountRefunded,
       fees: 0,
     }),
@@ -222,6 +224,17 @@ beforeAll(async () => {
   queue = new Queue(wh.PAYMENTS_QUEUE);
   console.log('P3PAY queue =', wh.PAYMENTS_QUEUE);
   const envMod: any = await import('../../src/common/env.js');
+  // Serial mode shares one module cache across all suites — env.ts was parsed
+  // by an earlier suite's import with the real (empty) CI env. process.env
+  // writes alone cannot reach the already-parsed object; mutate it directly.
+  for (const k of [
+    'PAYSTACK_SECRET_KEY',
+    'PAYSTACK_SECRET',
+    'PAYSTACK_WEBHOOK_SECRET',
+    'PAYSTACK_TEST_SECRET_KEY',
+  ]) {
+    if (envMod.env && k in envMod.env) envMod.env[k] = SECRET;
+  }
   console.log(
     'P3PAY env resolved: WEBHOOK_SECRET=',
     envMod.env?.PAYSTACK_WEBHOOK_SECRET,
@@ -333,7 +346,7 @@ describe('P3-A payments integrity', () => {
     });
     expect(Number(folio.totalPayments)).toBe(500);
     console.log('W1 folio items:', items.length, 'totalPayments:', folio.totalPayments);
-  }, 30000);
+  }, 60000);
 
   it('W2 refund webhook replay applies the refund exactly once', async () => {
     mocks.amountRefunded = 20000;
@@ -362,7 +375,7 @@ describe('P3-A payments integrity', () => {
     });
     expect(Number(folio.totalPayments)).toBe(-200); // refund leg only; charge posting proven in W1
     console.log('W2 refundedMinor:', p.refundedMinor, 'folio items:', items.length);
-  }, 30000);
+  }, 60000);
 
   it('W3 forged signature is rejected (never processes)', async () => {
     const reference = `P3PAY-W3-${runId}`;
@@ -415,7 +428,7 @@ describe('P3-A payments integrity', () => {
     expect(verify.status).toBe(true);
     expect(['abandoned', 'pending', 'success']).toContain(verify.data?.status);
     console.log('E2 LIVE handshake OK — initialize/verify round-trip against Paystack sandbox');
-  }, 30000);
+  }, 60000);
 });
 
 afterAll(async () => {

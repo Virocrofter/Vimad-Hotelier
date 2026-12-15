@@ -37,10 +37,13 @@ commsRouter.get('/chat/inbox', requirePermission('ticket', 'read'), async (req, 
     const where =
       status === 'unread'
         ? { tenantId: TENANT(req), unreadForStaff: { gt: 0 } }
-        : {
-            tenantId: TENANT(req),
-            ...(status === 'all' || status === 'focused' ? {} : { status }),
-          };
+        : status === 'focused'
+          ? // 9.3: focused = open threads only (overdue-first rides the sla field client-side)
+            { tenantId: TENANT(req), status: 'open' }
+          : {
+              tenantId: TENANT(req),
+              ...(status === 'all' ? {} : { status }),
+            };
     const threads = await prisma.chatThread.findMany({
       where,
       orderBy: { lastMessageAt: 'desc' },

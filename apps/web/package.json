@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "tokens:build": "node design-tokens/sd.config.mjs",
+    "tokens:build": "node design-tokens/sd.config.mjs && prettier --write src/styles/generated/themes.css src/styles/generated/tokens.ts",
     "lint:tokens": "stylelint \"src/index.css\" \"src/styles/**/*.css\"",
     "a11y": "node ../../scripts/a11y-scan.mjs",
     "vrt": "playwright test -c ../../scripts/playwright.vrt.config.ts",

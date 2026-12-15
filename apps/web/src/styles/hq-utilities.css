@@ -158,6 +158,6 @@
   padding: 2px 8px;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--hq-lime) 16%, transparent);
-  color: var(--hq-lime);
+  color: color-mix(in srgb, var(--hq-lime) 55%, var(--foreground));
   font-variant-numeric: tabular-nums;
 }
