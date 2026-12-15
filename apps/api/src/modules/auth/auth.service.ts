@@ -274,11 +274,21 @@ export async function login(input: LoginInput) {
 }
 
 export function signToken(payload: TokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign({ ...payload, typ: 'access' as const, aud: 'api' }, JWT_SECRET, {
+    expiresIn: JWT_EXPIRES_IN,
+    algorithm: 'HS256',
+  });
 }
 
 export function verifyToken(token: string): TokenPayload {
-  return jwt.verify(token, JWT_SECRET) as TokenPayload;
+  const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload & {
+    typ?: string;
+    aud?: string;
+  };
+  if (decoded.typ !== 'access' || decoded.aud !== 'api') {
+    throw new AppError(401, 'Invalid token type', 'UNAUTHORIZED');
+  }
+  return decoded;
 }
 
 /* ─── REFRESH TOKEN: DB-persisted with revocation support ─── */
