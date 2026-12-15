@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { signToken } from '../../src/modules/auth/auth.service.js';
 import { PrismaClient } from '@prisma/client';
 
 // ═══════════════════════════════ CONFIG ═══════════════════════════════
@@ -59,11 +60,12 @@ async function getToken(app: any): Promise<string> {
     .send({ email: 'admin@demo.com', password: 'admin123' });
   const tok = res.body?.token ?? res.body?.data?.token ?? res.body?.accessToken;
   if (res.status === 200 && tok) return tok;
-  return jwt.sign(
-    { userId: ctx.userId, tenantId: ctx.tenantId, role: 'Owner', email: 'admin@demo.com' },
-    JWT_SECRET,
-    { expiresIn: '2h' }
-  );
+  return signToken({
+    userId: ctx.userId,
+    tenantId: ctx.tenantId,
+    role: 'Owner',
+    email: 'admin@demo.com',
+  });
 }
 
 beforeAll(async () => {

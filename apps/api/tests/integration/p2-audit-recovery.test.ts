@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { signToken } from '../../src/modules/auth/auth.service.js';
 import { PrismaClient } from '@prisma/client';
 
 // P2-B — Audit-trail live smokes (0.3) + offline recovery gate (A6)
@@ -97,8 +98,11 @@ beforeAll(async () => {
     data: { tenantId: t.id, firstName: 'P2', lastName: 'Guest' },
   });
   ctx.guestId = g.id;
-  ctx.token = jwt.sign({ userId: owner.id, tenantId: t.id, role: 'owner' }, JWT_SECRET, {
-    expiresIn: '2h',
+  ctx.token = signToken({
+    userId: owner.id,
+    tenantId: t.id,
+    email: owner.email,
+    role: 'owner',
   });
 }, 120_000);
 
