@@ -64,13 +64,8 @@ export async function scanId(
   retentionDays = 90
 ): Promise<IdScanResult> {
   const worker = await createWorker('eng');
-  let text = '';
-  try {
-    const result = await worker.recognize(image as any);
-    text = result.data.text ?? '';
-  } finally {
-    await worker.terminate();
-  }
+  const result = await worker.recognize(image as any).finally(() => worker.terminate());
+  const text = result.data.text ?? '';
 
   const idNumber = text.match(ID_RE)?.[1] ?? null;
   const dateOfBirth = mrzDateOfBirth(text) ?? printedDateOfBirth(text);

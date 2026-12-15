@@ -84,7 +84,7 @@ guestPayRouter.post(
     const input = initializeSchema.parse(req.body ?? {});
 
     let amountMinor: number;
-    let folioId: string | null = null;
+    let folioId: string | null;
     let type: 'balance_charge' | 'deposit' = 'balance_charge';
     let paymentRequestId: string | null = null;
 

@@ -6,7 +6,7 @@
  * scheduling or push failures never break the request path. */
 import { logger } from '../../common/logger.js';
 
-const timers = new Map<string, NodeJS.Timeout>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function debounceMs(): number {
   const n = Number(process.env.ARI_AUTOSYNC_DEBOUNCE_MS ?? 30_000);

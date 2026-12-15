@@ -1,5 +1,5 @@
 /* apps/api/src/modules/admin/admin.service.test.ts */
-import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
+import { _afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../common/prisma.js', () => {
   const CATALOG_ROWS = [

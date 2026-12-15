@@ -196,7 +196,7 @@ async function executeRun(runId: string) {
       return prisma.automationRun.findUnique({ where: { id: run.id } });
     } else {
       const actionType = String(cfg.type ?? 'log');
-      let detail = '';
+      let detail: string;
       if (actionType === 'create_task') {
         const propertyId = String(cfg.propertyId ?? '');
         if (!propertyId)

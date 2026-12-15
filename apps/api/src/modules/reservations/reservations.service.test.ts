@@ -71,8 +71,6 @@ import {
 } from './reservations.service.js';
 
 const mockReservation = prisma.reservation as unknown as Record<string, ReturnType<typeof vi.fn>>;
-const mockProperty = prisma.property as unknown as Record<string, ReturnType<typeof vi.fn>>;
-const mockGuest = prisma.guest as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockFolio = prisma.folio as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockStayCreateMany = prisma.reservationStay.createMany as ReturnType<typeof vi.fn>;
 const mockTransaction = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
