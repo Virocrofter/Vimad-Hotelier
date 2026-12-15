@@ -128,7 +128,13 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  if (ctx.tenantId) await prisma.tenant.delete({ where: { id: ctx.tenantId } }); // cascades
+  if (ctx.tenantId) {
+    // cascades — append-only audit_logs forbids tenant hard-delete; cleanup is
+    // best-effort (CI DBs are ephemeral)
+    await prisma.tenant.delete({ where: { id: ctx.tenantId } }).catch((e) => {
+      console.warn('p1 cleanup skipped:', (e as Error).message);
+    });
+  }
   await prisma.$disconnect();
 });
 
