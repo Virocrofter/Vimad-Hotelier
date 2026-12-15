@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { signToken } from '../../src/modules/auth/auth.service.js';
 import { PrismaClient } from '@prisma/client';
 
 // P2-C — Report export live verification (0.2)
@@ -82,8 +83,11 @@ beforeAll(async () => {
   const ownerRole = await prisma.role.findFirst({ where: { name: 'Owner', tenantId: null } });
   if (ownerRole)
     await prisma.roleAssignment.create({ data: { userId: owner.id, roleId: ownerRole.id } });
-  ctx.token = jwt.sign({ userId: owner.id, tenantId: t.id, role: 'owner' }, JWT_SECRET, {
-    expiresIn: '2h',
+  ctx.token = signToken({
+    userId: owner.id,
+    tenantId: t.id,
+    email: owner.email,
+    role: 'owner',
   });
 
   ctx.names = [];
