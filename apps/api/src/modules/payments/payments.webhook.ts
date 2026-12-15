@@ -93,7 +93,7 @@ paymentsWebhookRouter.post('/', async (req: Request, res: Response) => {
   // forever. Resends dedupe on (provider, providerEventId); an unprocessed
   // duplicate falls through to a safe re-enqueue (handlers re-check state).
   if (providerEventId) {
-    let existing: { state: string } | null = null;
+    let existing: { state: string } | null;
     try {
       const payloadHash = crypto
         .createHash('sha256')

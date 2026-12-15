@@ -242,18 +242,15 @@ export async function createBooking(
     throw new AppError(400, 'guestId or guest is required', 'VALIDATION_ERROR');
   }
 
-  let plan = null;
-  if (body.ratePlanId) {
-    plan = await prisma.ratePlan.findFirst({
-      where: { id: body.ratePlanId, propertyId: property.id, status: 'active' },
-    });
-    if (!plan) throw new AppError(404, 'Rate plan not found', 'NOT_FOUND');
-  } else {
-    plan = await prisma.ratePlan.findFirst({
-      where: { roomTypeId: room.roomTypeId, status: 'active' },
-      orderBy: { baseRate: 'asc' },
-    });
-  }
+  const plan = body.ratePlanId
+    ? await prisma.ratePlan.findFirst({
+        where: { id: body.ratePlanId, propertyId: property.id, status: 'active' },
+      })
+    : await prisma.ratePlan.findFirst({
+        where: { roomTypeId: room.roomTypeId, status: 'active' },
+        orderBy: { baseRate: 'asc' },
+      });
+  if (body.ratePlanId && !plan) throw new AppError(404, 'Rate plan not found', 'NOT_FOUND');
   const rate = plan ? Number(plan.baseRate) : 0;
   const total = r2(rate * nights);
   const dayList: Date[] = [];

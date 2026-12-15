@@ -81,7 +81,7 @@ export function rfmScore(s: GuestStats, now = new Date()): Rfm {
   const recencyDays = s.lastStayAt
     ? Math.floor((now.getTime() - s.lastStayAt.getTime()) / 86400_000)
     : null;
-  let score: Rfm['score'] = 0;
+  let score: Rfm['score'];
   if (s.stays === 0) score = 0;
   else if (recencyDays !== null && recencyDays <= 90) score = 5;
   else if (recencyDays !== null && recencyDays <= 180) score = 4;

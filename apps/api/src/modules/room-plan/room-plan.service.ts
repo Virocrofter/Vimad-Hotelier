@@ -196,7 +196,7 @@ export async function getRoomPlan({ tenantId, propertyId, from, to }: RoomPlanQu
       : Promise.resolve([] as { id: string; c: bigint }[]),
   ]);
 
-  let blocks: BlockRow[] = [];
+  let blocks: BlockRow[];
   try {
     blocks = await prisma.$queryRaw<BlockRow[]>`
       SELECT id, "roomId", "roomTypeId", type, status, reason,

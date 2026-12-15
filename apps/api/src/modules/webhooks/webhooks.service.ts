@@ -176,7 +176,7 @@ export async function attemptDelivery(deliveryId: string): Promise<void> {
   const signature = signPayload(endpoint.secret, timestamp, body);
   const started = Date.now();
   let statusCode: number | null = null;
-  let ok = false;
+  let ok: boolean;
   try {
     const res = await fetch(endpoint.url, {
       method: 'POST',
@@ -236,7 +236,7 @@ export async function sweepWebhookRetries(): Promise<number> {
   return due.length;
 }
 
-let sweepTimer: NodeJS.Timeout | null = null;
+let sweepTimer: ReturnType<typeof setInterval> | null = null;
 export function startWebhooksCadence(): void {
   if (sweepTimer) return;
   sweepTimer = setInterval(() => {

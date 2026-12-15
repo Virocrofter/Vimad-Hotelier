@@ -39,7 +39,7 @@ guestPortalRefreshRouter.post(
         });
       }
 
-      const { iat, exp, ...claims } = decoded;
+      const { iat: _iat, exp: _exp, ...claims } = decoded;
       const fresh = jwt.sign(claims, env.JWT_SECRET, { expiresIn: TWELVE_HOURS_SEC });
 
       return res.json({ data: { token: fresh, expiresInSeconds: TWELVE_HOURS_SEC } });

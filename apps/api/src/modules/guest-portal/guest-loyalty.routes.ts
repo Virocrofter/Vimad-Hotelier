@@ -55,11 +55,10 @@ async function tiersFor(tenantId: string): Promise<TierDef[]> {
 function tierProgress(balance: number, tiers: TierDef[]) {
   const sorted = [...tiers].sort((a, b) => a.minPoints - b.minPoints);
   let current = sorted[0] ?? { name: 'Member', minPoints: 0 };
-  let next: TierDef | null = null;
   for (const t of sorted) {
     if (balance >= t.minPoints) current = t;
   }
-  next = sorted.find((t) => t.minPoints > balance) ?? null;
+  const next = sorted.find((t) => t.minPoints > balance) ?? null;
   return {
     current,
     next,

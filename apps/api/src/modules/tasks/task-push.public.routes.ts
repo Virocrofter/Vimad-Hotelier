@@ -139,7 +139,7 @@ tasksPublicRouter.post('/:token/:action', async (req: Request, res: Response): P
   }
 
   const active = task.status === 'open' || task.status === 'in_progress';
-  let message = '';
+  let message: string;
 
   if (active && action === 'start' && task.status === 'open') {
     await prisma.task.update({

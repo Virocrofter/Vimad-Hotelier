@@ -95,11 +95,14 @@ function hasPgBin(bin: string): boolean {
 function pg(
   bin: string,
   args: string[],
-  envExtra: NodeJS.ProcessEnv = {},
+  envExtra: Record<string, string | undefined> = {},
   io: { stdin?: number; stdout?: number } = {}
 ) {
   const c = dbCreds();
-  const env = { ...process.env, PGPASSWORD: c.pass, ...envExtra } as NodeJS.ProcessEnv;
+  const env = { ...process.env, PGPASSWORD: c.pass, ...envExtra } as Record<
+    string,
+    string | undefined
+  >;
   const stdio: StdioOptions = [io.stdin ?? 'ignore', io.stdout ?? 'pipe', 'pipe'];
   let child;
   if (hasPgBin(bin)) {
@@ -331,7 +334,7 @@ async function executeBackup(opts: BackupOpts & { id?: string }): Promise<string
           bk(msg);
           // Keep the local file (do not unlink) so the backup is not lost;
           // the outer catch records status=failed with this message.
-          throw new Error(msg);
+          throw new Error(msg, { cause: e });
         }
         destination = `s3://${process.env.BACKUP_S3_BUCKET}/${key}`;
         await unlink(gzPath).catch(() => {});
@@ -576,7 +579,7 @@ async function verifyBackup(
     const msg = e instanceof Error ? e.message : String(e);
     await run`UPDATE "backup_runs" SET "restoreTestedAt"=${now()}, "restoreTestedStatus"='failed', "restoreTestedLog"=${msg} WHERE "id"=${backupId}`;
     await run`UPDATE "dr_restore_jobs" SET "status"='failed', "error"=${msg}, "finishedAt"=${now()}, "durationMs"=${Date.now() - t0} WHERE "id"=${jobId}`;
-    throw e;
+    throw new Error(msg, { cause: e });
   }
 }
 

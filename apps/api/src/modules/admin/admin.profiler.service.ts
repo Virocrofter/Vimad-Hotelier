@@ -206,7 +206,7 @@ export async function getEndpoints() {
         .sort((x, y) => x - y);
       const q = (p: number) => {
         const t = p * a.count;
-        let c = 0;
+        let c: number;
         for (const le of les) {
           c = num(a.buckets[String(le)]);
           if (c >= t) return le;
