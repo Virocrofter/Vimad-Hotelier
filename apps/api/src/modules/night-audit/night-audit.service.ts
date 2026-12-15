@@ -367,7 +367,7 @@ export async function runNightAudit(
   // (double no-show fees, double date roll). The xact lock makes the second
   // request wait for the first's transaction, after which it sees the row.
   const lockKey = `${tenantId}:${input.propertyId}:${input.auditDate.toISOString().slice(0, 10)}`;
-  const audit = await prisma.$transaction(async (tx) => {
+  const { audit, created } = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
     const existing = await tx.nightAudit.findFirst({
       where: {
@@ -378,8 +378,8 @@ export async function runNightAudit(
     });
     // completed / in_progress rows are returned so the caller 409s below;
     // failed rows stay for history and a fresh attempt row is created.
-    if (existing && existing.status !== 'failed') return existing;
-    return tx.nightAudit.create({
+    if (existing && existing.status !== 'failed') return { audit: existing, created: false };
+    const audit = await tx.nightAudit.create({
       data: {
         tenantId,
         propertyId: input.propertyId,
@@ -397,12 +397,13 @@ export async function runNightAudit(
         },
       },
     });
+    return { audit, created: true };
   });
 
-  if (audit.status === 'completed') {
-    throw new AppError(409, 'Night audit already completed for this date', 'CONFLICT');
-  }
-  if (audit.status === 'in_progress') {
+  if (!created) {
+    if (audit.status === 'completed') {
+      throw new AppError(409, 'Night audit already completed for this date', 'CONFLICT');
+    }
     // Pre-existing in_progress row: another request created it while we waited
     // on the lock. Re-running steps here would double-post no-show fees and
     // roll the business date twice — refuse.

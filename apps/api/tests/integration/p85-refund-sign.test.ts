@@ -51,18 +51,16 @@ describe.runIf(dbAvailable)('P85 refund sign (D5)', () => {
   }, 90000);
 
   it('S1: refund posts a positive reversal and moves totals the right way', async () => {
-    await postPayment(ctx.tenantId, ctx.userId, {
-      folioId: ctx.folioId,
+    await postPayment(ctx.tenantId, ctx.folioId, {
+      type: 'cash',
       amount: 100,
-      type: 'payment',
-      method: 'cash',
+      description: 'P85 payment',
       reference: 'P85-PAY-1',
     });
-    await postPayment(ctx.tenantId, ctx.userId, {
-      folioId: ctx.folioId,
-      amount: 40,
+    await postPayment(ctx.tenantId, ctx.folioId, {
       type: 'refund',
-      method: 'cash',
+      amount: 40,
+      description: 'P85 refund',
       reference: 'P85-REF-1',
     });
     const folio = await prisma.folio.findUnique({ where: { id: ctx.folioId } });

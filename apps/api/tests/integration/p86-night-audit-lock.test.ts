@@ -44,6 +44,12 @@ describe.runIf(dbAvailable)('P86 night-audit start serialization (D10)', () => {
     ]);
     const settled = [a, b].filter((r) => r.status === 'fulfilled');
     const rejected = [a, b].filter((r) => r.status === 'rejected');
+    if (rejected.length > 0) {
+      console.log(
+        'P86 rejection reasons:',
+        rejected.map((r) => String((r as PromiseRejectedResult).reason))
+      );
+    }
     expect(settled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     const reason: any = (rejected[0] as PromiseRejectedResult).reason;
