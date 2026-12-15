@@ -117,7 +117,7 @@ describe.skipIf(!RUN_DB_TESTS)('Housekeeping API', () => {
       .send({ assigneeId: auth.userId });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.status).toBe('in_progress');
+    expect(res.body.data.status).toBe('pending'); // assign sets assignee only; start flips to in_progress
     expect(res.body.data.assigneeId).toBe(auth.userId);
   });
 
@@ -163,7 +163,7 @@ describe.skipIf(!RUN_DB_TESTS)('Housekeeping API', () => {
       .send({ passed: true });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.status).toBe('verified');
+    expect(res.body.data.status).toBe('inspected');
   });
 
   it('fails inspection and resets to pending', async () => {

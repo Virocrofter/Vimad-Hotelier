@@ -75,6 +75,11 @@ function fakeFetch(handler: (url: string, init: any) => any) {
 beforeAll(async () => {
   const mod: any = await import('../helpers/server.js');
   app = mod.buildTestApp?.() ?? mod.app;
+  // paystackFetch throws 503 before any fetch stub runs when no key is set —
+  // provide one (the stubbed global.fetch intercepts every real call)
+  process.env.PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY || 'sk-test-p77';
+  const { env } = await import('../../src/common/env.js');
+  (env as any).PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
   const agent = await mod.registerTestAgent(app);
   ctx.tenantId = agent.tenantId;
   ctx.prop = await prisma.property.create({

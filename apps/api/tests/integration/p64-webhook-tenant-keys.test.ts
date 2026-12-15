@@ -40,6 +40,12 @@ beforeAll(async () => {
   };
   ctx.ownerToken = await mkUser('owner');
   ctx.staffToken = await mkUser('staff');
+  // Platform-fallback webhooks are verified against the parsed env object —
+  // keep it and process.env in lockstep for the fallback signature tests
+  process.env.PAYSTACK_SECRET_KEY =
+    process.env.PAYSTACK_SECRET_KEY || 'platform-secret-test-123456';
+  const { env } = await import('../../src/common/env.js');
+  (env as any).PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
   ctx.owner = () => ({ Authorization: 'Bearer ' + ctx.ownerToken });
   ctx.staff = () => ({ Authorization: 'Bearer ' + ctx.staffToken });
   console.log('P64 seeded');

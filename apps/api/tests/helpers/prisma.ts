@@ -60,7 +60,13 @@ export async function truncateAllTables(): Promise<void> {
  */
 export async function ensureGlobalRbac(): Promise<void> {
   const existing = await prisma.role.findFirst({ where: { name: 'Owner', tenantId: null } });
-  if (existing) return;
+  if (existing) {
+    // Roles exist (seeded) — still reconcile Staff: environments that skip the
+    // RBAC seed self-heal below, and the baseline must cover property reads
+    // (p59 chain arrivals) as well as tickets (p55/p57).
+    await reconcileStaffBaseline();
+    return;
+  }
   const wildcard = await prisma.permission.upsert({
     where: { resource_action: { resource: '*', action: '*' } },
     update: {},
@@ -87,16 +93,7 @@ export async function ensureGlobalRbac(): Promise<void> {
       tenantId: null,
     },
   });
-  const staffPerms = [
-    'ticket:read',
-    'ticket:update',
-    'task:read',
-    'task:update',
-    'housekeeping:read',
-    'guest:read',
-    'folio:read',
-    'reservation:view',
-  ];
+  const staffPerms = STAFF_BASELINE;
   for (const key of staffPerms) {
     const [resource, action] = key.split(':');
     const perm = await prisma.permission.upsert({
@@ -105,6 +102,38 @@ export async function ensureGlobalRbac(): Promise<void> {
       create: { resource, action, description: key, category: 'test-baseline' },
     });
     await prisma.rolePermission.create({ data: { roleId: staff.id, permissionId: perm.id } });
+  }
+}
+
+const STAFF_BASELINE = [
+  'property:read', // chains scope + shared arrivals (p59)
+  'ticket:read',
+  'ticket:update',
+  'ticket:manage', // fnb tables create (p55)
+  'task:read',
+  'task:update',
+  'housekeeping:read',
+  'guest:read',
+  'folio:read',
+  'reservation:view',
+];
+
+/** Upsert the Staff baseline permission rows onto the global Staff role. */
+async function reconcileStaffBaseline(): Promise<void> {
+  const staff = await prisma.role.findFirst({ where: { name: 'Staff', tenantId: null } });
+  if (!staff) return;
+  for (const key of STAFF_BASELINE) {
+    const [resource, action] = key.split(':');
+    const perm = await prisma.permission.upsert({
+      where: { resource_action: { resource, action } },
+      update: {},
+      create: { resource, action, description: key, category: 'test-baseline' },
+    });
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: staff.id, permissionId: perm.id } },
+      update: {},
+      create: { roleId: staff.id, permissionId: perm.id },
+    });
   }
 }
 

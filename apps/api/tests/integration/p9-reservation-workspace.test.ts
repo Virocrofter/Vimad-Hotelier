@@ -115,7 +115,7 @@ describe('P9 reservation workspace', () => {
         },
       })
       .catch(async () => {
-        const folio = await prisma.folio.findUnique({ where: { reservationId: reservation.id } });
+        const folio = await prisma.folio.findFirst({ where: { reservationId: reservation.id } });
         await prisma.folioItem.create({
           data: { folioId: folio.id, type: 'room_charge', description: 'Room', amount: 1000 },
         });
