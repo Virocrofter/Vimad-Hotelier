@@ -23,6 +23,8 @@ vi.mock('../../src/common/paystack.js', async (importOriginal) => {
     ...actual,
     fetchTransaction: async (_id: number) => ({
       status: 'success',
+      amount: 50000,
+      currency: 'ZAR',
       amount_refunded: mocks.amountRefunded,
       fees: 0,
     }),
