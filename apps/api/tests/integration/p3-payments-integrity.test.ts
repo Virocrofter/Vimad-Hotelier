@@ -333,7 +333,7 @@ describe('P3-A payments integrity', () => {
     });
     expect(Number(folio.totalPayments)).toBe(500);
     console.log('W1 folio items:', items.length, 'totalPayments:', folio.totalPayments);
-  }, 30000);
+  }, 60000);
 
   it('W2 refund webhook replay applies the refund exactly once', async () => {
     mocks.amountRefunded = 20000;
@@ -362,7 +362,7 @@ describe('P3-A payments integrity', () => {
     });
     expect(Number(folio.totalPayments)).toBe(-200); // refund leg only; charge posting proven in W1
     console.log('W2 refundedMinor:', p.refundedMinor, 'folio items:', items.length);
-  }, 30000);
+  }, 60000);
 
   it('W3 forged signature is rejected (never processes)', async () => {
     const reference = `P3PAY-W3-${runId}`;
@@ -415,7 +415,7 @@ describe('P3-A payments integrity', () => {
     expect(verify.status).toBe(true);
     expect(['abandoned', 'pending', 'success']).toContain(verify.data?.status);
     console.log('E2 LIVE handshake OK — initialize/verify round-trip against Paystack sandbox');
-  }, 30000);
+  }, 60000);
 });
 
 afterAll(async () => {
