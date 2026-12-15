@@ -60,13 +60,17 @@ async function resolvePermissions(userId: string): Promise<string[]> {
       return user.role?.toLowerCase() === 'owner' ? ['*'] : [];
     }
 
-    return role.rolePermissions.map((rp) => `${rp.permission.resource}:${rp.permission.action}`);
+    return role.rolePermissions.map((rp) =>
+      rp.permission.resource === '*' ? '*' : `${rp.permission.resource}:${rp.permission.action}`
+    );
   }
 
   const perms = new Set<string>();
   for (const assignment of assignments) {
     for (const rp of assignment.role.rolePermissions) {
-      perms.add(`${rp.permission.resource}:${rp.permission.action}`);
+      perms.add(
+        rp.permission.resource === '*' ? '*' : `${rp.permission.resource}:${rp.permission.action}`
+      );
     }
   }
   return [...perms];

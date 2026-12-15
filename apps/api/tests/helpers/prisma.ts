@@ -29,14 +29,24 @@ export function pushTestSchema(): void {
   });
 }
 
-/** Truncates every table in the public schema. */
+/**
+ * Truncates every table in the public schema EXCEPT the global RBAC matrix
+ * (roles / permissions / role_permissions). The matrix is global (tenantId
+ * null), expensive to rebuild, and must survive between suites so seeded
+ * roles keep resolving — wiping it gave every non-owner user zero perms and
+ * 403'd every requirePermission-guarded route (p55 venue tables et al).
+ * role_assignments are NOT preserved: they reference users and cascade-empty
+ * when users truncate; tests re-create their own assignments.
+ */
 export async function truncateAllTables(): Promise<void> {
   const tables = await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
     `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`
   );
-  if (tables.length === 0) return;
+  const KEEP = new Set(['role', 'permission', 'rolepermission']);
+  const targets = tables.filter((t) => !KEEP.has(t.tablename.toLowerCase().replace(/_/g, '')));
+  if (targets.length === 0) return;
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`
+    `TRUNCATE TABLE ${targets.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`
   );
 }
 
