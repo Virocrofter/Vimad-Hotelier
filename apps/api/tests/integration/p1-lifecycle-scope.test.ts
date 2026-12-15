@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { signToken } from '../../src/modules/auth/auth.service.js';
 import { PrismaClient } from '@prisma/client';
 
 // ═══════════════════════════════ CONFIG ═══════════════════════════════
@@ -134,8 +135,11 @@ beforeAll(async () => {
   const ownerRole = await prisma.role.findFirst({ where: { name: 'Owner', tenantId: null } });
   if (ownerRole)
     await prisma.roleAssignment.create({ data: { userId: owner.id, roleId: ownerRole.id } });
-  ctx.tokenA = jwt.sign({ userId: owner.id, tenantId: tA.id, role: 'owner' }, JWT_SECRET, {
-    expiresIn: '2h',
+  ctx.tokenA = signToken({
+    userId: owner.id,
+    tenantId: tA.id,
+    email: owner.email,
+    role: 'owner',
   });
 
   // Property-scoped Staff user (assigned to propA1 only) for D2/D4
@@ -154,8 +158,11 @@ beforeAll(async () => {
     await prisma.roleAssignment.create({
       data: { userId: scoped.id, roleId: staffRole.id, propertyId: p1.id },
     });
-  ctx.tokenScoped = jwt.sign({ userId: scoped.id, tenantId: tA.id, role: 'staff' }, JWT_SECRET, {
-    expiresIn: '2h',
+  ctx.tokenScoped = signToken({
+    userId: scoped.id,
+    tenantId: tA.id,
+    email: scoped.email,
+    role: 'staff',
   });
 
   // A user we will disable mid-test (D5)
@@ -169,8 +176,11 @@ beforeAll(async () => {
     },
   });
   ctx.disabledUserId = du.id;
-  ctx.tokenDisabled = jwt.sign({ userId: du.id, tenantId: tA.id, role: 'staff' }, JWT_SECRET, {
-    expiresIn: '2h',
+  ctx.tokenDisabled = signToken({
+    userId: du.id,
+    tenantId: tA.id,
+    email: du.email,
+    role: 'staff',
   });
 
   const g = await prisma.guest.create({

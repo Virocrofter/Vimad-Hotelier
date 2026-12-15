@@ -200,9 +200,9 @@ export async function login(input: LoginInput) {
   });
   if (tenantEnforce?.require2fa && !user.totpEnabled) {
     const setupToken = jwt.sign(
-      { userId: user.id, tenantId: user.tenantId, twoFactorSetup: true },
+      { userId: user.id, tenantId: user.tenantId, twoFactorSetup: true, typ: '2fa_setup' },
       JWT_SECRET,
-      { expiresIn: '10m' }
+      { expiresIn: '10m', algorithm: 'HS256' }
     );
     return { twoFactorSetupRequired: true, pendingToken: setupToken };
   }
@@ -211,9 +211,9 @@ export async function login(input: LoginInput) {
   // session; POST /auth/login/2fa completes the second factor.
   if (user.totpEnabled && user.totpSecret) {
     const pendingToken = jwt.sign(
-      { userId: user.id, tenantId: user.tenantId, twoFactorPending: true },
+      { userId: user.id, tenantId: user.tenantId, twoFactorPending: true, typ: '2fa_pending' },
       JWT_SECRET,
-      { expiresIn: '5m' }
+      { expiresIn: '5m', algorithm: 'HS256' }
     );
     return { twoFactorRequired: true, pendingToken };
   }
@@ -234,9 +234,10 @@ export async function login(input: LoginInput) {
         tenantId: user.tenantId,
         twoFactorPending: true,
         internalAdmin: true,
+        typ: '2fa_pending',
       },
       JWT_SECRET,
-      { expiresIn: '5m' }
+      { expiresIn: '5m', algorithm: 'HS256' }
     );
     return { twoFactorRequired: true, pendingToken };
   }
@@ -274,11 +275,21 @@ export async function login(input: LoginInput) {
 }
 
 export function signToken(payload: TokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign({ ...payload, typ: 'access' as const, aud: 'api' }, JWT_SECRET, {
+    expiresIn: JWT_EXPIRES_IN,
+    algorithm: 'HS256',
+  });
 }
 
 export function verifyToken(token: string): TokenPayload {
-  return jwt.verify(token, JWT_SECRET) as TokenPayload;
+  const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload & {
+    typ?: string;
+    aud?: string;
+  };
+  if (decoded.typ !== 'access' || decoded.aud !== 'api') {
+    throw new AppError(401, 'Invalid token type', 'UNAUTHORIZED');
+  }
+  return decoded;
 }
 
 /* ─── REFRESH TOKEN: DB-persisted with revocation support ─── */
@@ -559,17 +570,23 @@ export async function disableTotp(userId: string, code: string) {
  * session. The code is the actual second factor; the pending token carries a
  * 5-minute window (reuse within it still requires a fresh valid code). */
 export async function verifyTotpLogin(pendingToken: string, code: string) {
-  let payload: { userId?: string; twoFactorPending?: boolean; internalAdmin?: boolean };
+  let payload: {
+    userId?: string;
+    twoFactorPending?: boolean;
+    internalAdmin?: boolean;
+    typ?: string;
+  };
   try {
-    payload = jwt.verify(pendingToken, JWT_SECRET) as {
+    payload = jwt.verify(pendingToken, JWT_SECRET, { algorithms: ['HS256'] }) as {
       userId?: string;
       twoFactorPending?: boolean;
       internalAdmin?: boolean;
+      typ?: string;
     };
   } catch {
     throw new AppError(401, 'Pending session expired — log in again', 'UNAUTHORIZED');
   }
-  if (!payload.twoFactorPending || !payload.userId) {
+  if (!payload.twoFactorPending || !payload.userId || payload.typ !== '2fa_pending') {
     throw new AppError(401, 'Invalid pending session', 'UNAUTHORIZED');
   }
   const user = await prisma.user.findUnique({ where: { id: payload.userId } });
