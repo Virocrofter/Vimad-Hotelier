@@ -207,7 +207,7 @@ jobs:
       - name: Annotate a11y violations
         if: failure()
         run: |
-          node -e "const r=require('./docs/design-system/a11y-report.json');for(const [n,p] of Object.entries(r.pages||{}))for(const v of (p.violations||[]))for(const t of (v.targets||[]))console.log('::error title=A11Y '+v.impact+' ['+n+'] '+v.id+'::'+String(t).slice(0,220))"
+          node -e "const r=require('./docs/design-system/a11y-report.json');for(const [n,p] of Object.entries(r.pages||{}))for(const v of (p.violations||[]))for(const t of (v.targets||[]))console.log('::error title=A11Y '+v.impact+' ['+n+'] '+v.id+'::'+String(t).slice(0,220));for(const h of (v.html||[]))console.log('::error title=A11Y '+v.impact+' ['+n+'] '+v.id+'::'+String(h).slice(0,220))"
 
       - name: Surface a11y violations
         if: always()
