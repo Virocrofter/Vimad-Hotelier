@@ -217,9 +217,23 @@ export async function reverseCharge(
   if (charge.type === 'adjustment') {
     throw new AppError(409, 'Cannot reverse an adjustment', 'CONFLICT');
   }
+  if (folio.status !== 'open') {
+    throw new AppError(409, 'Cannot reverse charges on a closed folio', 'CONFLICT');
+  }
 
-  const [reversal] = await prisma.$transaction([
-    prisma.folioItem.create({
+  // D6: serialize reversals per charge — exactly-once. Without the lock, two
+  // concurrent reversals both pass the check and each decrement totals
+  // (double-void). The waiter rolls back and 409s after the creator commits.
+  const lockKey = `folio-reversal:${folioId}:${chargeId}`;
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+    const already = await tx.folioItem.findFirst({
+      where: { folioId, rebateOfId: chargeId },
+    });
+    if (already) {
+      throw new AppError(409, 'Charge already reversed', 'CONFLICT');
+    }
+    const reversal = await tx.folioItem.create({
       data: {
         consumedAt: new Date(), // P33: consumed_at stamped at posting
         folioId,
@@ -230,17 +244,16 @@ export async function reverseCharge(
         postedAt: new Date(),
         rebateOfId: chargeId, // P33: corrections are rebates, linked to the immutable original
       },
-    }),
-    prisma.folio.update({
+    });
+    await tx.folio.update({
       where: { id: folioId },
       data: {
         totalCharges: { decrement: charge.amount },
         balance: { decrement: charge.amount },
       },
-    }),
-  ]);
-
-  return reversal;
+    });
+    return reversal;
+  });
 }
 
 export async function postPayment(
