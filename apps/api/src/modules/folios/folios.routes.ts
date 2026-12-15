@@ -505,7 +505,8 @@ foliosRouter.post(
         !body.reservationId ||
         !body.description ||
         !Number(body.amount) ||
-        Number(body.amount) <= 0
+        Number(body.amount) <= 0 ||
+        !Number.isInteger(Number(body.amount))
       ) {
         return res.status(400).json({
           error: {
