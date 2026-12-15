@@ -158,7 +158,7 @@ describe.skipIf(!RUN_DB_TESTS)('Reservations API', () => {
     const del = await request(app)
       .delete(`/v1/reservations/${created.body.data.id}`)
       .set('Authorization', `Bearer ${auth.token}`);
-    expect(del.status).toBe(200);
+    expect(del.status).toBe(204); // delete is 204 No Content
 
     const get = await request(app)
       .get(`/v1/reservations/${created.body.data.id}`)
