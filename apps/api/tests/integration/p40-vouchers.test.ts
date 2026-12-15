@@ -80,6 +80,26 @@ beforeAll(async () => {
     },
   });
   ctx.tenantId = agent.tenantId;
+  await prisma.payment.create({
+    data: {
+      tenantId: agent.tenantId,
+      reference: 'paystack-test-ref-1',
+      status: 'success',
+      amountMinor: 150000,
+      currency: 'ZAR',
+      method: 'card',
+    } as any,
+  });
+  await prisma.payment.create({
+    data: {
+      tenantId: agent.tenantId,
+      reference: 'paystack-test-ref-2',
+      status: 'success',
+      amountMinor: 50000,
+      currency: 'ZAR',
+      method: 'card',
+    } as any,
+  });
   console.log('P40 seeded');
 }, 90000);
 
@@ -150,7 +170,12 @@ describe('P40 gift vouchers (D7)', () => {
     const s = await request(app)
       .post('/v1/vouchers/sell')
       .set(ctx.admin())
-      .send({ amount: 500, purchaserName: 'Bob', purchaserEmail: `bob-${runId}@example.com` });
+      .send({
+        amount: 500,
+        purchaserName: 'Bob',
+        purchaserEmail: `bob-${runId}@example.com`,
+        paymentRef: 'paystack-test-ref-2',
+      });
     const rf = await request(app)
       .post(`/v1/vouchers/${s.body.data.id}/refund`)
       .set(ctx.admin())
