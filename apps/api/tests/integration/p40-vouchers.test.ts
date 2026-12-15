@@ -87,7 +87,10 @@ beforeAll(async () => {
       status: 'success',
       amountMinor: 150000,
       currency: 'ZAR',
-      method: 'card',
+      type: 'card',
+      idempotencyKey: 'p40-seed-1',
+      idempotencyFingerprint: 'fp40-1',
+      createdById: agent.userId,
     } as any,
   });
   await prisma.payment.create({
@@ -97,7 +100,10 @@ beforeAll(async () => {
       status: 'success',
       amountMinor: 50000,
       currency: 'ZAR',
-      method: 'card',
+      type: 'card',
+      idempotencyKey: 'p40-seed-2',
+      idempotencyFingerprint: 'fp40-2',
+      createdById: agent.userId,
     } as any,
   });
   console.log('P40 seeded');
@@ -112,7 +118,7 @@ describe('P40 gift vouchers (D7)', () => {
         amount: 1500,
         purchaserName: 'Ada Buyer',
         purchaserEmail: `ada-${runId}@example.com`,
-        paymentRef: 'paystack-test-ref-1-' + runId,
+        paymentRef: 'paystack-test-ref-1',
       });
     expect(r.status).toBe(201);
     expect(r.body.data.code).toMatch(/^VIM-/);

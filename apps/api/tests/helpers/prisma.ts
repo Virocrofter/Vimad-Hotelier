@@ -48,6 +48,64 @@ export async function truncateAllTables(): Promise<void> {
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE ${targets.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`
   );
+  await ensureGlobalRbac();
+}
+
+/**
+ * Self-heal the global RBAC skeleton after truncates. Fresh CI DBs (or a seed
+ * step that silently under-delivers) would otherwise leave every non-owner
+ * user with zero permissions and 403 every guarded route (p55/p57 et al).
+ * Canonical matrix lives in prisma/seed.ts — this is a minimal test baseline.
+ * Idempotent: no-ops when the global Owner role already exists.
+ */
+export async function ensureGlobalRbac(): Promise<void> {
+  const existing = await prisma.role.findFirst({ where: { name: 'Owner', tenantId: null } });
+  if (existing) return;
+  const wildcard = await prisma.permission.upsert({
+    where: { resource_action: { resource: '*', action: '*' } },
+    update: {},
+    create: { resource: '*', action: '*', description: 'Wildcard', category: 'system' },
+  });
+  const owner = await prisma.role.create({
+    data: {
+      name: 'Owner',
+      description: 'Property owner (test baseline)',
+      type: 'system',
+      isDefault: false,
+      isLocked: true,
+      tenantId: null,
+    },
+  });
+  await prisma.rolePermission.create({ data: { roleId: owner.id, permissionId: wildcard.id } });
+  const staff = await prisma.role.create({
+    data: {
+      name: 'Staff',
+      description: 'Front of house (test baseline)',
+      type: 'system',
+      isDefault: true,
+      isLocked: true,
+      tenantId: null,
+    },
+  });
+  const staffPerms = [
+    'ticket:read',
+    'ticket:update',
+    'task:read',
+    'task:update',
+    'housekeeping:read',
+    'guest:read',
+    'folio:read',
+    'reservation:view',
+  ];
+  for (const key of staffPerms) {
+    const [resource, action] = key.split(':');
+    const perm = await prisma.permission.upsert({
+      where: { resource_action: { resource, action } },
+      update: {},
+      create: { resource, action, description: key, category: 'test-baseline' },
+    });
+    await prisma.rolePermission.create({ data: { roleId: staff.id, permissionId: perm.id } });
+  }
 }
 
 /**
