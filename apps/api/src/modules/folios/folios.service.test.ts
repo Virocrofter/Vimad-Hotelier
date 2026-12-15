@@ -14,7 +14,7 @@ vi.mock('../../common/prisma.js', () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-    folioItem: { create: vi.fn() },
+    folioItem: { create: vi.fn(), findFirst: vi.fn() },
   },
 }));
 
@@ -47,9 +47,19 @@ function openFolio(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// Array-style $transaction([p1, p2]) → resolve all
+// Dual-mode $transaction: array style ([p1, p2] → resolve all, used by
+// postCharge/postPayment) and callback style (D6: reverseCharge runs its
+// exactly-once check inside an advisory-locked tx, reusing the shared mocks).
 function mockArrayTransaction() {
-  mockTransaction.mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+  mockTransaction.mockImplementation((input: unknown) => {
+    if (Array.isArray(input)) return Promise.all(input);
+    const tx = {
+      folio: mockFolio,
+      folioItem: mockFolioItem,
+      $executeRaw: vi.fn().mockResolvedValue(undefined),
+    };
+    return (input as (t: unknown) => Promise<unknown>)(tx);
+  });
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -129,6 +139,7 @@ describe('reverseCharge', () => {
   it('posts a negative adjustment and decrements totals', async () => {
     mockFolio.findFirst.mockResolvedValue(openFolio({ items: [charge] }));
     mockFolioItem.create.mockResolvedValue({ id: 'adj1' });
+    mockFolioItem.findFirst.mockResolvedValue(null);
     mockFolio.update.mockResolvedValue({});
     mockArrayTransaction();
 
@@ -142,6 +153,24 @@ describe('reverseCharge', () => {
       totalCharges: { decrement: 18 },
       balance: { decrement: 18 },
     });
+  });
+
+  it('409s when the charge was already reversed (D6 exactly-once)', async () => {
+    mockFolio.findFirst.mockResolvedValue(openFolio({ items: [charge] }));
+    mockFolioItem.findFirst.mockResolvedValue({ id: 'adj-existing' });
+    mockArrayTransaction();
+    await expect(reverseCharge('t1', 'f1', 'c1', 'second attempt')).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    expect(mockFolioItem.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses reversal on a closed folio', async () => {
+    mockFolio.findFirst.mockResolvedValue(openFolio({ status: 'closed', items: [charge] }));
+    await expect(reverseCharge('t1', 'f1', 'c1', 'too late')).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    expect(mockFolioItem.create).not.toHaveBeenCalled();
   });
 
   it('cannot reverse an adjustment (no double-reversal loophole)', async () => {
