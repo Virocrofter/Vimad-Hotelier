@@ -263,7 +263,7 @@ export async function postPayment(
         folioId,
         type: input.type === 'refund' ? 'refund' : 'payment',
         description: input.description ?? `${input.type} payment`,
-        amount: input.type === 'refund' ? -amount : -amount,
+        amount: input.type === 'refund' ? amount : -amount,
         quantity: 1,
         postedAt: input.processedAt ?? new Date(),
       },

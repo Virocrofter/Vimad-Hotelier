@@ -362,23 +362,24 @@ export async function runNightAudit(
     throw new AppError(404, 'Property not found', 'NOT_FOUND');
   }
 
-  const existingAudit = await prisma.nightAudit.findFirst({
-    where: {
-      tenantId,
-      propertyId: input.propertyId,
-      auditDate: input.auditDate,
-    },
-  });
-  if (existingAudit?.status === 'completed') {
-    throw new AppError(409, 'Night audit already completed for this date', 'CONFLICT');
-  }
-
-  // Use existing in_progress audit or create new
-  let audit;
-  if (existingAudit?.status === 'in_progress') {
-    audit = existingAudit;
-  } else {
-    audit = await prisma.nightAudit.create({
+  // D10: serialize concurrent starts per (tenant, property, date). Without the
+  // lock, two racing requests both find no audit and double-run every step
+  // (double no-show fees, double date roll). The xact lock makes the second
+  // request wait for the first's transaction, after which it sees the row.
+  const lockKey = `${tenantId}:${input.propertyId}:${input.auditDate.toISOString().slice(0, 10)}`;
+  const { audit, created } = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+    const existing = await tx.nightAudit.findFirst({
+      where: {
+        tenantId,
+        propertyId: input.propertyId,
+        auditDate: input.auditDate,
+      },
+    });
+    // completed / in_progress rows are returned so the caller 409s below;
+    // failed rows stay for history and a fresh attempt row is created.
+    if (existing && existing.status !== 'failed') return { audit: existing, created: false };
+    const audit = await tx.nightAudit.create({
       data: {
         tenantId,
         propertyId: input.propertyId,
@@ -396,6 +397,17 @@ export async function runNightAudit(
         },
       },
     });
+    return { audit, created: true };
+  });
+
+  if (!created) {
+    if (audit.status === 'completed') {
+      throw new AppError(409, 'Night audit already completed for this date', 'CONFLICT');
+    }
+    // Pre-existing in_progress row: another request created it while we waited
+    // on the lock. Re-running steps here would double-post no-show fees and
+    // roll the business date twice — refuse.
+    throw new AppError(409, 'Night audit already in progress for this date', 'CONFLICT');
   }
 
   const results: Record<string, unknown> = {};

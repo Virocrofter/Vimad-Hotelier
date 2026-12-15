@@ -1,8 +1,9 @@
 /* apps/api/src/modules/night-audit/night-audit.service.test.ts */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../../common/prisma.js', () => ({
-  prisma: {
+vi.mock('../../common/prisma.js', () => {
+  const prismaMock: Record<string, unknown> = {
+    $executeRaw: vi.fn().mockResolvedValue(undefined),
     nightAudit: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -22,8 +23,12 @@ vi.mock('../../common/prisma.js', () => ({
     user: { findMany: vi.fn() },
     auditLog: { create: vi.fn() },
     task: { findMany: vi.fn(), updateMany: vi.fn() },
-  },
-}));
+  };
+  // D10: runNightAudit wraps the audit start in prisma.$transaction (advisory
+  // lock) — the mock runs the callback against itself.
+  prismaMock.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prismaMock));
+  return { prisma: prismaMock };
+});
 
 // The completion notification emails admins — keep the audit hermetic.
 vi.mock('../../jobs/email.queue.js', () => ({
