@@ -12,6 +12,8 @@ import request from 'supertest';
 import { PrismaClient } from '@prisma/client';
 import crypto from 'node:crypto';
 
+const p4tx = vi.hoisted(() => ({ amount: 0 as number, currency: 'ZAR' as string }));
+
 vi.mock('../../src/common/paystack.js', async (importOriginal) => {
   const actual: any = await importOriginal();
   return {
@@ -31,7 +33,13 @@ vi.mock('../../src/common/paystack.js', async (importOriginal) => {
     verifyTransaction: async (_reference: string) =>
       ({ status: 'success', amount: 0, fees: 0, currency: 'ZAR' }) as any,
     fetchTransaction: async (_id: number) =>
-      ({ status: 'success', amount_refunded: 0, fees: 0 }) as any,
+      ({
+        status: 'success',
+        amount: p4tx.amount,
+        currency: p4tx.currency,
+        amount_refunded: 0,
+        fees: 0,
+      }) as any,
   };
 });
 
@@ -267,6 +275,8 @@ describe('P4 booking engine end-to-end', () => {
   });
 
   it('B5 deposit webhook posts to the folio exactly once (duplicate callback idempotent)', async () => {
+    p4tx.amount = ctx.depMinor;
+    p4tx.currency = 'ZAR';
     const raw = JSON.stringify(chargePayload(ctx.depRef, ctx.depMinor));
     for (let i = 0; i < 2; i++) {
       const res = await sendWebhook(raw);
