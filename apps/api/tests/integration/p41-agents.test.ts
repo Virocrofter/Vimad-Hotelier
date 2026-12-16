@@ -45,6 +45,28 @@ beforeAll(async () => {
     },
   });
   ctx.roomTypeId = rt.id;
+  await prisma.ratePlan.create({
+    data: {
+      tenantId: agent.tenantId,
+      propertyId: prop.id,
+      roomTypeId: rt.id,
+      name: 'AG Rack',
+      code: 'AGRACK' + runId.toUpperCase().slice(-4),
+      baseRate: 500,
+      status: 'active',
+    },
+  });
+  await prisma.room.create({
+    data: {
+      tenantId: agent.tenantId,
+      propertyId: prop.id,
+      roomTypeId: rt.id,
+      number: 'AG-1',
+      status: 'active',
+      serviceStatus: 'active',
+      housekeepingStatus: 'ready',
+    },
+  });
 
   ctx.agentAccount = await prisma.corporateAccount.create({
     data: {
@@ -134,6 +156,25 @@ describe('P41 travel-agent portal (D8)', () => {
     console.log('P41 S2 OK — net pricing + cutoff contract enforced');
   }, 60000);
 
+  it('S5: A1 — a tampered grossAmount in the body has no effect (server quotes)', async () => {
+    const ok = await request(app)
+      .post('/v1/agents/portal/bookings')
+      .set(ctx.agent())
+      .send({
+        guestFirstName: 'Tamper',
+        guestLastName: 'Probe',
+        guestEmail: `tamper-${runId}@example.com`,
+        roomTypeId: ctx.roomTypeId,
+        arrivalDate: iso(6),
+        departureDate: iso(8),
+        grossAmount: 999999,
+      });
+    expect(ok.status).toBe(201);
+    expect(ok.body.data.grossAmount).toBe(1000);
+    expect(ok.body.data.netAmount).toBe(800);
+    console.log('P41 S5 OK — tampered amount ignored, server quote stands');
+  }, 60000);
+
   it('S3: bookings scoped to my account', async () => {
     const otherGuest = await prisma.guest.create({
       data: { tenantId: ctx.tenantId, firstName: 'Other', lastName: 'Agency' },
@@ -156,8 +197,9 @@ describe('P41 travel-agent portal (D8)', () => {
     });
     const r = await request(app).get('/v1/agents/portal/bookings').set(ctx.agent());
     expect(r.status).toBe(200);
-    expect(r.body.data.length).toBe(1);
-    expect(r.body.data[0].id).toBe(ctx.bookingId);
+    // S2 + S5 both booked on this account — scoping means ONLY this account's rows.
+    expect(r.body.data.length).toBe(2);
+    expect(r.body.data.map((b: any) => b.id)).toContain(ctx.bookingId);
     console.log('P41 S3 OK — agent sees only their own bookings');
   }, 60000);
 

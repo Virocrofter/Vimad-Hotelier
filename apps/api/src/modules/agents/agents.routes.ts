@@ -57,7 +57,6 @@ agentsRouter.post('/portal/bookings', async (req, res, next) => {
         roomTypeId: z.string().min(1),
         arrivalDate: z.string().min(8),
         departureDate: z.string().min(8),
-        grossAmount: z.number().positive(),
       })
       .safeParse(req.body);
     if (!parsed.success)

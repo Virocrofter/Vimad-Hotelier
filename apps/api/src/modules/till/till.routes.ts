@@ -152,16 +152,28 @@ tillRouter.post(
                 reservationId: z.string().optional(),
               })
             )
-            .min(1),
+            .optional(),
+          zeroClose: z.object({ reason: z.string().min(1).max(200) }).optional(),
+        })
+        .refine((d) => (d.payments?.length ?? 0) > 0 || d.zeroClose, {
+          message: 'payments[] or zeroClose required',
         })
         .safeParse(req.body);
       if (!parsed.success) {
-        res
-          .status(400)
-          .json({ error: { code: 'VALIDATION_ERROR', message: 'payments[] required' } });
+        res.status(400).json({
+          error: { code: 'VALIDATION_ERROR', message: 'payments[] or zeroClose required' },
+        });
         return;
       }
-      const data = await closeCheck(req.tenantId, String(req.params.id), parsed.data.payments);
+      const data = await closeCheck(
+        req.tenantId,
+        String(req.params.id),
+        parsed.data.payments ?? [],
+        {
+          reason: parsed.data.zeroClose?.reason,
+          actor: (req as any).auth.user,
+        }
+      );
       res.json({
         data: {
           check: {
