@@ -1,0 +1,12 @@
+{
+  "ok": false,
+  "refund": {
+    "status": "pending",
+    "providerRefundId": 19669918,
+    "folioPostedAt": null,
+    "processedAt": null
+  },
+  "paymentRefundedMinor": 0,
+  "folioBalance": 4950,
+  "at": "2026-12-16T18:54:17.405Z"
+}

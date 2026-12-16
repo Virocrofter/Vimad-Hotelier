@@ -1,0 +1,9 @@
+{
+  "reference": "GP-1797443467241-3827312E81F1C7DB",
+  "status": "success",
+  "amount": 5000,
+  "currency": "ZAR",
+  "channel": "card",
+  "paid_at": "2026-12-16T17:52:17.000Z",
+  "gateway_response": "Successful"
+}

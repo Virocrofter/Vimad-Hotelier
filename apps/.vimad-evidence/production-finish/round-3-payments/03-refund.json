@@ -1,0 +1,26 @@
+{
+  "refundStatus": 200,
+  "refundBody": {
+    "id": "cmxqhfvyn000gs1ed6i2ypbpk",
+    "tenantId": "cmxqf3bt500007wfvxhhca0fs",
+    "paymentId": "cmxqffjzm0002a5qopwpp9ysn",
+    "reference": "REF-1797446842511-C3622808FD41204D",
+    "idempotencyKey": null,
+    "providerRefundId": 19669918,
+    "amountMinor": 5000,
+    "currency": "ZAR",
+    "reason": "Round 3 evidence refund",
+    "status": "pending",
+    "failureReason": null,
+    "requestedById": "cmxqf3bt500017wfv689tgoj6",
+    "processedAt": null,
+    "folioPostedAt": null,
+    "createdAt": "2026-12-16T18:47:22.512Z",
+    "updatedAt": "2026-12-16T18:47:23.007Z"
+  },
+  "paymentAfter": {
+    "status": "success",
+    "refundedMinor": 0
+  },
+  "folioBalanceAfterRefund": 4950
+}

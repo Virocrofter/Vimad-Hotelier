@@ -1,0 +1,88 @@
+{
+  "paymentsReadModel": [
+    {
+      "id": "cmxqffjzm0002a5qopwpp9ysn",
+      "tenantId": "cmxqf3bt500007wfvxhhca0fs",
+      "propertyId": "cmxqf3bv700018ywzgd5u00fs",
+      "reservationId": "cmxqf3bvt00098ywzmylc2pkx",
+      "guestId": "cmxqf3bvp00078ywzdlc6qhjk",
+      "folioId": "cmxqf3bvy000b8ywzbvd9x3sd",
+      "reference": "GP-1797443467241-3827312E81F1C7DB",
+      "paystackId": "6867602648",
+      "authorizationCode": null,
+      "channel": "card",
+      "cardLast4": null,
+      "cardBrand": null,
+      "amountMinor": 5000,
+      "currency": "ZAR",
+      "feeMinor": 282,
+      "refundedMinor": 0,
+      "type": "balance_charge",
+      "status": "success",
+      "idempotencyKey": "r3-mxqffjih",
+      "failureReason": null,
+      "metadata": {
+        "source": "guest_portal",
+        "authorizationUrl": "https://checkout.paystack.com/rk9tr9h9qr7ifkw",
+        "paymentRequestId": null
+      },
+      "postedToFolio": true,
+      "postedAt": "2026-12-16T18:18:54.410Z",
+      "createdById": null,
+      "createdAt": "2026-12-16T17:51:07.763Z",
+      "updatedAt": "2026-12-16T18:18:54.425Z",
+      "idempotencyFingerprint": "5f8f897a8e0c698b822cf23f095a3105fac21704af5019e50e281bd5b3d321b1",
+      "guest": {
+        "id": "cmxqf3bvp00078ywzdlc6qhjk",
+        "firstName": "Test",
+        "lastName": "Guest"
+      },
+      "reservation": {
+        "id": "cmxqf3bvt00098ywzmylc2pkx",
+        "confirmationNumber": "R3RESMXQF3BP6"
+      }
+    },
+    {
+      "id": "cmxqf3bx000077wfvwom0wri5",
+      "tenantId": "cmxqf3bt500007wfvxhhca0fs",
+      "propertyId": null,
+      "reservationId": "cmxqf3bvt00098ywzmylc2pkx",
+      "guestId": "cmxqf3bvp00078ywzdlc6qhjk",
+      "folioId": "cmxqf3bvy000b8ywzbvd9x3sd",
+      "reference": "PRQ-1797442897428-C74D926C26CB8A07",
+      "paystackId": null,
+      "authorizationCode": null,
+      "channel": "card",
+      "cardLast4": null,
+      "cardBrand": null,
+      "amountMinor": 25000,
+      "currency": "ZAR",
+      "feeMinor": 0,
+      "refundedMinor": 0,
+      "type": "deposit",
+      "status": "pending",
+      "idempotencyKey": "PRQ-1797442897428-C74D926C26CB8A07",
+      "failureReason": null,
+      "metadata": null,
+      "postedToFolio": false,
+      "postedAt": null,
+      "createdById": null,
+      "createdAt": "2026-12-16T17:41:37.429Z",
+      "updatedAt": "2026-12-16T17:41:37.429Z",
+      "idempotencyFingerprint": null,
+      "guest": {
+        "id": "cmxqf3bvp00078ywzdlc6qhjk",
+        "firstName": "Test",
+        "lastName": "Guest"
+      },
+      "reservation": {
+        "id": "cmxqf3bvt00098ywzmylc2pkx",
+        "confirmationNumber": "R3RESMXQF3BP6"
+      }
+    }
+  ],
+  "exceptionsReadModel": {
+    "generatedAt": "2026-12-16T18:47:23.088Z",
+    "items": []
+  }
+}

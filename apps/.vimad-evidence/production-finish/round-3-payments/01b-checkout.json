@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "data": {
+    "reference": "GP-1797443467241-3827312E81F1C7DB",
+    "authorizationUrl": "https://checkout.paystack.com/rk9tr9h9qr7ifkw",
+    "amountMinor": 5000,
+    "currency": "ZAR",
+    "idempotentReplay": false
+  },
+  "at": "2026-12-16T17:51:07.791Z"
+}
