@@ -111,7 +111,7 @@ jobs:
         run: npm run build --workspace=@unified-pms/shared
 
       - name: Run API unit + integration tests (ephemeral DB, e2e excluded)
-        run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**" --maxWorkers=1 --minWorkers=1 # serial: shared-DB global-truncate design requires it; per-worker DB isolation is the proper parallel fix (M05)
+        run: npm run test --workspace=apps/api -- --exclude "tests/e2e/**" --maxWorkers=4 --minWorkers=1 # per-worker isolated DBs (M05a); minWorkers explicit — vitest defaults it to cpus-1 and a bare --maxWorkers conflicts
 
       - name: Run web tests
         run: npm run test:web

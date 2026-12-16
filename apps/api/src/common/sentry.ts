@@ -3,7 +3,7 @@ import * as Sentry from '@sentry/node';
 import type { ErrorRequestHandler, Request } from 'express';
 
 const dsn = process.env.SENTRY_DSN;
-const enabled = Boolean(dsn);
+const enabled = Boolean(dsn) && process.env.NODE_ENV !== 'test';
 
 if (enabled) {
   Sentry.init({

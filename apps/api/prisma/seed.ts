@@ -452,6 +452,8 @@ const PERMISSIONS = [
   { resource: 'sc_event', action: 'read' },
   { resource: 'sc_event', action: 'update' },
   { resource: 'user', action: 'delete' },
+  { resource: 'inventory', action: 'view' },
+  { resource: 'inventory', action: 'adjust' },
 ];
 
 // ─── Role Definitions with Permission Sets ───
@@ -2174,6 +2176,36 @@ async function main() {
     }
   }
   console.log('Chain Admin role seeded.');
+
+  // ─── D1+: travel_agent global role — read-only agent access (p38 contract) ───
+  let travelAgentRole = await prisma.role.findFirst({
+    where: { name: 'travel_agent', tenantId: null },
+  });
+  if (!travelAgentRole) {
+    travelAgentRole = await prisma.role.create({
+      data: {
+        name: 'travel_agent',
+        description: 'Travel agents get read-only folio and reservation access.',
+        type: 'system',
+        isDefault: false,
+        isLocked: true,
+      },
+    });
+  }
+  for (const key of ['folio:read', 'reservation:read']) {
+    const [resource, action] = key.split(':');
+    const perm = await prisma.permission.findUnique({
+      where: { resource_action: { resource, action } },
+    });
+    if (perm) {
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: travelAgentRole.id, permissionId: perm.id } },
+        update: {},
+        create: { roleId: travelAgentRole.id, permissionId: perm.id },
+      });
+    }
+  }
+  console.log('Travel Agent role seeded.');
 
   // Demo chain: Demo Coast Group — 4 properties around Durban
   const chain = await prisma.chain.upsert({

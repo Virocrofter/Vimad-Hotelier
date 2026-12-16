@@ -4,7 +4,15 @@ import { Redis } from 'ioredis';
 import { logger } from './logger.js';
 
 // ─── Redis Connection ───
+// Per-worker Redis isolation (M05a): vitest workers each own a Postgres
+// database, and queues must follow or jobs leak across workers and post
+// against the wrong database (p3 W1 job theft). VITEST_POOL_ID is set once
+// per worker process and never re-applied — immune to the env clobbering
+// that made the process.env.REDIS_URL rewrite unreliable. Production has no
+// pool id → db 0, unchanged.
+const poolId = process.env.VITEST_POOL_ID;
 export const redisConnection = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', {
+  ...(poolId ? { db: Number(poolId) } : {}),
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
 });

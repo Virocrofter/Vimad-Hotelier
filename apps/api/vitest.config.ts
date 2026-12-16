@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    setupFiles: ['./tests/setup.ts'],
+    setupFiles: ['./tests/setup.per-worker-db.ts', './tests/setup.ts'],
     testTimeout: 60000,
     env: {
       NODE_ENV: 'test',

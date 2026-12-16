@@ -83,26 +83,26 @@ beforeAll(async () => {
   await prisma.payment.create({
     data: {
       tenantId: agent.tenantId,
-      reference: 'paystack-test-ref-1',
+      reference: `paystack-test-ref-1-${runId}`,
       status: 'success',
       amountMinor: 150000,
       currency: 'ZAR',
       type: 'card',
-      idempotencyKey: 'p40-seed-1',
-      idempotencyFingerprint: 'fp40-1',
+      idempotencyKey: `p40-seed-1-${runId}`,
+      idempotencyFingerprint: `fp40-1-${runId}`,
       createdById: agent.userId,
     } as any,
   });
   await prisma.payment.create({
     data: {
       tenantId: agent.tenantId,
-      reference: 'paystack-test-ref-2',
+      reference: `paystack-test-ref-2-${runId}`,
       status: 'success',
       amountMinor: 50000,
       currency: 'ZAR',
       type: 'card',
-      idempotencyKey: 'p40-seed-2',
-      idempotencyFingerprint: 'fp40-2',
+      idempotencyKey: `p40-seed-2-${runId}`,
+      idempotencyFingerprint: `fp40-2-${runId}`,
       createdById: agent.userId,
     } as any,
   });
@@ -118,7 +118,7 @@ describe('P40 gift vouchers (D7)', () => {
         amount: 1500,
         purchaserName: 'Ada Buyer',
         purchaserEmail: `ada-${runId}@example.com`,
-        paymentRef: 'paystack-test-ref-1',
+        paymentRef: `paystack-test-ref-1-${runId}`,
       });
     expect(r.status).toBe(201);
     expect(r.body.data.code).toMatch(/^VIM-/);
@@ -180,7 +180,7 @@ describe('P40 gift vouchers (D7)', () => {
         amount: 500,
         purchaserName: 'Bob',
         purchaserEmail: `bob-${runId}@example.com`,
-        paymentRef: 'paystack-test-ref-2',
+        paymentRef: `paystack-test-ref-2-${runId}`,
       });
     const rf = await request(app)
       .post(`/v1/vouchers/${s.body.data.id}/refund`)
