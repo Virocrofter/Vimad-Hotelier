@@ -19,12 +19,14 @@ if (poolId) {
   base.pathname = `/${workerDb}`;
   process.env.DATABASE_URL = base.toString();
 
-  // Redis logical db per worker (queues/pubsub cannot cross-talk).
-  if (process.env.REDIS_URL?.startsWith('redis')) {
-    const redis = new URL(process.env.REDIS_URL);
-    redis.pathname = `/${poolId}`;
-    process.env.REDIS_URL = redis.toString();
-  }
+  // Redis logical db per worker — unconditional default so local and CI
+  // behave identically: common/queue.ts falls back to redis://localhost:6379
+  // (db 0, shared) when REDIS_URL is unset, which is how jobs leaked across
+  // workers and got processed against the wrong database (p3 W1 theft).
+  const redisBase = process.env.REDIS_URL || 'redis://localhost:6379';
+  const redis = new URL(redisBase);
+  redis.pathname = `/${poolId}`;
+  process.env.REDIS_URL = redis.toString();
 
   const { PrismaClient } = await import('@prisma/client');
   const admin = new PrismaClient({ datasources: { db: { url: adminUrl.toString() } } });
@@ -37,4 +39,18 @@ if (poolId) {
   }
 
   execSync('npx prisma db push --skip-generate', { stdio: 'ignore' });
+
+  // Schema alone is not enough: suites resolve permissions through the global
+  // Owner role + RBAC matrix that only the seed creates. Seed when the marker
+  // role is absent (first provisioning, or a previous partial failure).
+  const worker = new PrismaClient({ datasources: { db: { url: base.toString() } } });
+  try {
+    // Marker must be something ONLY the real seed creates — the RBAC self-heal
+    // also makes an Owner role (partial perms), which poisoned the first marker.
+    const demoOwner = await worker.user.findFirst({ where: { email: 'owner@demo.com' } });
+    // FORCE_RESEED=1 re-applies an extended seed to already-provisioned worker DBs
+    if (!demoOwner || process.env.FORCE_RESEED) execSync('npx prisma db seed', { stdio: 'ignore' });
+  } finally {
+    await worker.$disconnect();
+  }
 }
