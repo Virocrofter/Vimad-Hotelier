@@ -42,13 +42,35 @@ function socketAuthMiddleware(socket: Socket, next: (err?: Error) => void): void
 }
 
 /**
+ * D3: a guest socket joins its reservation room only if the reservation
+ * exists in the socket's tenant and belongs to the claimed guest. Token
+ * claims are attacker-controllable (any JWT_SECRET holder can mint
+ * scope:guest-portal) — the database is the authority. Lazy-imports prisma
+ * to avoid the boot-time circular chain (see socket-auth.ts header).
+ */
+export async function canJoinReservationRoom(
+  tenantId: string,
+  guestId: string,
+  reservationId: string
+): Promise<boolean> {
+  const { prisma } = await import('./prisma.js');
+  const reservation = await prisma.reservation.findFirst({
+    where: { id: reservationId, tenantId, guestId },
+    select: { id: true },
+  });
+  return Boolean(reservation);
+}
+
+/**
  * Initialize the Socket.IO server on the provided HTTP server.
  * Returns the Socket.IO server instance.
  */
 export function createSocketServer(server: HttpServer): SocketIOServer {
   io = new SocketIOServer(server, {
     cors: {
-      origin: env.CORS_ORIGINS ?? env.WEB_URL ?? true,
+      // D2: no wildcard fallback in production — same-origin only unless
+      // origins are explicitly configured.
+      origin: env.CORS_ORIGINS ?? env.WEB_URL ?? (env.NODE_ENV === 'production' ? false : true),
       credentials: true,
     },
     transports: ['websocket', 'polling'],
@@ -69,7 +91,10 @@ export function createSocketServer(server: HttpServer): SocketIOServer {
     const guestReservationId = (authSocket.user as { guestReservationId?: string })
       .guestReservationId;
     if (guestReservationId) {
-      authSocket.join(`reservation:${guestReservationId}`);
+      // D3: claims alone never grant room membership — verify first.
+      void canJoinReservationRoom(tenantId, userId, guestReservationId).then((allowed) => {
+        if (allowed) authSocket.join(`reservation:${guestReservationId}`);
+      });
     }
 
     if (role === 'owner' || role === 'admin') {
