@@ -1,100 +1,162 @@
 #!/usr/bin/env python3
-"""Gate no-backend routes in apps/web/src/router.tsx with <FlagRoute>.
+"""Route registry audit (Round 2 / D24) — a real CI gate.
 
-Idempotent: routes already wrapped in FlagRoute are skipped.
-Run from the repo root:  python3 scripts/gate-routes.py
+Replaces the old gate-routes.py codemod (it rewrote router.tsx and exited 1
+in normal steady state — a codemod, not a gate). This checker statically
+audits apps/web/src/router.tsx:
+
+  1. registry  — resolves every literal route to its absolute path; no
+                 absolute path may be registered twice.
+  2. required  — release-critical routes must be present.
+  3. prod-404  — NotFoundDebug must gate its diagnostics behind
+                 import.meta.env.DEV (no internal route inventory in prod).
+  4. dev-only  — prototype/dev surfaces must register inside a devOnly([ ])
+                 span so production never exposes them (window-based check,
+                 robust to prettier line wrapping).
+
+Parser notes: a lone '{' line only opens a route object when a path literal
+follows within 3 lines at greater indent — JSX comment/expression containers
+({/* ... */}, {cond && (...)} ) never qualify. Multi-line and single-line
+route objects both resolve correctly; nested relatives (e.g. crm's
+'guests/:id') resolve against their true parent.
+
+Exits 0 only when all checks pass. --selftest runs the audit against an
+embedded violating fixture and requires every planted violation to be
+detected (regression case for the gate itself).
 """
 import re
 import sys
-from pathlib import Path
 
-ROUTER = Path('apps/web/src/router.tsx')
+ROUTER = "apps/web/src/router.tsx"
 
-# (path, flag, element_hint). Paths must match `path="..."` exactly.
-# element_hint: only wrap when the element contains this component name
-# (disambiguates duplicate paths like admin vs app "reports" / "onboarding").
-# Order matters: hinted rules run first, then un-hinted catch the remainder.
-RULES = [
-    # /admin/* — no backend in v1
-    ('analytics', 'adminAnalytics', None),
-    ('announcements', 'adminAnnouncements', None),
-    ('backups', 'adminBackups', None),
-    ('billing', 'adminBilling', None),
-    ('data-export', 'adminDataExport', None),
-    ('demo-access', 'adminDemoAccess', None),
-    ('feature-flags', 'adminFeatureFlags', None),
-    ('feedback', 'adminFeedback', None),
-    ('finances', 'adminFinances', None),
-    ('integrations', 'adminIntegrations', None),
-    ('onboarding', 'adminOnboarding', 'AdminOnboardingPage'),
-    ('profiler', 'adminProfiler', None),
-    ('quotas', 'adminQuotas', None),
-    ('regions', 'adminRegions', None),
-    ('reports', 'adminReports', 'AdminReportsPage'),
-    ('security', 'adminSecurity', None),
-    ('ticket', 'adminTickets', None),
-    # /app/* — no backend in v1
-    ('loyalty', 'loyalty', None),
-    ('groups', 'groups', None),
-    ('keys', 'staffKeys', None),
-    ('reports', 'reports', None),
+# Distinctive dev-only surfaces (relative literals as they appear in the
+# router; generic names like 'analytics'/'templates' are intentionally not
+# gated here to avoid false positives on unrelated routes).
+DEV_PATHS = ["dev-vrt", "automation-list"]
+
+REQUIRED = [
+    "/guest-portal",
+    "/guest-portal/auth/login",
+    "/guest-portal/check-in",
+    "/guest-portal/check-out",
+    "/guest-portal/billing",
+    "/app",
+    "/admin/onboarding",
 ]
 
-IMPORT_LINE = "import { FlagRoute } from './components/FlagRoute';"
+
+def absolute_registry(content: str):
+    lines = content.split("\n")
+    n = len(lines)
+    paths = []
+    stack = []  # entries: [indent, abs_path or None]
+    for i, line in enumerate(lines):
+        lineno = i + 1
+        stripped = line.strip()
+        m_close = re.match(r"^(\s*)\},\s*$", line)
+        if m_close:
+            ind = len(m_close.group(1))
+            while stack and stack[-1][0] >= ind:
+                stack.pop()
+            continue
+        if stripped == "{":
+            # route object opener ONLY if a deeper path literal follows soon
+            ind = len(line) - len(line.lstrip())
+            is_route = any(
+                re.search(r"path: '", lines[j])
+                and (len(lines[j]) - len(lines[j].lstrip())) > ind
+                for j in range(i + 1, min(i + 4, n))
+            )
+            if is_route:
+                stack.append([ind, None])
+            continue
+        m_path = re.search(r"path: '([^']+)'", line)
+        if m_path:
+            p = m_path.group(1)
+            parent = next((e[1] for e in reversed(stack) if e[1]), "")
+            abs_p = p if p.startswith("/") else ((parent.rstrip("/") + "/" + p) if parent else "/" + p)
+            paths.append((abs_p, lineno))
+            m_open = re.match(r"^(\s*)\{", line)
+            inline = stripped.endswith("},")
+            cur = len(line) - len(line.lstrip())
+            if stack and stack[-1][1] is None and stack[-1][0] < cur:
+                stack[-1][1] = abs_p
+            elif m_open and not inline:
+                stack.append([cur, abs_p])
+    return paths
 
 
-def main() -> int:
-    if not ROUTER.exists():
-        sys.exit(f'ERROR: {ROUTER} not found — run from the repo root.')
+def audit(content: str):
+    problems = []
+    reg = absolute_registry(content)
+    seen = {}
+    for abs_p, lineno in reg:
+        if abs_p in seen:
+            problems.append(f"DUPLICATE route '{abs_p}' (lines {seen[abs_p]} and {lineno})")
+        else:
+            seen[abs_p] = lineno
+    for req in REQUIRED:
+        if req not in seen:
+            problems.append(f"MISSING required route '{req}'")
+    if "function NotFoundDebug" in content:
+        body = content.split("function NotFoundDebug", 1)[1].split("\n}\n", 1)[0]
+        if "import.meta.env.DEV" not in body:
+            problems.append("NotFoundDebug leaks internals: diagnostics not gated behind import.meta.env.DEV")
+    for p in DEV_PATHS:
+        needle = f"path: '{p}'"
+        start = 0
+        while True:
+            idx = content.find(needle, start)
+            if idx == -1:
+                break
+            window = content[max(0, idx - 300):idx]
+            if "devOnly([" not in window:
+                problems.append(f"DEV route '{p}' registered without devOnly() gating")
+            start = idx + 1
+    return problems
 
-    src = ROUTER.read_text()
-    if '<FlagRoute' in src and IMPORT_LINE in src:
-        print('Already gated — nothing to do.')
-        return 0
 
-    original = src
-    wrapped, skipped = [], []
+SELFTEST_FIXTURE = """
+  { path: '/app', children: [
+    { path: 'onboarding', element: <X /> },
+    { path: 'onboarding', element: <X /> },
+    { path: 'dev-vrt', element: <X /> },
+  ] },
+  { path: '*', element: <NotFoundDebug /> },
+];
+function NotFoundDebug() {
+  const { pathname } = useLocation();
+  return <div>{pathname}</div>;
+}
+"""
 
-    for path, flag, hint in RULES:
-        # Match: <Route path="X" element={<Comp />} ... />
-        pattern = re.compile(
-            r'(<Route\s+path="' + re.escape(path) + r'"\s+element=\{)(<[^}]+?/>)(\})'
+
+def main():
+    if "--selftest" in sys.argv:
+        probs = audit(SELFTEST_FIXTURE)
+        for p in probs:
+            print(" -", p)
+        ok = (
+            any("DUPLICATE" in p for p in probs)
+            and any("MISSING" in p for p in probs)
+            and any("NotFoundDebug" in p for p in probs)
+            and any("dev-vrt" in p for p in probs)
         )
-
-        def repl(m):
-            elem = m.group(2)
-            if hint and hint not in elem:
-                return m.group(0)
-            if 'FlagRoute' in elem:
-                return m.group(0)
-            wrapped.append(path)
-            return f'{m.group(1)}<FlagRoute flag="{flag}">{elem}</FlagRoute>{m.group(3)}'
-
-        new_src = pattern.sub(repl, src, count=1)
-        if new_src == src:
-            skipped.append(path)
-        src = new_src
-
-    if not wrapped:
-        sys.exit('ERROR: no routes matched. Route attributes may differ — check path= order in router.tsx.')
-
-    # Insert the import after the last top-level import line.
-    if IMPORT_LINE not in src:
-        lines = src.splitlines()
-        last_import = max(i for i, l in enumerate(lines) if l.startswith('import '))
-        lines.insert(last_import + 1, IMPORT_LINE)
-        src = '\n'.join(lines) + ('\n' if original.endswith('\n') else '')
-
-    backup = ROUTER.with_suffix('.tsx.flagbak')
-    backup.write_text(original)
-    ROUTER.write_text(src)
-
-    print(f'Wrapped {len(wrapped)} routes: {", ".join(wrapped)}')
-    if skipped:
-        print(f'Not found (skipped): {", ".join(skipped)}')
-    print(f'Backup: {backup}  (restore with: cp {backup} {ROUTER})')
+        if not ok:
+            print("SELFTEST FAILED: planted violations not all detected")
+            return 1
+        print(f"SELFTEST PASS: all {len(probs)} planted violations detected")
+        return 0
+    content = open(ROUTER).read()
+    problems = audit(content)
+    if problems:
+        print(f"ROUTE GATE FAILED ({len(problems)} problems):")
+        for p in problems:
+            print(" -", p)
+        return 1
+    print(f"ROUTE GATE PASS: {len(absolute_registry(content))} literal routes, no duplicates, all required present")
     return 0
 
 
-if __name__ == '__main__':
-    raise SystemExit(main())
+if __name__ == "__main__":
+    sys.exit(main())
