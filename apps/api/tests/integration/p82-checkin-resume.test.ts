@@ -18,7 +18,14 @@ const ctx: Record<string, any> = {};
 
 function token(tenantId: string, reservationId: string) {
   return jwt.sign(
-    { tenantId, guestId: ctx.guest.id, reservationId, scope: 'guest-portal' },
+    {
+      tenantId,
+      guestId: ctx.guest.id,
+      reservationId,
+      scope: 'guest-portal',
+      typ: 'access',
+      aud: 'api',
+    },
     SECRET
   );
 }
@@ -125,7 +132,14 @@ describe('P82 check-in resume', () => {
         Authorization:
           'Bearer ' +
           jwt.sign(
-            { tenantId: other.tenantId, guestId: 'x', reservationId: 'y', scope: 'guest-portal' },
+            {
+              tenantId: other.tenantId,
+              guestId: 'x',
+              reservationId: 'y',
+              scope: 'guest-portal',
+              typ: 'access',
+              aud: 'api',
+            },
             SECRET
           ),
       });

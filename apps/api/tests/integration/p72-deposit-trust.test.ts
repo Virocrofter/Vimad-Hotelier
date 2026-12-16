@@ -123,6 +123,8 @@ beforeAll(async () => {
       guestId: ctx.guest.id,
       reservationId: ctx.res.id,
       scope: 'guest-portal',
+      typ: 'access',
+      aud: 'api',
     },
     SECRET
   );

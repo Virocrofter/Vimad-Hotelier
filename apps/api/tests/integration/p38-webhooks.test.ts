@@ -257,7 +257,13 @@ describe('P38 developer webhooks (D1+)', () => {
 
   it('S6: guest chat message fires chat.message_received (signed)', async () => {
     const token = jwt.sign(
-      { reservationId: ctx.seedResId, tenantId: ctx.folio.tenantId, scope: 'guest-portal' },
+      {
+        reservationId: ctx.seedResId,
+        tenantId: ctx.folio.tenantId,
+        scope: 'guest-portal',
+        typ: 'access',
+        aud: 'api',
+      },
       process.env.JWT_SECRET || 'test-secret-key-for-testing-min-32-chars'
     );
     const before = captured.length;
