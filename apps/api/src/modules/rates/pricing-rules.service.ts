@@ -72,6 +72,22 @@ function apply(base: number, adj: Rule['adjustment']): number {
   return round2(base * (1 + value / 100));
 }
 
+/* A6: ONE guardrail for AUTOMATED override writers (rule evaluation, AI
+ * suggestion apply) — effective rates clamp into [rateFloor, rateCeiling].
+ * Manual writers keep their own contracts on purpose: bulkUpdate rejects
+ * out-of-band edits (P25) and cell overrides always win (10F). */
+export function guardrailRate(
+  effective: number,
+  plan: { rateFloor?: unknown; rateCeiling?: unknown }
+): number {
+  let r = effective;
+  const floor = plan.rateFloor != null ? Number(plan.rateFloor) : null;
+  const ceiling = plan.rateCeiling != null ? Number(plan.rateCeiling) : null;
+  if (floor != null && r < floor) r = floor;
+  if (ceiling != null && r > ceiling) r = ceiling;
+  return round2(r);
+}
+
 export async function createRule(
   tenantId: string,
   propertyId: string,
@@ -165,6 +181,8 @@ export async function evaluate(tenantId: string, propertyId: string, from: strin
       calculationValue: true,
       roomTypeId: true,
       parentRatePlanId: true,
+      rateFloor: true,
+      rateCeiling: true,
     },
   });
   if (ratePlans.length === 0 || rules.length === 0) return { evaluated: 0, dates: 0 };
@@ -263,7 +281,7 @@ export async function evaluate(tenantId: string, propertyId: string, from: strin
       if (!rule) continue;
       if (manualCells.has(`${plan.id}|${dstr(date)}`)) continue;
       const base = await resolveBase(plan);
-      const effective = apply(base, rule.adjustment);
+      const effective = guardrailRate(apply(base, rule.adjustment), plan);
       await prisma.rateOverride.upsert({
         where: { ratePlanId_date: { ratePlanId: plan.id, date } },
         update: { baseRate: base, effectiveRate: effective, ruleId: rule.id },

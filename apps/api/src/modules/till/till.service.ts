@@ -6,6 +6,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { applySale } from '../stock/stock.service.js';
+import { logAuditEvent } from '../audit/audit.service.js';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -118,22 +119,15 @@ export async function reverseComp(tenantId: string, itemId: string) {
   return updated;
 }
 
-async function recomputeFolio(folioId: string) {
-  const agg = await prisma.folioItem.aggregate({
-    where: { folioId },
-    _sum: { amount: true },
-  });
-  await prisma.folio.update({
-    where: { id: folioId },
-    data: { totalCharges: agg._sum.amount ?? 0 },
-  });
-}
-
 const toMinor = (major: number) => Math.round(major * 100);
 
-/* Close: tenders must sum to the payable (charges − comps). Room tenders
- * post to the reservation's folio through the same ledger shape the upsell
- * chokepoint uses. */
+/* Close (A4/A5/A7): ONE transaction. The check is claimed open→closing
+ * conditionally — exactly one concurrent close wins, the loser 409s (the
+ * claim is the idempotency anchor: tenders, folio, stock and status all post
+ * inside the same transaction). Room tenders require an in-house,
+ * same-property reservation with an open folio; every refusal is audited.
+ * A fully-comped check closes zero-value with a reason + manager permission,
+ * and the dining table holding the check is freed on close. */
 export async function closeCheck(
   tenantId: string,
   checkId: string,
@@ -141,64 +135,125 @@ export async function closeCheck(
     method: 'cash' | 'card' | 'voucher' | 'room';
     amountMinor: number;
     reservationId?: string;
-  }>
+  }>,
+  opts?: { reason?: string; actor?: { id: string; role: string } }
 ) {
-  const check = await getOpenCheck(tenantId, checkId);
-  const fresh = await prisma.tillCheck.findFirst({ where: { id: checkId } });
-  const payable = r2(Number(fresh!.totalCharges) - Number(fresh!.totalComps));
-  const tendered = (payments ?? []).reduce((s, p) => s + p.amountMinor, 0);
-  if (tendered !== toMinor(payable)) {
-    throw new AppError(
-      409,
-      `Tenders must equal the payable R ${payable.toFixed(2)} (got R ${(tendered / 100).toFixed(2)})`,
-      'TENDER_MISMATCH'
-    );
-  }
-  if (payable <= 0)
-    throw new AppError(409, 'Nothing to settle — comp or void items instead', 'NOTHING_DUE');
-
-  const folioItemIds: string[] = [];
-  for (const p of payments) {
-    let folioItemId: string | null = null;
-    if (p.method === 'room') {
-      if (!p.reservationId)
-        throw new AppError(400, 'room tender needs a reservationId', 'VALIDATION_ERROR');
-      const reservation = await prisma.reservation.findFirst({
-        where: { id: p.reservationId, tenantId },
-        include: { folios: { take: 1 } },
-      });
-      if (!reservation) throw new AppError(404, 'Reservation not found', 'NOT_FOUND');
-      const folio = reservation.folios[0];
-      if (!folio) throw new AppError(404, 'Reservation has no folio', 'NOT_FOUND');
-      const fi = await prisma.folioItem.create({
-        data: {
-          folioId: folio.id,
-          type: 'fnb_till',
-          description: `Bar/restaurant — check ${check.label}`,
-          amount: new Prisma.Decimal((p.amountMinor / 100).toFixed(2)),
-          consumedAt: new Date(),
-        },
-      });
-      await recomputeFolio(folio.id);
-      folioItemId = fi.id;
-      folioItemIds.push(fi.id);
-    }
-    await prisma.tillPayment.create({
-      data: { tenantId, checkId, method: p.method, amountMinor: p.amountMinor, folioItemId },
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.tillCheck.updateMany({
+      where: { id: checkId, tenantId, status: 'open' },
+      data: { status: 'closing' },
     });
-  }
-  // F6: deduct recipe-linked stock for everything rung up on this check.
-  const soldLines = await prisma.tillCheckItem.findMany({
-    where: { checkId, reversed: false, comped: false },
-    select: { productId: true, quantity: true },
-  });
-  await applySale(tenantId, 'till_check', checkId, soldLines);
+    if (claimed.count === 0) {
+      const cur = await tx.tillCheck.findFirst({ where: { id: checkId, tenantId } });
+      if (!cur) throw new AppError(404, 'Check not found', 'NOT_FOUND');
+      throw new AppError(409, `Check is ${cur.status} — immutable`, 'CHECK_CLOSED');
+    }
+    const check = await tx.tillCheck.findFirstOrThrow({ where: { id: checkId } });
+    const payable = r2(Number(check.totalCharges) - Number(check.totalComps));
+    const tendered = (payments ?? []).reduce((s, p) => s + p.amountMinor, 0);
 
-  const closed = await prisma.tillCheck.update({
-    where: { id: checkId },
-    data: { status: 'closed', closedAt: new Date() },
+    if (payable <= 0) {
+      const canZeroClose =
+        Boolean(opts?.reason) &&
+        Boolean(opts?.actor) &&
+        ['owner', 'admin', 'manager'].includes(opts!.actor!.role);
+      if (!canZeroClose) {
+        throw new AppError(
+          409,
+          'Nothing to settle — a zero-value close needs a reason and manager permission',
+          'NOTHING_DUE'
+        );
+      }
+    }
+    if (tendered !== toMinor(payable)) {
+      throw new AppError(
+        409,
+        `Tenders must equal the payable R ${payable.toFixed(2)} (got R ${(tendered / 100).toFixed(2)})`,
+        'TENDER_MISMATCH'
+      );
+    }
+
+    const folioItemIds: string[] = [];
+    for (const p of payments) {
+      let folioItemId: string | null = null;
+      if (p.method === 'room') {
+        if (!p.reservationId)
+          throw new AppError(400, 'room tender needs a reservationId', 'VALIDATION_ERROR');
+        const reservation = await tx.reservation.findFirst({
+          where: { id: p.reservationId, tenantId },
+          include: { folios: { take: 1 } },
+        });
+        function refuse(code: string, description: string): never {
+          void logAuditEvent({
+            tenantId,
+            action: 'room_tender_refused',
+            category: 'till',
+            label: 'Room tender refused',
+            description,
+            entityType: 'till_check',
+            entityId: checkId,
+            propertyId: check.propertyId,
+            severity: 'medium',
+            metadata: { code, reservationId: p.reservationId, amountMinor: p.amountMinor },
+          });
+          throw new AppError(409, description, code);
+        }
+        if (!reservation) refuse('NOT_FOUND', 'Room tender refused — reservation not found');
+        if (reservation.status !== 'checked_in')
+          refuse(
+            'NOT_IN_HOUSE',
+            `Room tender refused — reservation is ${reservation.status} (must be checked in)`
+          );
+        if (reservation.propertyId !== check.propertyId)
+          refuse('CROSS_PROPERTY', 'Room tender refused — reservation belongs to another property');
+        const folio = reservation.folios[0];
+        if (!folio) refuse('NO_FOLIO', 'Room tender refused — reservation has no folio');
+        if (folio.status !== 'open')
+          refuse('FOLIO_CLOSED', `Room tender refused — folio is ${folio.status}`);
+        const fi = await tx.folioItem.create({
+          data: {
+            folioId: folio.id,
+            type: 'fnb_till',
+            description: `Bar/restaurant — check ${check.label}`,
+            amount: new Prisma.Decimal((p.amountMinor / 100).toFixed(2)),
+            consumedAt: new Date(),
+          },
+        });
+        const agg = await tx.folioItem.aggregate({
+          where: { folioId: folio.id },
+          _sum: { amount: true },
+        });
+        await tx.folio.update({
+          where: { id: folio.id },
+          data: { totalCharges: agg._sum.amount ?? 0 },
+        });
+        folioItemId = fi.id;
+        folioItemIds.push(fi.id);
+      }
+      await tx.tillPayment.create({
+        data: { tenantId, checkId, method: p.method, amountMinor: p.amountMinor, folioItemId },
+      });
+    }
+    // F6/A8: recipe stock deduction rides the SAME transaction and is
+    // idempotent per ingredient — a retried close can never double-deduct.
+    const soldLines = await tx.tillCheckItem.findMany({
+      where: { checkId, reversed: false, comped: false },
+      select: { productId: true, quantity: true },
+    });
+    await applySale(tenantId, 'till_check', checkId, soldLines, opts?.actor?.id, tx);
+
+    // A7: free the dining table that held this check.
+    await tx.fnBTable.updateMany({
+      where: { tenantId, checkId },
+      data: { checkId: null, status: 'free' },
+    });
+
+    const closed = await tx.tillCheck.update({
+      where: { id: checkId },
+      data: { status: 'closed', closedAt: new Date() },
+    });
+    return { check: closed, folioItemIds };
   });
-  return { check: closed, folioItemIds };
 }
 
 export async function listChecks(tenantId: string, q: { propertyId?: string; status?: string }) {

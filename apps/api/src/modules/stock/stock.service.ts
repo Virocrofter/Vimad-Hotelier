@@ -172,18 +172,31 @@ export async function applySale(
   sourceType: 'till_check' | 'fnb_order',
   sourceId: string,
   lines: Array<{ productId?: string | null; quantity: number }>,
-  actorId?: string
+  actorId?: string,
+  db: Prisma.TransactionClient | typeof prisma = prisma
 ) {
+  // A8: idempotency on (sourceType, sourceId, stockItemId, kind='usage') —
+  // the till close passes its transaction so deduction is all-or-nothing
+  // with the sale; a retried source can never double-deduct an ingredient.
+  const done = new Set(
+    (
+      await db.stockMovement.findMany({
+        where: { tenantId, sourceType, sourceId, kind: 'usage' },
+        select: { stockItemId: true },
+      })
+    ).map((m) => m.stockItemId)
+  );
   let movements = 0;
   for (const line of lines) {
     if (!line.productId) continue;
-    const recipe = await prisma.recipe.findFirst({
+    const recipe = await db.recipe.findFirst({
       where: { tenantId, productId: line.productId },
     });
     if (!recipe) continue;
-    const ingredients = await prisma.recipeIngredient.findMany({ where: { recipeId: recipe.id } });
+    const ingredients = await db.recipeIngredient.findMany({ where: { recipeId: recipe.id } });
     for (const ing of ingredients) {
-      await prisma.stockMovement.create({
+      if (done.has(ing.stockItemId)) continue;
+      await db.stockMovement.create({
         data: {
           tenantId,
           stockItemId: ing.stockItemId,
@@ -195,6 +208,7 @@ export async function applySale(
           note: `Recipe: ${recipe.name}`,
         },
       });
+      done.add(ing.stockItemId);
       movements += 1;
     }
   }

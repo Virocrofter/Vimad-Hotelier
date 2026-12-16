@@ -5,6 +5,7 @@
  */
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
+import { guardrailRate } from './pricing-rules.service.js';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const dayMs = 86400000;
@@ -120,21 +121,23 @@ export async function applySuggestion(tenantId: string, actorId: string, suggest
   });
   if (!plan) throw new AppError(400, 'No active rate plan for room type', 'NO_PLAN');
   const base = Number(plan.baseRate);
+  // A6: AI suggestions are an automated writer — clamp into the plan's band.
+  const guarded = guardrailRate(Number(s.suggestedRate), plan);
   await prisma.rateOverride.upsert({
     where: { ratePlanId_date: { ratePlanId: plan.id, date: s.date } },
-    update: { baseRate: base, effectiveRate: Number(s.suggestedRate), ruleId: 'manual:ai:' + s.id },
+    update: { baseRate: base, effectiveRate: guarded, ruleId: 'manual:ai:' + s.id },
     create: {
       tenantId,
       propertyId: s.propertyId,
       ratePlanId: plan.id,
       date: s.date,
       baseRate: base,
-      effectiveRate: Number(s.suggestedRate),
+      effectiveRate: guarded,
       ruleId: 'manual:ai:' + actorId.slice(-6),
     },
   });
   await prisma.pricingSuggestion.update({ where: { id: s.id }, data: { status: 'applied' } });
-  return { applied: true, rate: Number(s.suggestedRate) };
+  return { applied: true, rate: guarded };
 }
 
 export async function dismissSuggestion(tenantId: string, suggestionId: string) {
