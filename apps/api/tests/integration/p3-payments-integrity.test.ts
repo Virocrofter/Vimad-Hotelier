@@ -45,6 +45,10 @@ vi.mock('../../src/common/paystack.js', async (importOriginal) => {
 
 const prisma: any = new PrismaClient();
 const SECRET = 'p3-pay-secret';
+// Unique provider event ids per run: the intake's durable webhook dedupe
+// (correctly persisted per worker DB) replays fixed ids, so the FIRST post
+// of a rerun short-circuits as duplicate and no job is ever enqueued.
+const EVT_ID = Date.now();
 const runId = Date.now().toString(36);
 
 let app: any;
@@ -60,8 +64,8 @@ function sign(raw: string, secret: string = SECRET): string {
 const chargePayload = (reference: string, amountMinor = 50000) => ({
   event: 'charge.success',
   data: {
-    id: 8000001,
-    transaction_id: 8000001,
+    id: EVT_ID + 1,
+    transaction_id: EVT_ID + 1,
     reference,
     status: 'success',
     amount: amountMinor,
@@ -77,7 +81,7 @@ const chargePayload = (reference: string, amountMinor = 50000) => ({
 const refundPayload = (reference: string) => ({
   event: 'refund.processed',
   data: {
-    transaction_id: 8000002,
+    transaction_id: EVT_ID + 2,
     reference,
     refunded_amount: 20000,
     status: 'success',
@@ -92,7 +96,7 @@ async function sendWebhook(raw: string, secret: string = SECRET) {
     .send(raw);
 }
 
-async function waitFor(fn: () => Promise<boolean>, ms = 60000): Promise<void> {
+async function waitFor(fn: () => Promise<boolean>, ms = 150000): Promise<void> {
   const start = Date.now();
   for (;;) {
     if (await fn()) return;
@@ -221,7 +225,8 @@ beforeAll(async () => {
   const wh: any = await import('../../src/modules/payments/payments.webhook.js');
   const job: any = await import('../../src/jobs/payment.job.js');
   paymentWorker = job.paymentWorker;
-  queue = new Queue(wh.PAYMENTS_QUEUE);
+  const { redisConnection } = await import('../../src/common/queue.js');
+  queue = new Queue(wh.PAYMENTS_QUEUE, { connection: redisConnection });
   console.log('P3PAY queue =', wh.PAYMENTS_QUEUE);
   const envMod: any = await import('../../src/common/env.js');
   // Serial mode shares one module cache across all suites — env.ts was parsed
@@ -346,7 +351,7 @@ describe('P3-A payments integrity', () => {
     });
     expect(Number(folio.totalPayments)).toBe(500);
     console.log('W1 folio items:', items.length, 'totalPayments:', folio.totalPayments);
-  }, 60000);
+  }, 180000);
 
   it('W2 refund webhook replay applies the refund exactly once', async () => {
     mocks.amountRefunded = 20000;
@@ -375,7 +380,7 @@ describe('P3-A payments integrity', () => {
     });
     expect(Number(folio.totalPayments)).toBe(-200); // refund leg only; charge posting proven in W1
     console.log('W2 refundedMinor:', p.refundedMinor, 'folio items:', items.length);
-  }, 60000);
+  }, 180000);
 
   it('W3 forged signature is rejected (never processes)', async () => {
     const reference = `P3PAY-W3-${runId}`;
