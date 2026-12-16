@@ -25,23 +25,37 @@ const page = (loader: () => Promise<any>) => ({
 // the Back-Forward Cache redirect; revert to <Navigate to="/" replace /> once fixed)
 function NotFoundDebug() {
   const { pathname, search } = useLocation();
+  // Round 2: production must never leak the internal route inventory. In dev
+  // the diagnostic echo stays available at any unknown URL; in production
+  // only safe navigation is offered.
+  const debug = import.meta.env.DEV;
   return (
     <div style={{ padding: 48, fontFamily: 'monospace', color: '#fff' }}>
-      <h1 style={{ fontSize: 20, fontWeight: 700 }}>No route matched (debug)</h1>
-      <p style={{ marginTop: 12 }}>
-        pathname: <strong>{pathname}</strong>
-      </p>
-      <p>
-        search: <strong>{search || '(none)'}</strong>
-      </p>
+      <h1 style={{ fontSize: 20, fontWeight: 700 }}>Page not found</h1>
+      <p style={{ marginTop: 12 }}>This page does not exist or may have moved.</p>
       <p style={{ marginTop: 16 }}>
         <a href="/app/dashboard" style={{ color: '#7c8cf8' }}>
           → Go to dashboard
         </a>
       </p>
+      {debug && (
+        <>
+          <p style={{ marginTop: 16 }}>
+            pathname: <strong>{pathname}</strong>
+          </p>
+          <p>
+            search: <strong>{search || '(none)'}</strong>
+          </p>
+        </>
+      )}
     </div>
   );
 }
+
+// Round 2: development-only surfaces — source stays in the repo, production
+// builds never register these routes.
+const devOnly = <T extends unknown[]>(routes: T): T =>
+  import.meta.env.DEV ? routes : ([] as unknown as T);
 
 export const router = createBrowserRouter([
   /* ─── Marketing Website ─── */
@@ -209,7 +223,6 @@ export const router = createBrowserRouter([
       { path: 'users', ...page(() => import('./app/admin/users/page')) },
       { path: 'webhooks', ...page(() => import('./app/admin/webhooks/page')) },
       { path: 'crm', ...page(() => import('./app/admin/crm/page')) },
-      { path: 'onboarding', ...page(() => import('./app/admin/onboarding/page')) },
       {
         path: 'billing',
         ...page(() => import('./app/admin/billing/layout')),
@@ -295,7 +308,7 @@ export const router = createBrowserRouter([
       { path: 'charge-to-room', ...page(() => import('./app/app/charge-to-room/page')) },
       { path: 'split-bill', ...page(() => import('./app/app/split-bill/page')) },
       { path: 'ar/statement', ...page(() => import('./app/app/ar/statement/page')) },
-      { path: 'dev-vrt', ...page(() => import('./app/app/dev-vrt/page')) },
+      ...devOnly([{ path: 'dev-vrt', ...page(() => import('./app/app/dev-vrt/page')) }]),
       { path: 'bi', ...page(() => import('./app/app/bi/page')) },
       { path: 'logbook', ...page(() => import('./app/app/logbook/page')) },
       { path: 'keys', ...page(() => import('./app/app/keys/page')) },
@@ -365,11 +378,16 @@ export const router = createBrowserRouter([
       {
         path: 'marketing',
         children: [
-          { index: true, element: <Navigate to="analytics" replace /> },
-          { path: 'analytics', ...page(() => import('./app/app/marketing/analytics')) },
-          { path: 'automation', ...page(() => import('./app/app/marketing/automation')) },
-          { path: 'automation-list', ...page(() => import('./app/app/marketing/automation-list')) },
-          { path: 'templates', ...page(() => import('./app/app/marketing/templates')) },
+          ...devOnly([
+            { index: true, element: <Navigate to="analytics" replace /> },
+            { path: 'analytics', ...page(() => import('./app/app/marketing/analytics')) },
+            { path: 'automation', ...page(() => import('./app/app/marketing/automation')) },
+            {
+              path: 'automation-list',
+              ...page(() => import('./app/app/marketing/automation-list')),
+            },
+            { path: 'templates', ...page(() => import('./app/app/marketing/templates')) },
+          ]),
         ],
       },
     ],
@@ -442,6 +460,8 @@ export const router = createBrowserRouter([
             path: 'check-in/online',
             ...page(() => import('./app/guest-portal/check-in/online/page')),
           },
+          /* Round 2: guarded canonical check-out (StayBanner links here) */
+          { path: 'check-out', ...page(() => import('./app/guest-portal/check-out/page')) },
           {
             path: 'timeline',
             ...page(() => import('./app/guest-portal/timeline/page')),
