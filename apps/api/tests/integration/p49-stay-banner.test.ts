@@ -15,7 +15,7 @@ const ctx: Record<string, any> = {};
 
 const SECRET = process.env.JWT_SECRET || 'test-secret-key-for-testing-min-32-chars';
 const mint = (reservationId: string, tenantId: string, scope = 'guest-portal') =>
-  jwt.sign({ reservationId, tenantId, scope }, SECRET);
+  jwt.sign({ reservationId, tenantId, scope, typ: 'access', aud: 'api' }, SECRET);
 
 const d = (offset: number) => {
   const x = new Date();

@@ -25,15 +25,28 @@ export interface SocketGuestPayload extends SocketTokenPayload {
 export type SocketIdentity = SocketTokenPayload | SocketGuestPayload;
 
 export function verifySocketToken(token: string): SocketIdentity {
-  const payload = jwt.verify(token, env.JWT_SECRET) as SocketTokenPayload & {
+  // D2 (M02 parity): pin the algorithm and enforce the same typ/aud contract
+  // as HTTP access tokens. Pre-M02 mints without them are rejected.
+  const payload = jwt.verify(token, env.JWT_SECRET, {
+    algorithms: ['HS256'],
+  }) as SocketTokenPayload & {
     scope?: string;
     reservationId?: string;
+    guestId?: string;
+    typ?: string;
+    aud?: string;
   };
+
+  if (payload.typ !== 'access' || payload.aud !== 'api') {
+    throw new Error('Invalid token type');
+  }
 
   // Guest-portal sockets: same JWT, guest scope. Kept prisma-free (see header).
   if (payload.scope === 'guest-portal' && payload.reservationId) {
     return {
-      userId: payload.reservationId,
+      // D3: the guest's identity is the guest claim, not the reservation —
+      // the reservation room is verified against the DB at join time.
+      userId: payload.guestId ?? payload.reservationId,
       tenantId: payload.tenantId,
       email: 'guest@portal',
       role: 'guest',

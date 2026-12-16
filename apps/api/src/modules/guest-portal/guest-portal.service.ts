@@ -74,6 +74,8 @@ interface PortalTokenPayload {
   reservationId: string;
   guestId: string;
   tenantId: string;
+  typ: 'access';
+  aud: 'api';
 }
 
 function issuePortalToken(reservation: {
@@ -92,22 +94,28 @@ function issuePortalToken(reservation: {
       reservationId: reservation.id,
       guestId: reservation.guestId,
       tenantId: reservation.tenantId,
+      typ: 'access',
+      aud: 'api',
     } satisfies PortalTokenPayload,
     env.JWT_SECRET,
-    { expiresIn: expiresInSeconds }
+    { expiresIn: expiresInSeconds, algorithm: 'HS256' }
   );
 }
 
 export async function resolveToken(token: string) {
   let payload: PortalTokenPayload;
   try {
-    payload = jwt.verify(token, env.JWT_SECRET) as PortalTokenPayload;
+    payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as PortalTokenPayload;
   } catch {
     throw new AppError(401, 'Invalid or expired portal token', 'PORTAL_TOKEN_INVALID');
   }
 
   if (payload.scope !== PORTAL_TOKEN_SCOPE) {
     throw new AppError(401, 'Invalid portal token scope', 'PORTAL_TOKEN_INVALID');
+  }
+
+  if (payload.typ !== 'access' || payload.aud !== 'api') {
+    throw new AppError(401, 'Invalid portal token type', 'PORTAL_TOKEN_INVALID');
   }
 
   const reservation = await prisma.reservation.findFirst({

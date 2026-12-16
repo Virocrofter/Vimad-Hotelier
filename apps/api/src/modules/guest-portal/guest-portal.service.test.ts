@@ -60,6 +60,8 @@ function portalToken(overrides: Record<string, unknown> = {}) {
       reservationId: 'r1',
       guestId: 'g1',
       tenantId: 't1',
+      typ: 'access',
+      aud: 'api',
       ...overrides,
     },
     JWT_SECRET,

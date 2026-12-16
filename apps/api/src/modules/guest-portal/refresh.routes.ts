@@ -26,7 +26,7 @@ guestPortalRefreshRouter.post(
 
       let decoded: jwt.JwtPayload;
       try {
-        decoded = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload;
+        decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as jwt.JwtPayload;
       } catch {
         return res.status(401).json({
           error: { code: 'INVALID_TOKEN', message: 'Portal token is invalid or expired' },
@@ -40,7 +40,10 @@ guestPortalRefreshRouter.post(
       }
 
       const { iat: _iat, exp: _exp, ...claims } = decoded;
-      const fresh = jwt.sign(claims, env.JWT_SECRET, { expiresIn: TWELVE_HOURS_SEC });
+      const fresh = jwt.sign(claims, env.JWT_SECRET, {
+        expiresIn: TWELVE_HOURS_SEC,
+        algorithm: 'HS256',
+      });
 
       return res.json({ data: { token: fresh, expiresInSeconds: TWELVE_HOURS_SEC } });
     } catch (err) {
