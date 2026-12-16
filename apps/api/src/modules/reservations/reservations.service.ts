@@ -822,6 +822,17 @@ export async function updateReservation(
   const roomChanged = targetRoomId !== currentRoomId;
   const rateProvided = input.rate !== undefined;
 
+  // M04/D9 — lifecycle guard: dates/room/rate changes rewrite stay rows (the
+  // occupancy record). Only active reservations (confirmed/checked-in) hold
+  // inventory; terminal ones are history — undo check-out first if needed.
+  if ((datesChanged || roomChanged || rateProvided) && !ACTIVE_STATUSES.includes(existing.status)) {
+    throw new AppError(
+      409,
+      `Cannot change dates, room, or rate on a reservation with status "${existing.status}"`,
+      'CONFLICT'
+    );
+  }
+
   let rate =
     input.rate ??
     (existing.stays.length > 0
