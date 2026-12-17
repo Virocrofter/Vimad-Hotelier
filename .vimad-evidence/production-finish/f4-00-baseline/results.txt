@@ -1,2 +1,0 @@
-main HEAD: 049d9196 (expected 049d9196 or newer)
-FAIL: uncommitted changes — commit or stash first
