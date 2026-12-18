@@ -1,0 +1,6 @@
+F4-00 — PASS (18 December 2026)
+G0 green / G1 green / G3 green (CI-exact: --exclude tests/e2e --maxWorkers=4 --minWorkers=1, RUN_DB_TESTS=true, disposable vimad_test; serial flake retry)
+Also fixed: .env.test pointed at dev DB unified_pms -> vimad_test.
+Artifacts: docs/amendment-2/backend-map.md (corrected), docs/amendment-2/pack-delta.md, scripts/ds-hygiene.mjs, scripts/manifest-check.mjs, docs/design-system/hygiene-baseline.json, hygiene/manifest npm scripts.
+Flake note: p3-rate-grids (setup connection drop) + p91 S3 (5s tx timeout starved under 4-worker load) — both pass serially; see g3-run1.log / g3-retry.log.
+Next: F4-01 tokens v1.0.0 -> D-A2-01 palette approval.

@@ -66,4 +66,11 @@ apps/api/minted-post.cjs
 
 eng.traineddata
 profiler-gate.mjs
-.vimad-evidence/production-finish/f4-00-baseline/
+.vimad-evidence/production-finish/**/*.log
+.vimad-evidence/production-finish/**/results.txt
+.vimad-evidence/production-finish/**/commands.txt
+.vimad-evidence/production-finish/**/hygiene.json
+.vimad-evidence/production-finish/**/g3*.json
+.vimad-evidence/*
+!.vimad-evidence/production-finish/
+.vimad-evidence/production-finish/f4-00-baseline/g*.txt
