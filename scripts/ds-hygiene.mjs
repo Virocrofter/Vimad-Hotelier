@@ -10,7 +10,7 @@ const SCAN = join(ROOT, 'apps/web');
 const BASELINE = join(ROOT, 'docs/design-system/hygiene-baseline.json');
 const REPORT = join(ROOT, '.vimad-evidence/production-finish/hygiene.json');
 const UPDATE = process.argv.includes('--update');
-const ALLOW = [/node_modules/, /styles\/generated\//, /public\/vimad-booking\.js$/, /design-tokens\//, /app\/admin\/settings\/data\.js$/, /\.css$/, /\.test\./, /\.spec\./, /__tests__\//];
+const ALLOW = [ /dist\//,/node_modules/, /styles\/generated\//, /public\/vimad-booking\.js$/, /design-tokens\//, /app\/admin\/settings\/data\.js$/, /\.css$/, /\.test\./, /\.spec\./, /__tests__\//];
 const MONEY_TO_FIXED = /\b\w*(amount|price|cost|total|balance|subtotal|tax|rate|minor|discount|refund|payment|charge|folio)\w*\.toFixed\(/gi;
 const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
 function* walk(d){ for (const e of readdirSync(d)){ const p=join(d,e); const s=statSync(p); if (s.isDirectory()) yield* walk(p); else yield p; } }

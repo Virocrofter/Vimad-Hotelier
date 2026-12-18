@@ -30,6 +30,19 @@ export default defineConfig([
       'react-refresh/only-export-components': 'warn',
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
+      // A2 §3.4: one animation library. motion/react is the successor API;
+      // framer-motion was removed from apps/web in F4-02.
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['framer-motion', 'framer-motion/*'],
+              message: 'A2 §3.4: import from motion/react — framer-motion was removed (F4-02).',
+            },
+          ],
+        },
+      ],
     },
   },
   {

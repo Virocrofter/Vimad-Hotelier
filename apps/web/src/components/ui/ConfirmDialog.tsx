@@ -6,18 +6,20 @@ import { AlertTriangle, X } from 'lucide-react';
 
 /**
  * Accessible confirmation dialog rendered via portal.
- *
- * Props:
- *   open       – boolean
- *   title      – string
- *   message    – string
- *   confirmLabel – string (default "Confirm")
- *   cancelLabel  – string (default "Cancel")
- *   danger     – boolean (red confirm button)
- *   loading    – boolean
- *   onConfirm  – () => void
- *   onCancel   – () => void
+ * A2 §3.5: migrated .jsx → .tsx with typed props (no behaviour change).
  */
+export interface ConfirmDialogProps {
+  open: boolean;
+  title?: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+  loading?: boolean;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+}
+
 export function ConfirmDialog({
   open,
   title = 'Are you sure?',
@@ -28,10 +30,10 @@ export function ConfirmDialog({
   loading = false,
   onConfirm,
   onCancel,
-}) {
+}: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return;
-    const handler = (e) => {
+    const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel?.();
     };
     document.addEventListener('keydown', handler);
@@ -42,14 +44,12 @@ export function ConfirmDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={loading ? undefined : onCancel}
         aria-hidden="true"
       />
 
-      {/* Dialog */}
       <div
         role="alertdialog"
         aria-modal="true"

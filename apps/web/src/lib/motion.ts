@@ -1,9 +1,10 @@
-// Stage 2 Motion decision (plan v3.0 section 6.5, 2026-11-13):
-// framer-motion is NOT installed. Stage 2 needs only a small FLIP + count-up
-// subset; adopting a ~35-45KB-gzip library for that fails the budget math.
-// This module implements the subset with the Web Animations API (zero bytes)
-// using the HQ-0 motion tokens. Revisit only if a later stage needs something
-// WAAPI genuinely cannot do — and measure gzip before adopting.
+// Stage 2 Motion decision (plan v3.0 §6.5) — UPDATED F4-02 (Amendment 2 §3.4):
+// `motion` (the framer-motion successor) is the ONE animation library allowed
+// in apps/web; the framer-motion package has been removed. This module keeps
+// the zero-dependency WAAPI subset (count-up, FLIP, fade-in) for the cases a
+// full animation lib isn't worth the bytes. All durations and easings mirror
+// the --hq-duration-* / --hq-ease-* design tokens; every helper honours
+// prefers-reduced-motion.
 
 const reduced = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

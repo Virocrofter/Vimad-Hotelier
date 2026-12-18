@@ -2,7 +2,7 @@
 
 import { Skeleton } from '@/components/ui/skeleton';
 
-export function LoadingSkeleton({ count = 3 }) {
+export function LoadingSkeleton({ count = 3 }: { count?: number }) {
   return (
     <div className="space-y-4">
       {Array.from({ length: count }).map((_, i) => (
@@ -24,7 +24,7 @@ export function CardSkeleton() {
   );
 }
 
-export function TableSkeleton({ rows = 5 }) {
+export function TableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="space-y-2">
       <Skeleton className="h-10 w-full" />

@@ -3,7 +3,7 @@
  * footer action bar, full-width expand. Ships loading / error /
  * permission-denied states. Esc closes; role=dialog + aria-modal. */
 import { useEffect, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import { drawerVariants, fade } from '../motion';
 
 type DrawerProps = {
