@@ -1,4 +1,0 @@
-PASS login
-PASS demo group present — 9 groups
-PASS sticky totals bar renders — Group total=1
-PASS bills render as cards with per-item move — 6 move selects
