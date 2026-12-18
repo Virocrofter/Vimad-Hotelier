@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""scripts/ds-contrast-audit.py — DS token-matrix WCAG audit (HK-03/DS-02).
-Reads design-tokens/tokens.json, computes contrast ratios for every
-foreground x background pair the components actually use, and flags pairs
-below AA (4.5:1 normal text, 3:1 large text / icons).
+"""scripts/ds-contrast-audit.py — DS token-matrix WCAG audit (DS-02 / A2 §2.1, §2.2).
+Reads apps/web/design-tokens/tokens.json and checks every pair the system uses:
+  text       >= 4.5:1  (AA normal text)
+  solid      >= 4.5:1  (foreground on its own badge/button colour)
+  soft chip  >= 4.5:1  (soft-fg on a 12% soft ground over surface, and on surface)
+  non-text   >= 3.0:1  (control borders --input, chart series on --surface)
 """
 import io, json, sys
 
@@ -23,10 +25,9 @@ def ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 def tint(bg, fg, pct):
-    """approximate a /10 tailwind tint: bg mixed with fg at pct over surface"""
     r1, g1, b1 = hex_rgb(bg)
     r2, g2, b2 = hex_rgb(fg)
-    return '#%02x%02x%02x' % tuple(round((1 - pct) * c1 + pct * c2) * 255 if False else round(((1 - pct) * c1 + pct * c2) * 255) for c1, c2 in ((r1, r2), (g1, g2), (b1, b2)))
+    return '#%02x%02x%02x' % tuple(round(((1 - pct) * c1 + pct * c2) * 255) for c1, c2 in ((r1, r2), (g1, g2), (b1, b2)))
 
 tokens = json.load(io.open('apps/web/design-tokens/tokens.json', encoding='utf-8'))
 flat = {}
@@ -41,16 +42,21 @@ walk(tokens, [])
 
 SURFACES = ['background', 'surface', 'surface-elevated', 'muted', 'accent', 'card', 'popover']
 TEXT_FGS = ['foreground', 'text-primary', 'text-secondary', 'text-muted', 'muted-foreground']
-SOLID = [  # foreground-on-own-color badge/button pairs
+SOLID = [  # foreground-on-own-colour badge/button pairs (>= 4.5)
+    ('primary-foreground', 'primary'), ('secondary-foreground', 'secondary'),
+    ('accent-foreground', 'accent'), ('success-foreground', 'success'),
     ('info-foreground', 'info'), ('warning-foreground', 'warning'),
     ('danger-foreground', 'danger'), ('neutral-foreground', 'neutral'),
-    ('accent-foreground', 'accent'), ('primary-foreground', 'primary'),
-    ('secondary-foreground', 'secondary'),
 ]
-SOFT = [  # soft-fg on its /10 tint over surface (chip pattern)
-    ('danger-soft-fg', 'danger'), ('warning-soft-fg', 'warning'),
-    ('info-soft-fg', 'info'), ('accent-soft-fg', 'accent'),
+SOFT = [  # soft-fg on its 12% soft ground over surface (>= 4.5, and on surface)
+    ('success-soft-fg', 'success'), ('warning-soft-fg', 'warning'),
+    ('danger-soft-fg', 'danger'), ('info-soft-fg', 'info'),
+    ('accent-soft-fg', 'accent'), ('neutral-soft-fg', 'neutral'),
 ]
+NONTEXT = [  # (foreground, background, label) >= 3.0 per WCAG 1.4.11 / A2 §2.2 charts
+    ('input', 'surface', 'control border'),
+]
+CHARTS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6']
 
 fails = []
 lines = []
@@ -67,7 +73,7 @@ for theme in ('light', 'dark'):
         r = ratio(t(fg), t(bg))
         ok = r >= 4.5
         if not ok:
-            fails.append((theme, fg, bg, r, 'large?'))
+            fails.append((theme, fg, bg, r))
         lines.append(f"{'PASS' if ok else 'FAIL'} {theme} {fg} on {bg} = {r:.2f}:1")
     for fg, base in SOFT:
         chip_bg = tint(t('surface'), t(base), 0.12)
@@ -75,11 +81,23 @@ for theme in ('light', 'dark'):
         r2 = ratio(t(fg), t('surface'))
         ok = r >= 4.5 and r2 >= 4.5
         if not ok:
-            fails.append((theme, fg, base + '-tint', r))
-        lines.append(f"{'PASS' if ok else 'FAIL'} {theme} {fg} on {base}/10-chip = {r:.2f}:1 (on surface {r2:.2f}:1)")
+            fails.append((theme, fg, base + '-soft', r))
+        lines.append(f"{'PASS' if ok else 'FAIL'} {theme} {fg} on {base}/12-soft = {r:.2f}:1 (on surface {r2:.2f}:1)")
+    for fg, bg, label in NONTEXT:
+        r = ratio(t(fg), t(bg))
+        ok = r >= 3.0
+        if not ok:
+            fails.append((theme, fg, bg, r))
+        lines.append(f"{'PASS' if ok else 'FAIL'} {theme} {fg} on {bg} [{label}] = {r:.2f}:1")
+    for ch in CHARTS:
+        r = ratio(t(ch), t('surface'))
+        ok = r >= 3.0
+        if not ok:
+            fails.append((theme, ch, 'surface', r))
+        lines.append(f"{'PASS' if ok else 'FAIL'} {theme} {ch} on surface [chart] = {r:.2f}:1")
 
 print('\n'.join(lines))
-print(f"\n{len(lines) - len(fails)}/{len(lines)} pairs pass AA")
+print(f"\n{len(lines) - len(fails)}/{len(lines)} pairs pass")
 if fails:
     print("FAILING:")
     for f in fails:
