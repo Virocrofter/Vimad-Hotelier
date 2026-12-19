@@ -14,3 +14,15 @@ Remaining in batch: 2b six Create dialogs (components/create/*, flips registry
 entries to dialog mode) · 2c backend [V] bindings (read-first per map) · palette
 registry wiring (Elevated, no regression if sequenced after) · propertyStore
 reset-contract verification.
+
+F4-04 — step 2b-1: NewGuest + NewTask dialogs (2026-12-19)
+- components/create/NewGuestDialog.tsx — fields mirror guestCreateSchema exactly;
+  success: invalidates guest queries, toast, opens created guest. Consent
+  checkbox deferred to 2c (no GuestConsent write exists yet).
+- components/create/NewTaskDialog.tsx — fields mirror POST /tasks (department
+  enum ground-truthed from tasks.routes.ts); requires selected property.
+  Due-time + linkers deferred: dueAt not in create schema (2c backend);
+  linkers stay on full pages (no capability loss — pages remain fallbacks).
+- actionRegistry: new-guest + new-task now lazy-load their dialogs (code-split).
+- eslint grandfather register: src/router.tsx exemption removed (2a cleanup that
+  prettier-spaced anchor had silently failed).

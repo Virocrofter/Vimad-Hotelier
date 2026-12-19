@@ -121,7 +121,6 @@ export default defineConfig([
       'src/components/demo-tour.jsx', // Round 11 tour rebuild
       'src/components/room-plan/**', // F6-03 tape chart (state-token block colours)
       'src/lib/theme-config.ts', // F5/F11-02a chart theme -> designTokens
-      'src/router.tsx', // F4-04 (NEXT BATCH) — 2 sites
       'src/app/app/ar/page.jsx', // Round 9
       'src/app/app/chain-dashboard/page.jsx', // Round 10 chain proof
       'src/app/app/chain-loyalty/page.jsx', // Round 10 chain proof

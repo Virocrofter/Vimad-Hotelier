@@ -9,7 +9,7 @@
  *   instead of navigating. Entries ship without `dialog` until the F4-04 dialog
  *   batch lands — behaviour until then is identical to today (navigate).
  */
-import type { ComponentType, LazyExoticComponent } from 'react';
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   CalendarCheck,
@@ -67,6 +67,7 @@ export const actionRegistry: ActionRegistryEntry[] = [
     resource: 'guest',
     action: 'create',
     route: '/app/guests',
+    dialog: lazy(() => import('../components/create/NewGuestDialog')),
     keywords: ['guest', 'profile', 'customer', 'traveller'],
   },
   {
@@ -77,6 +78,7 @@ export const actionRegistry: ActionRegistryEntry[] = [
     resource: 'task',
     action: 'create',
     route: LINKS.tasks,
+    dialog: lazy(() => import('../components/create/NewTaskDialog')),
     keywords: ['task', 'todo', 'housekeeping', 'maintenance', 'job'],
   },
   {
