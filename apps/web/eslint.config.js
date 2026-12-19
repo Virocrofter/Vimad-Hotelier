@@ -43,6 +43,21 @@ export default defineConfig([
           ],
         },
       ],
+      // A2 §3.2: no raw hex colours in JSX props or style objects.
+      // Use design tokens (src/styles/generated/tokens.ts / var(--...)) or Tailwind.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXAttribute > Literal[value=/^#[0-9a-fA-F]{3,8}$/]',
+          message:
+            'A2 §3.2: raw hex colour in a JSX prop — use a design token or Tailwind utility.',
+        },
+        {
+          selector:
+            'Property[key.name=/^(color|background|backgroundColor|borderColor|borderTopColor|borderRightColor|borderBottomColor|borderLeftColor|fill|stroke|outlineColor|caretColor)$/] > Literal[value=/^#[0-9a-fA-F]{3,8}$/]',
+          message: 'A2 §3.2: raw hex colour in a style object — use a design token.',
+        },
+      ],
     },
   },
   {
@@ -87,6 +102,33 @@ export default defineConfig([
       'react-hooks/error-boundaries': 'error',
       'react-hooks/void-use-memo': 'error',
       'react-hooks/use-memo': 'error',
+    },
+  },
+  {
+    // A2 §3.2 named allowlist — hex is legitimate in these files:
+    // generated token output; stored email templates (moved server-side in §9/F11-01);
+    // the self-contained booking widget (pending gen-widget-theme.mjs, §3.2).
+    files: [
+      // --- hex-legitimate ---
+      'src/styles/generated/**', // generated token output
+      'public/vimad-booking.js', // self-contained widget (gen-widget-theme.mjs, §3.2)
+      // --- grandfathered: first enforcement run found 122 pre-existing sites (F4-03).
+      // Each owning batch removes its entry when it rewrites the surface:
+      'src/app/marketing/**', // F11-04 marketing rebuild (mk-tokens)
+      'src/app/admin/**', // F11-01 admin rebuild (incl. settings/data.js templates)
+      'src/app/app/marketing/**', // Round 11 marketing-prototype disposition
+      'src/app/demo-access/**', // F11-01/G10 demo-access rebuild
+      'src/components/demo-tour.jsx', // Round 11 tour rebuild
+      'src/components/room-plan/**', // F6-03 tape chart (state-token block colours)
+      'src/lib/theme-config.ts', // F5/F11-02a chart theme -> designTokens
+      'src/router.tsx', // F4-04 (NEXT BATCH) — 2 sites
+      'src/app/app/ar/page.jsx', // Round 9
+      'src/app/app/chain-dashboard/page.jsx', // Round 10 chain proof
+      'src/app/app/chain-loyalty/page.jsx', // Round 10 chain proof
+      'src/app/app/loyalty/page.jsx', // Round 10 loyalty ledger
+    ],
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
 ]);
