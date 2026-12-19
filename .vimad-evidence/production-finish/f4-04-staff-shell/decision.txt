@@ -26,3 +26,29 @@ F4-04 — step 2b-1: NewGuest + NewTask dialogs (2026-12-19)
 - actionRegistry: new-guest + new-task now lazy-load their dialogs (code-split).
 - eslint grandfather register: src/router.tsx exemption removed (2a cleanup that
   prettier-spaced anchor had silently failed).
+
+F4-04 — step 2b-2: RoomCharge + TakePayment dialogs (2026-12-19, branch f4-04b)
+- InHouseReservationSelect: shared searchable picker over GET /v1/reservations
+  ?status=checked_in&search= (envelope-normalised), full keyboard nav.
+- RoomChargeDialog: mirrors POST /v1/folios/charge-to-room (409 NOT_IN_HOUSE/
+  NO_FOLIO server-enforced). Whole-Rand constraint client-side: the route
+  rejects non-integer major units; cents stay on the folio until 2c minor units.
+- TakePaymentDialog: CARD-VIA-PAYSTACK-HOSTED ONLY. Mirrors initialize schema
+  (email/amountMinor/type/idempotencyKey 8-128, optional reservation anchor);
+  success = redirect to authorizationUrl; verification on return is server-
+  side (Round 3 kernel). Cash/EFT/voucher DEFERRED to 2c — today they'd post
+  through the flagged folio bypass (backend-map: kernel only). Demo tenant
+  shows the kernel's honest PAYMENTS_DEMO_BLOCKED error.
+
+F4-04 — step 2b-3: NewReservationDialog (2026-12-19, branch f4-04b)
+- Endpoints verified on live source (NOT map blind): quote = GET /v1/rates/quote
+  (pricingRulesRouter mounted at /v1/rates, perm rate_plan:read; rateGridsRouter
+  at /v1/rates has no GET /:id — no shadowing). Plans = /v1/rates/plans.
+  Availability = /v1/rates/availability (physical minus stays; create locks
+  inventory + assertSellable at commit so oversell is impossible).
+- Money trap avoided: createReservationInner defaults rate to 0 for roomType-
+  only bookings when rate omitted. Dialog sends rate = quote.total/nights
+  (unrounded float) from server getQuote — server totalAmount == quote.total to
+  the cent. User never types a rate. Per-night stay-rate binding = 2c.
+- Guest search-or-create inline (no nested dialogs); RoomType has name/code.
+- Registry now 5 of 6 dialog entries (only guest-message remains, needs 2c).
