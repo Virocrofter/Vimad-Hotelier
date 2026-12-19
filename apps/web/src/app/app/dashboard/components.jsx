@@ -228,6 +228,16 @@ export function AlertsPanel({ alerts, loading, onDismiss, onDismissAll }) {
               {active.map((alert) => {
                 const meta = severityMeta[alert.severity] ?? severityMeta.info;
                 const Icon = meta.icon;
+                // Data guard: the alerts feed can emit null/invalid timestamps;
+                // ActivityFeed (same file) already guards its own time parse.
+                let timeAgo;
+                try {
+                  timeAgo = alert.timestamp
+                    ? formatDistanceToNow(parseISO(alert.timestamp), { addSuffix: true })
+                    : '';
+                } catch {
+                  timeAgo = '';
+                }
                 return (
                   <div key={alert.id} className={cn('relative px-4 py-3', meta.bg)}>
                     <div className="flex items-start gap-3">
@@ -241,9 +251,7 @@ export function AlertsPanel({ alerts, loading, onDismiss, onDismissAll }) {
                           {alert.message}
                         </p>
                         <div className="mt-1.5 flex items-center gap-3">
-                          <span className="text-[10px] text-text-muted">
-                            {formatDistanceToNow(parseISO(alert.timestamp), { addSuffix: true })}
-                          </span>
+                          <span className="text-[10px] text-text-muted">{timeAgo}</span>
                           {alert.actionUrl && (
                             <Link
                               to={alert.actionUrl}

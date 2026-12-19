@@ -1,7 +1,9 @@
-import { useLocation } from 'react-router-dom';
-/* apps/web/src/components/layout/Topbar.tsx */
+/* apps/web/src/components/layout/Topbar.tsx — A2 §5.1 F4-04 composition.
+ * Left → right: PropertySwitcher · BusinessDatePill · title · Search ·
+ * AlertCluster · Create · Theme · User. The 1s browser clock was removed from
+ * the bar and demoted into the user menu (owner sign-off in the F4-04 manifests). */
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, LogOut, Search, Settings } from 'lucide-react';
 import GlobalCreateMenu from './GlobalCreateMenu';
 import { useAuth } from '../../hooks/useAuth';
@@ -15,56 +17,55 @@ export function Topbar() {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState(() => new Date());
 
+  // Clock lives on for the user-menu readout only (demoted per A2 §5.1).
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
 
   useEffect(() => {
+    if (!menuOpen) return;
     const onClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, []);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
   const initials =
     `${user?.firstName?.[0] ?? ''}${user?.lastName?.[0] ?? ''}`.toUpperCase() ||
     (user?.email?.[0] ?? 'V').toUpperCase();
 
   return (
-    <header className="z-20 flex h-16 shrink-0 items-center justify-between border-b border-border bg-surface px-4 lg:px-6">
-      {/* Title */}
-      <div className="flex items-center gap-4 pl-10 lg:pl-0">
+    <header className="z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:px-6">
+      {/* 1+2. Dominant operating context — property, then business date (A2 §5.1) */}
+      <div className="flex items-center gap-3">
+        <PropertySwitcher />
+        <BusinessDatePill />
+      </div>
+
+      {/* 3. Contextual page title */}
+      <div className="flex min-w-0 flex-1 items-center gap-4 pl-10 lg:pl-0">
         <HeaderTitle />
       </div>
 
       <div className="flex items-center gap-3 lg:gap-4">
-        {/* Live business clock */}
-        <div className="hidden text-right md:block">
-          <p className="text-sm font-medium tabular-nums text-text-primary">
-            {now.toLocaleTimeString('en-ZA', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            })}
-          </p>
-          <p className="text-xs capitalize text-text-muted">
-            {now.toLocaleDateString('en-ZA', {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            })}
-          </p>
-        </div>
-
-        <div className="hidden h-8 w-px bg-border md:block" />
-
+        {/* 4. Global search (⌘K primary; pill for discoverability) */}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('vimad:open-palette'))}
@@ -75,19 +76,23 @@ export function Topbar() {
           Search…
           <kbd className="rounded border border-border px-1 text-[10px]">⌘K</kbd>
         </button>
-        <BusinessDatePill />
-        <AlertCluster />
-        <GlobalCreateMenu />
-        <ThemeToggle />
 
-        <PropertySwitcher />
+        {/* 5. The one alert surface */}
+        <AlertCluster />
+
+        {/* 6. Create — registry-driven (F4-04) */}
+        <GlobalCreateMenu />
+
+        {/* 7. Theme */}
+        <ThemeToggle />
 
         <div className="h-8 w-px bg-border" />
 
-        {/* User menu */}
+        {/* 8. User menu — identity, demoted clock, settings, logout */}
         {user && (
           <div className="relative" ref={menuRef}>
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-expanded={menuOpen}
@@ -120,6 +125,19 @@ export function Topbar() {
                     {user.firstName ?? ''} {user.lastName ?? ''}
                   </p>
                   <p className="truncate text-xs text-text-muted">{user.email ?? ''}</p>
+                  <p className="mt-1 text-xs tabular-nums text-text-muted">
+                    {now.toLocaleTimeString('en-ZA', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })}{' '}
+                    ·{' '}
+                    {now.toLocaleDateString('en-ZA', {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                    })}
+                  </p>
                 </div>
                 <div className="p-1.5">
                   <Link
