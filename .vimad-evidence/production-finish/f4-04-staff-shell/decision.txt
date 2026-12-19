@@ -1,0 +1,16 @@
+F4-04 — step 2a: staff-shell mechanics (2026-12-19)
+Manifests committed first (69da011, §4 gate). This step:
+- lib/actionRegistry.ts: typed registry, six create entries, permOf() contract.
+  GlobalCreateMenu + (next step) CommandPalette read it — divergence impossible.
+- Topbar.tsx: §5.1 order (PropertySwitcher · BusinessDatePill · title · Search ·
+  AlertCluster · Create · Theme · User). Browser clock REMOVED from bar per A2 §5.1,
+  demoted into user menu (owner sign-off: Vin). User menu gains Escape + focus return.
+- GlobalCreateMenu.tsx: registry-driven, full menu keyboard semantics
+  (Arrow/Home/End/Enter/Escape, roving focus), dialog slot per entry; entries without
+  a dialog navigate to their fallback page — behaviour identical to pre-F4-04.
+- router.tsx: 2 registered hex sites -> var(--foreground)/var(--primary); router.tsx
+  removed from the eslint grandfather register.
+Remaining in batch: 2b six Create dialogs (components/create/*, flips registry
+entries to dialog mode) · 2c backend [V] bindings (read-first per map) · palette
+registry wiring (Elevated, no regression if sequenced after) · propertyStore
+reset-contract verification.

@@ -30,11 +30,11 @@ function NotFoundDebug() {
   // only safe navigation is offered.
   const debug = import.meta.env.DEV;
   return (
-    <div style={{ padding: 48, fontFamily: 'monospace', color: '#fff' }}>
+    <div style={{ padding: 48, fontFamily: 'monospace', color: 'var(--foreground)' }}>
       <h1 style={{ fontSize: 20, fontWeight: 700 }}>Page not found</h1>
       <p style={{ marginTop: 12 }}>This page does not exist or may have moved.</p>
       <p style={{ marginTop: 16 }}>
-        <a href="/app/dashboard" style={{ color: '#7c8cf8' }}>
+        <a href="/app/dashboard" style={{ color: 'var(--primary)' }}>
           → Go to dashboard
         </a>
       </p>
