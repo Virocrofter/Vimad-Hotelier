@@ -1,0 +1,19 @@
+F4-03 — hygiene gates turn-on (2026-12-19)
+Scope (A2 §3.1–3.2, §12.3 step 6):
+- stylelint: generated/ excluded; marketing CSS exempt until F11-04 (mk-tokens).
+- CI Lint job gains: lint:tokens + hygiene ratchet.
+- ESLint: no-restricted-syntax bans raw hex in JSX props + style objects.
+
+First-run findings (debt surfaced, not created):
+1. lint:tokens was red on main since ~2026-11-27 (marketing-home.css, 112 violations) —
+   never caught: not wired into CI. Fixed by marketing override + CI wiring.
+2. ESLint hex rule first run: 122 sites / 30 files — all prototype-era surfaces the plan
+   already schedules for rebuild. Grandfathered by owning batch (ratchet clause §3.1):
+   admin/**>F11-01 | app/app/marketing/**>Round 11 | room-plan/**>F6-03 |
+   theme-config.ts>F5/F11-02a | router.tsx>F4-04 (next) | demo-access+tour>F11-01 |
+   loyalty/chain/ar>Rounds 9-10 | marketing public pages>F11-04.
+   F4-04 MUST clean router.tsx's 2 sites as part of its work.
+Recorded debt (warnings, non-blocking): 9 unused eslint-disable directives +
+26 react-refresh warnings — cleanup lands with Round 11 / F11-01.
+Manifest CI job: deferred to F4-04 (ships with first manifests).
+Next: F4-04 staff shell + real Global Create.
