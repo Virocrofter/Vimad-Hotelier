@@ -56,6 +56,7 @@ export const actionRegistry: ActionRegistryEntry[] = [
     resource: 'reservation',
     action: 'create',
     route: LINKS.newReservation,
+    dialog: lazy(() => import('../components/create/NewReservationDialog')),
     keywords: ['booking', 'reservation', 'stay', 'book', 'arrival'],
     shortcut: 'N',
   },
