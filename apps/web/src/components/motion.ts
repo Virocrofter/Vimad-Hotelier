@@ -1,8 +1,8 @@
 /* apps/web/src/components/motion.ts — shared motion primitives (blueprint S10).
- * Stack: framer-motion + tailwindcss-animate. Tokens binding:
+ * Stack: motion (framer-motion successor) + tailwindcss-animate. Tokens binding:
  * spring stiffness 300 damping 30 · durations 150/250/400 · one ease curve
  * [0.22, 1, 0.36, 1] · stagger 20-40ms · prefers-reduced-motion = fades only. */
-import { motion, type Variants } from 'framer-motion';
+import { motion, type Variants } from 'motion/react';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 

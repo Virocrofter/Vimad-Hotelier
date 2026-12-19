@@ -1,23 +1,22 @@
 'use client';
 
-import { Inbox, AlertCircle } from 'lucide-react';
+import type { ComponentType } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export function EmptyState({
-  title = 'No data found',
-  description = 'There is nothing to display here yet.',
-  actionLabel,
-  onAction,
-  icon: Icon = Inbox,
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center p-8 text-center">
-      <Icon className="h-12 w-12 text-muted-foreground mb-4" />
-      <h3 className="text-lg font-semibold mb-2">{title}</h3>
-      <p className="text-sm text-muted-foreground mb-4 max-w-md">{description}</p>
-      {actionLabel && onAction && <Button onClick={onAction}>{actionLabel}</Button>}
-    </div>
-  );
+type IconComponent = ComponentType<{ className?: string }>;
+
+/**
+ * A2 §3.5: migrated .jsx → .tsx. The legacy duplicate `EmptyState` export was
+ * removed — every importer uses '@/components/ui/EmptyState' (verified by grep,
+ * F4-02). ErrorState keeps its original API.
+ */
+export interface ErrorStateProps {
+  title?: string;
+  error?: unknown;
+  onRetry?: () => void;
+  retryLabel?: string;
+  icon?: IconComponent;
 }
 
 export function ErrorState({
@@ -26,12 +25,12 @@ export function ErrorState({
   onRetry,
   retryLabel = 'Try again',
   icon: Icon = AlertCircle,
-}) {
+}: ErrorStateProps) {
   const message =
     typeof error === 'string'
       ? error
       : error && typeof error === 'object' && 'message' in error
-        ? error.message
+        ? String((error as { message: unknown }).message)
         : null;
 
   return (
