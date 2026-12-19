@@ -3,7 +3,11 @@
  * Run: npm run tokens:build  (from apps/web). Generated files: DO NOT EDIT. */
 import StyleDictionary from 'style-dictionary';
 
-const SEL = { light: ':root:not(.dark)', dark: ':root.dark', density: "[data-density='compact']" };
+const SEL = {
+  light: ':root:not(.dark)',
+  dark: ':root.dark',
+  density: "html[data-density='compact'], html[data-density='operational']",
+};
 
 const cssFormat = ({ dictionary }) => {
   const groups = { light: [], dark: [], density: [] };
