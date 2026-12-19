@@ -26,3 +26,16 @@ F4-04 — step 2b-1: NewGuest + NewTask dialogs (2026-12-19)
 - actionRegistry: new-guest + new-task now lazy-load their dialogs (code-split).
 - eslint grandfather register: src/router.tsx exemption removed (2a cleanup that
   prettier-spaced anchor had silently failed).
+
+F4-04 — step 2b-2: RoomCharge + TakePayment dialogs (2026-12-19, branch f4-04b)
+- InHouseReservationSelect: shared searchable picker over GET /v1/reservations
+  ?status=checked_in&search= (envelope-normalised), full keyboard nav.
+- RoomChargeDialog: mirrors POST /v1/folios/charge-to-room (409 NOT_IN_HOUSE/
+  NO_FOLIO server-enforced). Whole-Rand constraint client-side: the route
+  rejects non-integer major units; cents stay on the folio until 2c minor units.
+- TakePaymentDialog: CARD-VIA-PAYSTACK-HOSTED ONLY. Mirrors initialize schema
+  (email/amountMinor/type/idempotencyKey 8-128, optional reservation anchor);
+  success = redirect to authorizationUrl; verification on return is server-
+  side (Round 3 kernel). Cash/EFT/voucher DEFERRED to 2c — today they'd post
+  through the flagged folio bypass (backend-map: kernel only). Demo tenant
+  shows the kernel's honest PAYMENTS_DEMO_BLOCKED error.

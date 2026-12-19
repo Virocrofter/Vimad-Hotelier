@@ -89,6 +89,7 @@ export const actionRegistry: ActionRegistryEntry[] = [
     resource: 'folio',
     action: 'payment',
     route: LINKS.billing,
+    dialog: lazy(() => import('../components/create/TakePaymentDialog')),
     keywords: ['payment', 'pay', 'card', 'settle', 'deposit'],
   },
   {
@@ -99,6 +100,7 @@ export const actionRegistry: ActionRegistryEntry[] = [
     resource: 'folio',
     action: 'create',
     route: LINKS.chargeToRoom,
+    dialog: lazy(() => import('../components/create/RoomChargeDialog')),
     keywords: ['charge', 'room', 'post', 'folio', 'pos'],
   },
   {
