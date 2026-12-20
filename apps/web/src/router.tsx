@@ -260,7 +260,7 @@ export const router = createBrowserRouter([
     errorElement: <RouterError />,
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
-      { path: 'dashboard', ...page(() => import('./app/app/dashboard/page')) },
+      { path: 'dashboard', ...page(() => import('./app/app/dashboard/page.tsx')) },
       {
         path: 'reservations',
         children: [
