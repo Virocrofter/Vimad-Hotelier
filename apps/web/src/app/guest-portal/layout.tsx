@@ -1,289 +1,305 @@
-import { useState } from 'react';
-import { Outlet, useLocation, NavLink } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Home,
-  Calendar,
-  KeyRound,
-  UtensilsCrossed,
+  BedDouble,
+  Bell,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   Crown,
-  MessageSquare,
-  User,
-  Menu,
-  X,
-  ChevronRight,
-  Bell,
-  LogOut,
+  FileText,
   HelpCircle,
+  Home,
+  KeyRound,
+  LogOut,
+  Menu,
+  MessageSquare,
   Settings,
+  User,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useStayDetails, useGuestSignOut } from '../../hooks/useGuestPortalData';
-import { t } from '../../i18n/guestI18n';
-import { useNavigate } from 'react-router-dom';
+import { getGuestToken } from '../../hooks/guestPortalApi';
+import GuestMoreSheet from './GuestMoreSheet';
+import {
+  GUEST_PRIMARY_DESTINATIONS,
+  getGuestMoreItems,
+  getGuestSessionBanner,
+} from './guestShellNav';
 
-interface NavItem {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  href: string;
-}
+const PRIMARY_ICONS: Record<string, LucideIcon> = {
+  home: Home,
+  stay: BedDouble,
+  billing: CreditCard,
+  messages: MessageSquare,
+};
 
-interface BottomNavItem {
-  label: string;
-  icon: LucideIcon;
-  href: string;
-}
+const MORE_ICONS: Record<string, LucideIcon> = {
+  bookings: CalendarDays,
+  loyalty: Crown,
+  profile: User,
+  documents: FileText,
+  help: HelpCircle,
+  settings: Settings,
+  'digital-key': KeyRound,
+};
 
-const navItems: NavItem[] = [
-  { id: 'dashboard', label: t('nav.dashboard'), icon: Home, href: '/guest-portal' },
-  { id: 'booking', label: 'My Bookings', icon: Calendar, href: '/guest-portal/booking' },
-  { id: 'keys', label: 'Digital Key', icon: KeyRound, href: '/guest-portal/keys' },
-  { id: 'stay', label: 'In-Stay', icon: UtensilsCrossed, href: '/guest-portal/stay' },
-  { id: 'billing', label: t('nav.billing'), icon: CreditCard, href: '/guest-portal/billing' },
-  { id: 'loyalty', label: 'Loyalty', icon: Crown, href: '/guest-portal/loyalty' },
-  { id: 'messages', label: 'Messages', icon: MessageSquare, href: '/guest-portal/messages' },
-  { id: 'profile', label: t('nav.profile'), icon: User, href: '/guest-portal/profile' },
-];
-
-const bottomNavItems: BottomNavItem[] = [
-  { label: t('nav.help'), icon: HelpCircle, href: '/guest-portal/support' },
-  { label: 'Settings', icon: Settings, href: '/guest-portal/profile/preferences' },
-];
+const linkBase =
+  'flex min-h-[44px] items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export default function GuestPortalLayout() {
-  const location = useLocation();
   const navigate = useNavigate();
   const signOut = useGuestSignOut();
-  const { data: stay } = useStayDetails();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const stayQuery = useStayDetails();
+  const stay = stayQuery.data;
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const toggleSidebar = () => setSidebarOpen((open) => !open);
-  const logout = () => {
+  const token = getGuestToken();
+  const digitalKeyAvailable = stay?.digitalKeyReady === true;
+  const banner = getGuestSessionBanner(Boolean(token), stayQuery.error ?? undefined);
+  const moreItems = getGuestMoreItems(digitalKeyAvailable);
+
+  const handleSignOut = () => {
     signOut();
-    navigate('/guest-portal/auth/login');
+    setMoreOpen(false);
+    navigate('/guest-portal/auth/login', { replace: true });
   };
 
-  // "Last, First" → first / last
-  const nameParts = stay?.guestName?.includes(',')
-    ? stay.guestName.split(',').map((s: string) => s.trim())
-    : ['', stay?.guestName ?? ''];
-  const firstName = nameParts[1] ?? '';
-  const lastName = nameParts[0] ?? '';
-
-  const isItemActive = (href: string) =>
-    location.pathname === href || location.pathname.startsWith(`${href}/`);
+  const closeMore = () => setMoreOpen(false);
 
   return (
-    <div className="flex min-h-screen bg-background">
-      {/* Desktop Sidebar */}
+    <div className="min-h-screen bg-background">
       <aside
+        aria-label="Guest navigation"
         className={cn(
-          'fixed left-0 top-0 z-40 hidden h-screen flex-col border-r border-border bg-surface transition-all duration-300 lg:flex',
-          sidebarOpen ? 'w-64' : 'w-16'
+          'fixed left-0 top-0 z-40 hidden h-screen flex-col border-r border-border bg-surface lg:flex',
+          sidebarOpen ? 'w-64' : 'w-20'
         )}
       >
-        {/* Logo */}
         <div className="flex h-16 items-center border-b border-border px-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
-            <span className="text-sm font-bold text-white">V</span>
-          </div>
-          {sidebarOpen && (
-            <span className="ml-3 text-sm font-bold text-text-primary">Vimad Guest</span>
-          )}
+          <Link
+            to="/guest-portal"
+            aria-label="Vimad Guest Home"
+            className="flex min-h-[44px] items-center gap-2 text-sm font-semibold text-text-primary"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+              V
+            </span>
+            {sidebarOpen && <span>Vimad Guest</span>}
+          </Link>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 space-y-1 overflow-auto px-2 py-4">
-          {navItems.map((item) => {
-            const isActive = isItemActive(item.href);
+        <nav
+          aria-label="Guest destinations"
+          data-testid="guest-desktop-nav"
+          className="flex-1 space-y-1 overflow-y-auto p-2"
+        >
+          {GUEST_PRIMARY_DESTINATIONS.map((item) => {
+            const Icon = PRIMARY_ICONS[item.id] ?? Home;
             return (
               <NavLink
                 key={item.id}
                 to={item.href}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-secondary/10 text-secondary'
-                    : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary',
-                  !sidebarOpen && 'justify-center'
-                )}
+                end={item.id === 'home'}
                 title={!sidebarOpen ? item.label : undefined}
+                className={({ isActive }) =>
+                  cn(
+                    linkBase,
+                    sidebarOpen ? 'gap-3 px-3' : 'justify-center px-2',
+                    isActive
+                      ? 'bg-secondary/10 text-secondary'
+                      : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+                  )
+                }
               >
-                <item.icon className="h-5 w-5 shrink-0" />
+                <Icon className="h-5 w-5 shrink-0" />
+                {sidebarOpen && <span data-nav-label>{item.label}</span>}
+              </NavLink>
+            );
+          })}
+
+          <div className="my-2 border-t border-border" />
+          {moreItems.map((item) => {
+            const Icon = MORE_ICONS[item.id] ?? User;
+            return (
+              <NavLink
+                key={item.id}
+                to={item.href}
+                title={!sidebarOpen ? item.label : undefined}
+                className={({ isActive }) =>
+                  cn(
+                    linkBase,
+                    sidebarOpen ? 'gap-3 px-3' : 'justify-center px-2',
+                    isActive
+                      ? 'bg-secondary/10 text-secondary'
+                      : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+                  )
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" />
                 {sidebarOpen && <span>{item.label}</span>}
-                {isActive && sidebarOpen && <ChevronRight className="ml-auto h-4 w-4" />}
               </NavLink>
             );
           })}
         </nav>
 
-        {/* Bottom Actions */}
         <div className="space-y-1 border-t border-border p-2">
-          {bottomNavItems.map((item) => (
-            <a
-              key={item.label}
-              href={item.href}
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary',
-                !sidebarOpen && 'justify-center'
-              )}
-              title={!sidebarOpen ? item.label : undefined}
-            >
-              <item.icon className="h-4 w-4 shrink-0" />
-              {sidebarOpen && <span>{item.label}</span>}
-            </a>
-          ))}
           <button
-            onClick={logout}
+            type="button"
+            onClick={handleSignOut}
+            aria-label="Sign out"
+            title={!sidebarOpen ? 'Sign out' : undefined}
             className={cn(
-              'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger/5',
-              !sidebarOpen && 'justify-center'
+              linkBase,
+              'w-full text-danger hover:bg-danger/10',
+              sidebarOpen ? 'gap-3 px-3' : 'justify-center px-2'
             )}
-            title={!sidebarOpen ? 'Sign Out' : undefined}
           >
             <LogOut className="h-4 w-4 shrink-0" />
-            {sidebarOpen && <span>Sign Out</span>}
+            {sidebarOpen && <span>Sign out</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((open) => !open)}
+            aria-label={sidebarOpen ? 'Collapse navigation' : 'Expand navigation'}
+            className={cn(
+              linkBase,
+              'w-full text-text-muted hover:bg-surface-elevated hover:text-text-primary',
+              sidebarOpen ? 'gap-3 px-3' : 'justify-center px-2'
+            )}
+          >
+            {sidebarOpen ? (
+              <ChevronLeft className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+            {sidebarOpen && <span>Collapse</span>}
           </button>
         </div>
-
-        {/* Toggle */}
-        <button
-          onClick={toggleSidebar}
-          className="absolute -right-3 top-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-text-muted shadow-sm hover:text-text-primary"
-        >
-          {sidebarOpen ? <X className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-        </button>
       </aside>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-surface lg:hidden">
-        <div className="flex items-center justify-around py-2">
-          {navItems.slice(0, 5).map((item) => {
-            const isActive = isItemActive(item.href);
-            return (
-              <a
-                key={item.id}
-                href={item.href}
-                className={cn(
-                  'flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium transition-colors',
+      <nav
+        aria-label="Guest destinations"
+        data-testid="guest-mobile-nav"
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-border bg-surface lg:hidden"
+      >
+        {GUEST_PRIMARY_DESTINATIONS.map((item) => {
+          const Icon = PRIMARY_ICONS[item.id] ?? Home;
+          return (
+            <NavLink
+              key={item.id}
+              to={item.href}
+              end={item.id === 'home'}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isActive ? 'text-secondary' : 'text-text-muted'
-                )}
-              >
-                <item.icon className="h-5 w-5" />
-                <span className="max-w-14 truncate">{item.label}</span>
-              </a>
-            );
-          })}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium text-text-muted"
-          >
-            <Menu className="h-5 w-5" />
-            <span>More</span>
-          </button>
-        </div>
+                )
+              }
+            >
+              <Icon className="h-5 w-5 shrink-0" />
+              <span data-nav-label className="whitespace-nowrap">
+                {item.label}
+              </span>
+            </NavLink>
+          );
+        })}
+        <button
+          ref={moreTriggerRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
+          className={cn(
+            'flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            moreOpen ? 'text-secondary' : 'text-text-muted'
+          )}
+        >
+          <Menu className="h-5 w-5 shrink-0" />
+          <span data-nav-label className="whitespace-nowrap">
+            More
+          </span>
+        </button>
       </nav>
 
-      {/* Mobile Menu Overlay */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
-          <div className="absolute bottom-16 left-4 right-4 rounded-xl border border-border bg-surface p-4 shadow-2xl">
-            <div className="space-y-1">
-              {navItems.slice(5).map((item) => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-text-secondary hover:bg-surface-elevated"
-                >
-                  <item.icon className="h-5 w-5" />
-                  {item.label}
-                </a>
-              ))}
-              <div className="my-2 border-t border-border" />
-              {bottomNavItems.map((item) => (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-text-secondary hover:bg-surface-elevated"
-                >
-                  <item.icon className="h-5 w-5" />
-                  {item.label}
-                </a>
-              ))}
-              <button
-                onClick={() => {
-                  logout();
-                  setMobileMenuOpen(false);
-                }}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-danger hover:bg-danger/5"
-              >
-                <LogOut className="h-5 w-5" />
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <GuestMoreSheet
+        open={moreOpen}
+        onClose={closeMore}
+        onSignOut={handleSignOut}
+        digitalKeyAvailable={digitalKeyAvailable}
+        triggerRef={moreTriggerRef}
+      />
 
-      {/* Main Content */}
-      <main
-        className={cn(
-          'flex-1 transition-all duration-300',
-          'lg:ml-16',
-          sidebarOpen && 'lg:ml-64',
-          'pb-20 lg:pb-0'
-        )}
-      >
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-border bg-surface/80 backdrop-blur-md">
-          <div className="flex h-16 items-center justify-between px-4 lg:px-6">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-text-muted lg:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <h2 className="text-sm font-semibold text-text-primary lg:hidden">Vimad Guest</h2>
+      <div className={cn('flex min-h-screen flex-col', sidebarOpen ? 'lg:pl-64' : 'lg:pl-20')}>
+        <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-md">
+          <div className="flex h-16 items-center justify-between gap-2 px-4 lg:px-6">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-text-primary">
+                {stay?.propertyName || 'Vimad Guest'}
+              </p>
             </div>
-
             <div className="flex items-center gap-2">
-              {/* Notifications */}
-              <a
-                href="/guest-portal/messages/notifications"
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-text-muted hover:text-text-primary"
+              <Link
+                to="/guest-portal/messages/notifications"
+                aria-label="Notifications"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-text-muted hover:bg-surface-elevated hover:text-text-primary"
               >
-                <Bell className="h-4 w-4" />
-              </a>
-
-              {/* User */}
-              <a
-                href="/guest-portal/profile"
-                className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5 transition-colors hover:bg-surface-elevated"
+                <Bell className="h-5 w-5" />
+              </Link>
+              <Link
+                to="/guest-portal/profile"
+                aria-label="Open profile"
+                className="flex min-h-[44px] items-center gap-2 rounded-lg px-2 text-sm font-medium text-text-primary hover:bg-surface-elevated"
               >
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary/10 text-xs font-bold text-secondary">
-                  {firstName?.[0]}
-                  {lastName?.[0]}
-                </div>
-                <span className="hidden text-sm font-medium text-text-primary sm:block">
-                  {firstName}
-                </span>
-              </a>
+                <User className="h-5 w-5" />
+                <span className="hidden sm:inline">Profile</span>
+              </Link>
             </div>
           </div>
         </header>
 
-        {/* Page Content */}
-        <div className="mx-auto max-w-6xl p-4 lg:p-6">
-          <Outlet />
-        </div>
-      </main>
+        <main className="flex-1 pb-24 lg:pb-0">
+          {banner && (
+            <div
+              className="mx-auto mt-4 max-w-6xl px-4"
+              role="status"
+              data-session-state={banner.kind}
+            >
+              <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+                <p className="text-sm font-semibold text-text-primary">{banner.title}</p>
+                <p className="mt-1 text-xs text-text-secondary">{banner.description}</p>
+                <div className="mt-3">
+                  {banner.href ? (
+                    <Link
+                      to={banner.href}
+                      className="inline-flex min-h-[44px] items-center rounded-lg bg-secondary px-3 text-xs font-medium text-secondary-foreground"
+                    >
+                      {banner.actionLabel}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void stayQuery.refetch()}
+                      className="inline-flex min-h-[44px] items-center rounded-lg bg-secondary px-3 text-xs font-medium text-secondary-foreground"
+                    >
+                      {banner.actionLabel}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          {!banner && (
+            <div className="mx-auto max-w-6xl p-4 lg:p-6">
+              <Outlet />
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
