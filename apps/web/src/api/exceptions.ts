@@ -27,10 +27,16 @@ export interface ExceptionsData {
   counts: Record<string, number>;
 }
 
-export async function listExceptions(status = 'active'): Promise<ExceptionsData> {
-  const response = await apiClient.get('/v1/exceptions', { params: { status } });
+export async function listExceptions(
+  status = 'active',
+  propertyId?: string
+): Promise<ExceptionsData> {
+  const response = await apiClient.get('/v1/exceptions', {
+    params: propertyId ? { status, propertyId } : { status },
+  });
   return response.data.data;
 }
+
 export async function ackException(id: string): Promise<void> {
   await apiClient.post(`/v1/exceptions/${id}/ack`, {});
 }

@@ -1,0 +1,6 @@
+F5-02 shared alert model — local proof PASS (2026-12-20)
+Manifest-before-code commit: 9bff37cd680b4799ea42a0a2f8762646c07ab2b6. Component red-first failed behaviorally on old independent hiding before implementation; now green.
+Sources unified: property-scoped listExceptions(status=open, propertyId) and dashboard alerts via shared query keys/staleTime and one pure buildUnifiedAlertItems. Device hide store per propertyId with same-tab custom event and cross-tab storage event. Exception /ack never called. Original Inbox commsApi.inbox('open') preserved separately. Named AlertCluster export preserved.
+Local green: targeted and full web tests, tsc, workspace lint, build, hygiene, manifest, route and money checks, diff --check.
+Browser: 7/7 checks PASS (topbar/queue same model, immediate hide sync, reload persistence, restore, cross-tab sync and no uncaught page errors). 4 screenshots packaged at /Users/mosesokpeku/Desktop/F5-02-review.zip.
+Implementation not yet committed or pushed.

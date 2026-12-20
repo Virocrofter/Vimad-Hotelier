@@ -9,6 +9,7 @@ import {
   useFrontDeskSnapshot,
 } from '../../../../hooks/useDashboard';
 import { useOpsToday } from '../../../../hooks/useOpsToday';
+import { useExceptionQueue } from '../../../../hooks/useExceptionQueue';
 import { useTodayDashboard } from '../../../../hooks/useTodayDashboard';
 import { useSocket } from '../../../../hooks/useSocket';
 import { getAccessToken, useAuthStore } from '../../../../stores/authStores';
@@ -41,6 +42,7 @@ export function useDashboardBundle() {
   const frontDesk = useFrontDeskSnapshot(propertyId);
   const activity = useActivityFeed(propertyId, 15);
   const alerts = useDashboardAlerts(propertyId);
+  const exceptionQueue = useExceptionQueue(propertyId);
   const ops = useOpsToday(propertyId);
   const today = useTodayDashboard(propertyId);
 
@@ -167,12 +169,14 @@ export function useDashboardBundle() {
     today: today.data,
     frontDesk: frontDesk.data,
     ops: ops.data,
+    exceptionRecords: exceptionQueue.items,
     alerts: alerts.data ?? [],
     activity: activity.data ?? [],
     reconciliation: reconciliation.data,
     arSummary: arSummary.data,
     permissions,
     loading: {
+      exceptions: exceptionQueue.loading,
       stats: stats.isLoading,
       frontDesk: frontDesk.isLoading,
       ops: ops.isLoading,

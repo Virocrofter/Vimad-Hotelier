@@ -1,3 +1,4 @@
+import { buildUnifiedAlertItems } from '../../../../lib/alertModel';
 import type { DashboardRoleView } from '../../../../lib/roleView';
 import type {
   NowMeasure,
@@ -248,43 +249,13 @@ export function getWorkItems(view: DashboardRoleView, bundle: DashboardBundle): 
 }
 
 export function getAttentionItems(bundle: DashboardBundle): AttentionItem[] {
-  const items: AttentionItem[] = [];
-  const seen = new Set<string>();
-  for (const item of bundle.ops?.exceptions ?? []) {
-    const key = `${item.type}:${item.title}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    items.push({
-      id: `exception-${item.id}`,
-      title: item.count > 1 ? `${item.title} (${item.count})` : item.title,
-      detail: item.detail,
-      href:
-        item.type === 'balance_due_departures'
-          ? '/app/billing'
-          : item.type === 'arrivals_without_room'
-            ? '/app/reservations/front-desk'
-            : '/app/tasks',
-      severity:
-        item.severity === 'critical'
-          ? 'critical'
-          : item.severity === 'warning'
-            ? 'warning'
-            : 'info',
-    });
-  }
-  for (const alert of bundle.alerts ?? []) {
-    if (seen.has(alert.title)) continue;
-    seen.add(alert.title);
-    items.push({
-      id: `alert-${alert.id}`,
-      title: alert.title,
-      detail: alert.message,
-      href: alert.actionUrl && alert.actionUrl.startsWith('/') ? alert.actionUrl : undefined,
-      severity: alert.severity,
-    });
-  }
-  const order = { critical: 0, warning: 1, info: 2, success: 3 } as const;
-  return items.sort((a, b) => order[a.severity] - order[b.severity]).slice(0, 20);
+  return buildUnifiedAlertItems(bundle.exceptionRecords ?? [], bundle.alerts ?? []).map((item) => ({
+    id: item.key,
+    title: item.title,
+    detail: item.detail,
+    href: item.href,
+    severity: item.severity,
+  }));
 }
 
 function stayRows(items: WorklistItem[], fallbackAction: string): StayRow[] {
