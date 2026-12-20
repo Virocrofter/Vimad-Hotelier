@@ -28,9 +28,7 @@ export default function HousekeepingHome({ bundle }: { bundle: DashboardBundle }
           />
         </div>
         <NeedsAttention
-          items={getAttentionItems(bundle).filter(
-            (item) => item.href?.includes('housekeeping') || item.href?.includes('tasks')
-          )}
+          items={getAttentionItems(bundle)}
           businessDate={bundle.businessDate}
           loading={bundle.loading?.ops}
         />

@@ -1,3 +1,4 @@
+import type { ExceptionAlertSource } from '../../../../lib/alertModel';
 import type {
   DashboardActivityItem,
   DashboardAlert,
@@ -24,6 +25,7 @@ export interface DashboardLoading {
   today: boolean;
   reconciliation: boolean;
   ar: boolean;
+  exceptions: boolean;
 }
 
 export interface DashboardBundle {
@@ -37,6 +39,7 @@ export interface DashboardBundle {
   ops?: Partial<OpsToday>;
   alerts?: DashboardAlert[];
   activity?: DashboardActivityItem[];
+  exceptionRecords?: ExceptionAlertSource[];
   reconciliation?: { buckets?: Record<string, unknown> };
   arSummary?: { overdue?: number; overdueCount?: number };
   permissions: DashboardPermissions;
