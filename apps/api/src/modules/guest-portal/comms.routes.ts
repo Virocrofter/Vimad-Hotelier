@@ -11,15 +11,43 @@
  */
 import { Router } from 'express';
 import { z } from 'zod';
-import { authMiddleware, requirePermission } from '../auth/auth.middleware.js';
+import {
+  authMiddleware,
+  requirePermission,
+  tenantScope,
+  attachPropertyScope,
+} from '../auth/auth.middleware.js';
 import { prisma } from '../../common/prisma.js';
 import { emitToReservation } from '../../common/socket.js';
 import { AppError } from '../../common/errors.js';
+import { guestMessageSchema, sendGuestMessage } from './comms.send.service.js';
 
 export const commsRouter = Router();
-commsRouter.use(authMiddleware);
+commsRouter.use(authMiddleware, tenantScope, attachPropertyScope);
 
 const TENANT = (req: any) => req.auth.tenantId as string;
+
+commsRouter.post('/send', requirePermission('ticket', 'update'), async (req, res, next) => {
+  try {
+    const parsed = guestMessageSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      throw new AppError(
+        400,
+        parsed.error.issues.map((issue) => issue.message).join('; '),
+        'VALIDATION_ERROR'
+      );
+    }
+    const result = await sendGuestMessage(
+      TENANT(req),
+      { userId: req.auth.userId, email: req.auth.email },
+      parsed.data,
+      req.effectivePropertyIds ?? undefined
+    );
+    res.status(result.status).json({ data: result.data });
+  } catch (err) {
+    next(err);
+  }
+});
 
 const SLA_MINUTES = Number(process.env.COMMS_SLA_MINUTES ?? 15);
 type SlaState = 'ok' | 'warning' | 'overdue';

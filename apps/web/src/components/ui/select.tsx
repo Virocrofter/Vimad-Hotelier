@@ -1,10 +1,20 @@
-import * as React from 'react';
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  ButtonHTMLAttributes as ReactButtonHTMLAttributes,
+  HTMLAttributes as ReactHTMLAttributes,
+  ReactNode,
+} from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronDown } from 'lucide-react';
 
 // ─── Select Context ───
 
-const SelectContext = React.createContext<{
+const SelectContext = createContext<{
   value: string;
   onValueChange: (value: string) => void;
   open: boolean;
@@ -24,13 +34,13 @@ const Select = ({
   onValueChange,
   defaultValue,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   value?: string;
   onValueChange?: (value: string) => void;
   defaultValue?: string;
 }) => {
-  const [internalValue, setInternalValue] = React.useState(defaultValue || '');
-  const [open, setOpen] = React.useState(false);
+  const [internalValue, setInternalValue] = useState(defaultValue || '');
+  const [open, setOpen] = useState(false);
 
   const isControlled = value !== undefined;
   const currentValue = isControlled ? value : internalValue;
@@ -53,45 +63,44 @@ const Select = ({
 
 // ─── Select Trigger ───
 
-const SelectTrigger = React.forwardRef<
-  HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement>
->(({ className, children, ...props }, ref) => {
-  const { open, setOpen } = React.useContext(SelectContext);
+const SelectTrigger = forwardRef<HTMLButtonElement, ReactButtonHTMLAttributes<HTMLButtonElement>>(
+  ({ className, children, ...props }, ref) => {
+    const { open, setOpen } = useContext(SelectContext);
 
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={cn(
-        'flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-        className
-      )}
-      onClick={() => setOpen(!open)}
-      {...props}
-    >
-      {children}
-      <ChevronDown className="h-4 w-4 opacity-50" />
-    </button>
-  );
-});
+    return (
+      <button
+        ref={ref}
+        type="button"
+        className={cn(
+          'flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+          className
+        )}
+        onClick={() => setOpen(!open)}
+        {...props}
+      >
+        {children}
+        <ChevronDown className="h-4 w-4 opacity-50" />
+      </button>
+    );
+  }
+);
 SelectTrigger.displayName = 'SelectTrigger';
 
 // ─── Select Value ───
 
 const SelectValue = ({ placeholder }: { placeholder?: string }) => {
-  const { value } = React.useContext(SelectContext);
+  const { value } = useContext(SelectContext);
   return <span>{value || placeholder}</span>;
 };
 
 // ─── Select Content ───
 
-const SelectContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+const SelectContent = forwardRef<HTMLDivElement, ReactHTMLAttributes<HTMLDivElement>>(
   ({ className, children, ...props }, ref) => {
-    const { open, setOpen } = React.useContext(SelectContext);
-    const contentRef = React.useRef<HTMLDivElement>(null);
+    const { open, setOpen } = useContext(SelectContext);
+    const contentRef = useRef<HTMLDivElement>(null);
 
-    React.useEffect(() => {
+    useEffect(() => {
       const handleClickOutside = (event: MouseEvent) => {
         if (contentRef.current && !contentRef.current.contains(event.target as Node)) {
           setOpen(false);
@@ -128,13 +137,13 @@ SelectContent.displayName = 'SelectContent';
 
 // ─── Select Item ───
 
-const SelectItem = React.forwardRef<
+const SelectItem = forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  ReactButtonHTMLAttributes<HTMLButtonElement> & {
     value: string;
   }
 >(({ className, children, value, ...props }, ref) => {
-  const { onValueChange, setOpen } = React.useContext(SelectContext);
+  const { onValueChange, setOpen } = useContext(SelectContext);
 
   return (
     <button

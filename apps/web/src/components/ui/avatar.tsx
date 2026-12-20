@@ -1,9 +1,13 @@
-import * as React from 'react';
+import {
+  forwardRef,
+  HTMLAttributes as ReactHTMLAttributes,
+  ImgHTMLAttributes as ReactImgHTMLAttributes,
+} from 'react';
 import { cn } from '@/lib/utils';
 
 // ─── Avatar Root ───
 
-const Avatar = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+const Avatar = forwardRef<HTMLDivElement, ReactHTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
@@ -16,7 +20,7 @@ Avatar.displayName = 'Avatar';
 
 // ─── Avatar Image ───
 
-const AvatarImage = React.forwardRef<HTMLImageElement, React.ImgHTMLAttributes<HTMLImageElement>>(
+const AvatarImage = forwardRef<HTMLImageElement, ReactImgHTMLAttributes<HTMLImageElement>>(
   ({ className, ...props }, ref) => (
     <img ref={ref} className={cn('aspect-square h-full w-full', className)} {...props} />
   )
@@ -25,7 +29,7 @@ AvatarImage.displayName = 'AvatarImage';
 
 // ─── Avatar Fallback ───
 
-const AvatarFallback = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+const AvatarFallback = forwardRef<HTMLDivElement, ReactHTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}

@@ -10,7 +10,7 @@
  * - Active row action panel: Enter opens, Tab copies the label, Esc closes.
  * - Search reuses GET /guests|reservations|rooms|tasks — no new backend.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   BedDouble,
@@ -18,7 +18,6 @@ import {
   ClipboardList,
   CreditCard,
   Map,
-  DollarSign,
   LogIn,
   MessagesSquare,
   MoonStar,
@@ -34,53 +33,28 @@ import { guestUrl, LINKS, reservationUrl } from '../../lib/dashLinks';
 import { usePermissionChecker } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
 import { NAV_GROUPS } from '../../lib/navGroups';
+import { createActions, permOf } from '../../lib/actionRegistry';
 import { GuestCardDrawer } from '../guests/GuestCardDrawer';
 
 const STORAGE_KEY = 'palette.frecency.v1';
 const HALF_LIFE_H = 168; // 7 days
 
-const ACTIONS = [
-  {
-    label: 'New Reservation',
-    perm: 'reservation:create',
-    icon: CalendarCheck,
-    to: LINKS.newReservation,
-    keywords: 'new booking create',
-  },
-  {
-    label: 'Add Guest',
-    perm: 'guest:create',
-    icon: Users,
-    to: '/app/guests',
-    keywords: 'new guest create profile',
-  },
-  {
-    label: 'Create Task',
-    perm: 'task:create',
-    icon: ClipboardList,
-    to: LINKS.tasks,
-    keywords: 'new task assign department',
-  },
-  {
-    label: 'Message Guest',
-    perm: 'sms:send',
-    icon: MessagesSquare,
-    to: '/app/comms',
-    keywords: 'message chat sms email guest',
-  },
+const REGISTRY_ACTIONS = createActions.map((entry) => ({
+  label: entry.label,
+  perm: permOf(entry),
+  icon: entry.icon,
+  to: entry.route,
+  keywords: entry.keywords.join(' '),
+  registryEntry: entry,
+}));
+
+const OTHER_ACTIONS = [
   {
     label: 'Walk-In Check-in',
     perm: 'reservation:checkin',
     icon: LogIn,
     to: LINKS.arrivalsBoard,
     keywords: 'walkin checkin front desk arrivals',
-  },
-  {
-    label: 'Post Charge / Take Payment',
-    perm: 'folio:payment',
-    icon: DollarSign,
-    to: LINKS.billing,
-    keywords: 'folio charge payment billing',
   },
   {
     label: 'Tasks Board',
@@ -125,6 +99,8 @@ const ACTIONS = [
     keywords: 'gift voucher sell redeem liability refund',
   },
 ];
+
+const ACTIONS = [...REGISTRY_ACTIONS, ...OTHER_ACTIONS];
 
 const HELP_ITEMS = [
   { label: 'Support desk', to: '/app/support', keywords: 'help support ticket' },
@@ -208,6 +184,7 @@ export default function CommandPalette({ open, onOpen, onClose }) {
   const [index, setIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [cardGuestId, setCardGuestId] = useState(null);
+  const [activeDialog, setActiveDialog] = useState(null);
   const [frecency, setFrecency] = useState(() => loadStore(userId));
   const inputRef = useRef(null);
   const listRef = useRef(null);
@@ -464,6 +441,23 @@ export default function CommandPalette({ open, onOpen, onClose }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the copied flash when the target changes
   useEffect(() => setCopied(false), [index, query]);
 
+  // Registry dialogs suspend the palette without unmounting it; successful
+  // create flows navigate exactly as they do from the Global Create menu.
+  if (activeDialog?.dialog) {
+    const ActiveDialog = activeDialog.dialog;
+    return (
+      <Suspense fallback={null}>
+        <ActiveDialog
+          open
+          onClose={() => {
+            setActiveDialog(null);
+            onClose();
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   // Drawer must render even when the palette is closed — it opens after onClose.
   if (!open)
     return (
@@ -486,6 +480,10 @@ export default function CommandPalette({ open, onOpen, onClose }) {
   const go = (item) => {
     if (!item?.to) return;
     record(item);
+    if (item.registryEntry?.dialog) {
+      setActiveDialog(item.registryEntry);
+      return;
+    }
     onClose();
     navigate(item.to);
   };

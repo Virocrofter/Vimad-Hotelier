@@ -54,7 +54,7 @@ export function InHouseReservationSelect({
       try {
         const res = await apiGet<{ data?: InHouseReservation[]; items?: InHouseReservation[] }>(
           '/reservations',
-          { params: { status: 'checked_in', search: q, pageSize: 8 } }
+          { status: 'checked_in', search: q, pageSize: 8 }
         );
         if (cancelled) return;
         const list = Array.isArray(res?.data)

@@ -1,5 +1,13 @@
 /* apps/web/src/components/ui/dialog.tsx */
-import * as React from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useMemo,
+  ComponentPropsWithoutRef as ReactComponentPropsWithoutRef,
+  ElementRef as ReactElementRef,
+  HTMLAttributes as ReactHTMLAttributes,
+  ReactNode,
+} from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -8,9 +16,9 @@ const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
+const DialogOverlay = forwardRef<
+  ReactElementRef<typeof DialogPrimitive.Overlay>,
+  ReactComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
@@ -23,16 +31,16 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
-const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+const DialogContent = forwardRef<
+  ReactElementRef<typeof DialogPrimitive.Content>,
+  ReactComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     onClose?: () => void;
   }
 >(({ className, children, onClose, ...props }, ref) => {
   // FIX: Wrap handleClose in useMemo to stabilize reference
-  const handleClose = React.useMemo(() => onClose || (() => {}), [onClose]);
+  const handleClose = useMemo(() => onClose || (() => {}), [onClose]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         handleClose();
@@ -64,12 +72,12 @@ const DialogContent = React.forwardRef<
 });
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
-const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+const DialogHeader = ({ className, ...props }: ReactHTMLAttributes<HTMLDivElement>) => (
   <div className={cn('flex flex-col space-y-1.5 text-center sm:text-left', className)} {...props} />
 );
 DialogHeader.displayName = 'DialogHeader';
 
-const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+const DialogFooter = ({ className, ...props }: ReactHTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)}
     {...props}
@@ -77,9 +85,9 @@ const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 );
 DialogFooter.displayName = 'DialogFooter';
 
-const DialogTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+const DialogTitle = forwardRef<
+  ReactElementRef<typeof DialogPrimitive.Title>,
+  ReactComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
@@ -89,9 +97,9 @@ const DialogTitle = React.forwardRef<
 ));
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
-const DialogDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+const DialogDescription = forwardRef<
+  ReactElementRef<typeof DialogPrimitive.Description>,
+  ReactComponentPropsWithoutRef<typeof DialogPrimitive.Description>
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
@@ -113,11 +121,14 @@ const DIALOG_SIZES = {
   xl: 'max-w-4xl',
 };
 
-type DialogProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root> & {
+type DialogProps = ReactComponentPropsWithoutRef<typeof DialogPrimitive.Root> & {
   onClose?: () => void;
-  title?: React.ReactNode;
-  description?: React.ReactNode;
-  footer?: React.ReactNode;
+  onCloseAutoFocus?: ReactComponentPropsWithoutRef<
+    typeof DialogPrimitive.Content
+  >['onCloseAutoFocus'];
+  title?: ReactNode;
+  description?: ReactNode;
+  footer?: ReactNode;
   size?: keyof typeof DIALOG_SIZES;
   className?: string;
 };
@@ -126,6 +137,7 @@ function Dialog({
   open,
   onOpenChange,
   onClose,
+  onCloseAutoFocus,
   title,
   description,
   footer,
@@ -156,6 +168,7 @@ function Dialog({
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'fixed left-[50%] top-[50%] z-[var(--hq-z-dialog)] grid max-h-[90vh] w-full translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto border bg-background p-0 shadow-lg duration-[var(--hq-duration-fast)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-[var(--hq-radius-md)]',
             DIALOG_SIZES[size],

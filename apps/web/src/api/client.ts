@@ -407,13 +407,21 @@ function handleAuthBroadcast(message: AuthBroadcastMessage): void {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function apiGet<T>(url: string, params?: object): Promise<T> {
-  const response = await apiClient.get(url, { params });
-  return response.data;
+  try {
+    const response = await apiClient.get(url, { params });
+    return response.data;
+  } catch (error) {
+    throw normalizedApiError(error);
+  }
 }
 
 export async function apiPost<T>(url: string, data?: unknown): Promise<T> {
-  const response = await apiClient.post(url, data);
-  return response.data;
+  try {
+    const response = await apiClient.post(url, data);
+    return response.data;
+  } catch (error) {
+    throw normalizedApiError(error);
+  }
 }
 
 export async function apiPatch<T>(url: string, data?: unknown): Promise<T> {
@@ -454,13 +462,31 @@ export const apiFetchForRefresh = (path: string): Promise<unknown> => apiGet(pat
 export class ApiError extends Error {
   code?: string;
   status?: number;
+  details?: unknown;
 
-  constructor(message: string, options?: { code?: string; status?: number }) {
+  constructor(message: string, options?: { code?: string; status?: number; details?: unknown }) {
     super(message);
     this.name = 'ApiError';
     this.code = options?.code;
     this.status = options?.status;
+    this.details = options?.details;
   }
+}
+
+function normalizedApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  const axiosError = error as AxiosError;
+  const envelope = axiosError.response?.data as
+    | { error?: { code?: string; message?: string; details?: unknown }; message?: string }
+    | undefined;
+  return new ApiError(
+    envelope?.error?.message ?? envelope?.message ?? axiosError.message ?? 'Request failed',
+    {
+      code: envelope?.error?.code,
+      status: axiosError.response?.status,
+      details: envelope?.error?.details,
+    }
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

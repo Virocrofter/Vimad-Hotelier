@@ -1,8 +1,5 @@
-/* F4-04 2b-1 — New Guest dialog (A2 §5.1).
- * Fields mirror POST /v1/guests guestCreateSchema exactly (guests.service.ts).
- * Marketing-consent checkbox DEFERRED to 2c: the write (GuestConsent via
- * /v1/marketing/consents) does not exist yet — a consent toggle that writes
- * nothing would be a dead control. */
+/* F4-04 2c — New Guest dialog. Basic identity fields plus an optional
+ * atomic, append-only marketing/email consent write and friendly duplicates. */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -11,27 +8,32 @@ import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Dialog } from '@/components/ui/dialog';
 import { apiPost, ApiError } from '@/api/client';
-import { useToast } from '@/components/ui/toast-context';
+import { toast } from '@/hooks/use-toast';
 import { guestUrl } from '@/lib/dashLinks';
 import type { ActionDialogProps } from '@/lib/actionRegistry';
 
-const guestSchema = z.object({
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
-  email: z.string().email('Enter a valid email').optional().or(z.literal('')),
-  phone: z.string().optional(),
-  nationality: z.string().optional(),
-});
+const guestSchema = z
+  .object({
+    firstName: z.string().min(1, 'First name is required'),
+    lastName: z.string().min(1, 'Last name is required'),
+    email: z.string().email('Enter a valid email').optional().or(z.literal('')),
+    phone: z.string().optional(),
+    nationality: z.string().optional(),
+    marketingConsent: z.boolean(),
+  })
+  .refine((values) => !values.marketingConsent || Boolean(values.email?.trim()), {
+    message: 'Add an email address to record email marketing consent',
+    path: ['marketingConsent'],
+  });
 
 type GuestFormValues = z.infer<typeof guestSchema>;
 
 const inputClass =
   'w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40';
 
-export default function NewGuestDialog({ open, onClose }: ActionDialogProps) {
+export default function NewGuestDialog({ open, onClose, onCloseAutoFocus }: ActionDialogProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { addToast } = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -41,7 +43,14 @@ export default function NewGuestDialog({ open, onClose }: ActionDialogProps) {
     formState: { errors, isSubmitting },
   } = useForm<GuestFormValues>({
     resolver: zodResolver(guestSchema),
-    defaultValues: { firstName: '', lastName: '', email: '', phone: '', nationality: '' },
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      email: '',
+      phone: '',
+      nationality: '',
+      marketingConsent: false,
+    },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -52,13 +61,14 @@ export default function NewGuestDialog({ open, onClose }: ActionDialogProps) {
       email: values.email?.trim() || undefined,
       phone: values.phone?.trim() || undefined,
       nationality: values.nationality?.trim() || undefined,
+      marketingConsent: values.marketingConsent,
     };
     try {
       const res = await apiPost<{ data?: { id?: string } }>('/guests', payload);
       await queryClient.invalidateQueries({
         predicate: (q) => JSON.stringify(q.queryKey).toLowerCase().includes('guest'),
       });
-      addToast('Guest created', 'success');
+      toast({ title: 'Guest created' });
       const id = res?.data?.id;
       reset();
       onClose();
@@ -72,6 +82,7 @@ export default function NewGuestDialog({ open, onClose }: ActionDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title="Add guest"
       description="Create a guest profile. No ID document is captured here."
       size="sm"
@@ -134,6 +145,18 @@ export default function NewGuestDialog({ open, onClose }: ActionDialogProps) {
             <input {...register('nationality')} className={inputClass} />
           </label>
         </div>
+        <label className="flex items-start gap-3 rounded-md border border-border p-3">
+          <input type="checkbox" {...register('marketingConsent')} className="mt-1" />
+          <span>
+            <span className="block text-sm text-text-primary">Email marketing consent</span>
+            <span className="block text-xs text-text-muted">
+              Records an append-only marketing/email grant. Leave unchecked for no consent record.
+            </span>
+          </span>
+        </label>
+        {errors.marketingConsent && (
+          <span className="block text-xs text-danger">{errors.marketingConsent.message}</span>
+        )}
       </form>
     </Dialog>
   );

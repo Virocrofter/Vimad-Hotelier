@@ -7,6 +7,7 @@ import {
   requirePermission,
   tenantScope,
   type AuthenticatedRequest,
+  attachPropertyScope,
 } from '../auth/auth.middleware.js';
 import { validateBody, validateQuery, validateParams } from '../../common/validate.js';
 import { paginationSchema } from '../../common/pagination.js';
@@ -88,6 +89,7 @@ const createTaskSchema = z.object({
   guestId: z.string().optional(),
   reservationId: z.string().optional(),
   assigneeId: z.string().optional(),
+  dueAt: z.string().datetime().optional(),
   slaMinutes: z.number().int().min(1).max(10080).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
@@ -117,7 +119,7 @@ const createRuleSchema = z.object({
 const idParamSchema = z.object({ id: z.string() });
 
 export const tasksRouter = Router();
-tasksRouter.use(authMiddleware, tenantScope);
+tasksRouter.use(authMiddleware, tenantScope, attachPropertyScope);
 
 /* ─── GET /tasks ─── */
 registry.registerPath({
@@ -191,10 +193,14 @@ tasksRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const auth = (req as AuthenticatedRequest).auth;
-      const task = await createTask(
-        auth.tenantId,
-        req.validatedBody as Parameters<typeof createTask>[1]
-      );
+      const input = req.validatedBody as Parameters<typeof createTask>[1];
+      if (req.effectivePropertyIds && !req.effectivePropertyIds.includes(input.propertyId)) {
+        res.status(404).json({
+          error: { code: 'NOT_FOUND', message: 'Property not found in your scope' },
+        });
+        return;
+      }
+      const task = await createTask(auth.tenantId, input, auth.userId);
       res.status(201).json({ data: task });
     } catch (err) {
       next(err);

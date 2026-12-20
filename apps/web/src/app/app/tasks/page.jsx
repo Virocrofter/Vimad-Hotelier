@@ -1,5 +1,6 @@
 /* apps/web/src/app/app/tasks/page.jsx — T1 + T5 */
 import { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useBulkAssign } from '../../../hooks/useSupervisor';
 import { transitionRoomStatus } from '../../../api/housekeeping';
 import {
@@ -149,6 +150,9 @@ export default function TasksPage() {
   const [selected, setSelected] = useState([]);
   const [bulkAssignee, setBulkAssignee] = useState('');
   const [openTask, setOpenTask] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusedTaskId = searchParams.get('focus');
+  const focusedTask = focusedTaskId ? tasks.find((task) => task.id === focusedTaskId) : null;
   const bulkAssign = useBulkAssign();
   const staffQuery = useHousekeepingStaff();
 
@@ -361,8 +365,15 @@ export default function TasksPage() {
 
         <TaskInspector
           key={openTask?.id ?? 'none'}
-          task={openTask}
-          onClose={() => setOpenTask(null)}
+          task={focusedTask ?? openTask}
+          onClose={() => {
+            setOpenTask(null);
+            if (focusedTaskId) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('focus');
+              setSearchParams(next, { replace: true });
+            }
+          }}
         />
 
         <TabsContent value="rules" className="space-y-4">

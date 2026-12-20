@@ -20,9 +20,10 @@ export const guestCreateSchema = z.object({
   blacklisted: z.boolean().optional(),
   blacklistReason: z.string().optional(),
   notes: z.string().optional(),
+  marketingConsent: z.boolean().optional(),
 });
 
-export const guestUpdateSchema = guestCreateSchema.partial();
+export const guestUpdateSchema = guestCreateSchema.omit({ marketingConsent: true }).partial();
 
 export const guestNoteCreateSchema = z.object({
   body: z.string().min(1).max(2000),
@@ -212,12 +213,63 @@ export async function getGuest(tenantId: string, id: string) {
 }
 
 export async function createGuest(tenantId: string, input: GuestCreateInput) {
-  return prisma.guest.create({
-    data: {
+  const { marketingConsent, ...guestInput } = input;
+  if (marketingConsent && !guestInput.email) {
+    throw new AppError(400, 'Email is required for email marketing consent', 'EMAIL_REQUIRED');
+  }
+  const duplicate = await prisma.guest.findFirst({
+    where: {
       tenantId,
-      ...input,
+      OR: [
+        ...(guestInput.email
+          ? [{ email: { equals: guestInput.email, mode: 'insensitive' as const } }]
+          : []),
+        ...(guestInput.phone ? [{ phone: guestInput.phone }] : []),
+      ],
     },
+    select: { id: true, email: true, phone: true },
   });
+  if (duplicate) {
+    const matchedOn =
+      guestInput.email && duplicate.email?.toLowerCase() === guestInput.email.toLowerCase()
+        ? 'email'
+        : 'phone';
+    throw new AppError(409, `A guest already exists with this ${matchedOn}`, 'GUEST_DUPLICATE', {
+      guestId: duplicate.id,
+      matchedOn,
+    });
+  }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const guest = await tx.guest.create({ data: { tenantId, ...guestInput } });
+      if (marketingConsent) {
+        await tx.guestConsent.create({
+          data: {
+            tenantId,
+            guestId: guest.id,
+            purpose: 'marketing',
+            channel: 'email',
+            status: 'granted',
+            source: 'global_create',
+          },
+        });
+      }
+      return guest;
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === 'P2002') {
+      const existing = await prisma.guest.findFirst({
+        where: { tenantId, email: guestInput.email ?? undefined },
+        select: { id: true },
+      });
+      throw new AppError(409, 'A guest already exists with this email', 'GUEST_DUPLICATE', {
+        guestId: existing?.id ?? null,
+        matchedOn: 'email',
+      });
+    }
+    throw err;
+  }
 }
 
 export async function updateGuest(tenantId: string, id: string, input: GuestUpdateInput) {

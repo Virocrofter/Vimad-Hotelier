@@ -25,6 +25,7 @@ export const smsSendSchema = z.object({
   body: z.string().min(1).max(1600),
   templateId: z.string().optional(), // for template-based messages
   variables: z.record(z.string(), z.string()).optional(),
+  channel: z.enum(['sms', 'whatsapp']).optional(),
 });
 
 export type SmsSendInput = z.infer<typeof smsSendSchema>;
@@ -82,10 +83,11 @@ export async function sendSms(
   }
 
   try {
+    const whatsapp = input.channel === 'whatsapp';
     const message = await getClient().messages.create({
       body: input.body,
-      from: env.TWILIO_PHONE_NUMBER,
-      to: input.to,
+      from: whatsapp ? `whatsapp:${env.TWILIO_PHONE_NUMBER}` : env.TWILIO_PHONE_NUMBER,
+      to: whatsapp ? `whatsapp:${input.to}` : input.to,
       ...(env.TWILIO_STATUS_CALLBACK_URL ? { statusCallback: env.TWILIO_STATUS_CALLBACK_URL } : {}),
     });
 

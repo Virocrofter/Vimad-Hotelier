@@ -1061,6 +1061,7 @@ export interface CreateTaskInput {
   guestId?: string;
   reservationId?: string;
   assigneeId?: string;
+  dueAt?: string;
   slaMinutes?: number;
   metadata?: Record<string, unknown>;
 }
@@ -1086,6 +1087,49 @@ export async function createTask(tenantId: string, input: CreateTaskInput, actor
   });
   if (!property) throw new AppError(404, 'Property not found', 'NOT_FOUND');
 
+  if (input.roomId) {
+    const room = await prisma.room.findFirst({
+      where: { id: input.roomId, tenantId, propertyId: input.propertyId },
+      select: { id: true },
+    });
+    if (!room) throw new AppError(404, 'Room not found in this property', 'RELATION_NOT_FOUND');
+  }
+  if (input.guestId) {
+    const guest = await prisma.guest.findFirst({
+      where: { id: input.guestId, tenantId },
+      select: { id: true },
+    });
+    if (!guest) throw new AppError(404, 'Guest not found in this tenant', 'RELATION_NOT_FOUND');
+  }
+  if (input.reservationId) {
+    const reservation = await prisma.reservation.findFirst({
+      where: { id: input.reservationId, tenantId, propertyId: input.propertyId },
+      select: { id: true, guestId: true },
+    });
+    if (!reservation) {
+      throw new AppError(404, 'Reservation not found in this property', 'RELATION_NOT_FOUND');
+    }
+    if (input.guestId && reservation.guestId !== input.guestId) {
+      throw new AppError(409, 'Reservation belongs to a different guest', 'RELATION_MISMATCH');
+    }
+  }
+  if (input.assigneeId) {
+    const assignee = await prisma.user.findFirst({
+      where: { id: input.assigneeId, tenantId, status: 'active' },
+      select: { id: true, roleAssignments: { select: { propertyId: true } } },
+    });
+    const propertyAllowed =
+      assignee &&
+      (assignee.roleAssignments.length === 0 ||
+        assignee.roleAssignments.some(
+          (assignment) =>
+            assignment.propertyId === null || assignment.propertyId === input.propertyId
+        ));
+    if (!propertyAllowed) {
+      throw new AppError(404, 'Assignee not found in this property', 'RELATION_NOT_FOUND');
+    }
+  }
+
   const slaMinutes = input.slaMinutes ?? null;
   const task = await prisma.task.create({
     data: {
@@ -1100,7 +1144,11 @@ export async function createTask(tenantId: string, input: CreateTaskInput, actor
       reservationId: input.reservationId ?? null,
       assigneeId: input.assigneeId ?? null,
       slaMinutes,
-      dueAt: slaMinutes ? addHours(new Date(), slaMinutes / 60) : null,
+      dueAt: input.dueAt
+        ? new Date(input.dueAt)
+        : slaMinutes
+          ? addHours(new Date(), slaMinutes / 60)
+          : null,
       source: 'manual',
       metadata: (input.metadata ?? {}) as Prisma.InputJsonValue,
       blocksSpaceStatus: input.blocksSpaceStatus ?? false,
