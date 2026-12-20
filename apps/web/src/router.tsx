@@ -17,6 +17,21 @@ import ChainLoyaltyPage from './app/app/chain-loyalty/page';
  * first navigation instead of inflating the entry bundle (was ~3.9 MB).
  * Same mechanism the A4 booking routes already used.
  */
+import OperatorAuthGuard, { OperatorAdminOnly } from './app/operator/OperatorAuthGuard';
+import OperatorLayout from './app/operator/layout';
+import OperatorLoginPage from './app/operator/login/page';
+import LegacyAgentRoute from './app/operator/LegacyAgentRoute';
+import {
+  AvailabilityPage,
+  BookingDetailPage,
+  BookingsPage,
+  DocumentsPage,
+  OptionsPage,
+  QuotePage,
+  RoomingListsPage,
+  StatementsPage,
+  UsersPage,
+} from './app/operator/pages';
 const page = (loader: () => Promise<any>) => ({
   lazy: async () => ({ Component: (await loader()).default }),
 });
@@ -336,7 +351,7 @@ export const router = createBrowserRouter([
       { path: 'automations', ...page(() => import('./app/app/automations/page')) },
       { path: 'content', ...page(() => import('./app/app/content/page')) },
       { path: 'vouchers', ...page(() => import('./app/app/vouchers/page')) },
-      { path: 'agent', ...page(() => import('./app/app/agent/page')) },
+      { path: 'agent', element: <LegacyAgentRoute /> },
       { path: 'developer', ...page(() => import('./app/app/developer/page')) },
       {
         path: 'sales-catering',
@@ -566,5 +581,32 @@ export const router = createBrowserRouter([
   /* ─── Super Admin ─── */
 
   /* ─── 404 Catch-all (DEBUG — revert to <Navigate to="/" replace /> after diagnosis) ─── */
+  { path: '/operator/login', element: <OperatorLoginPage /> },
+  {
+    path: '/operator',
+    element: (
+      <OperatorAuthGuard>
+        <OperatorLayout />
+      </OperatorAuthGuard>
+    ),
+    children: [
+      { index: true, element: <AvailabilityPage /> },
+      { path: 'quote', element: <QuotePage /> },
+      { path: 'options', element: <OptionsPage /> },
+      { path: 'bookings', element: <BookingsPage /> },
+      { path: 'bookings/:id', element: <BookingDetailPage /> },
+      { path: 'rooming-lists', element: <RoomingListsPage /> },
+      { path: 'statements', element: <StatementsPage /> },
+      { path: 'documents', element: <DocumentsPage /> },
+      {
+        path: 'users',
+        element: (
+          <OperatorAdminOnly>
+            <UsersPage />
+          </OperatorAdminOnly>
+        ),
+      },
+    ],
+  },
   { path: '*', element: <NotFoundDebug /> },
 ]);

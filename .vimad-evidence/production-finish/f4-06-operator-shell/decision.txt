@@ -1,0 +1,6 @@
+F4-06 operator shell — local proof PASS (2026-12-20)
+Manifest-before-code commit: 966672e07b822494bd2c8a5832c4cca61f572379.
+Red-first tests failed for missing modules before implementation and passed after. Flag defaults off via useLiveFlag(operator_portal, false). Operator session key is vimad_operator_auth_v1 in sessionStorage only. Legacy /app/agent redirects only travel_agent via LegacyAgentRedirect; staff page and lazy loading preserved.
+Local green: workspace lint, targeted suites, full web tests, tsc, build, hygiene, manifest, route and money checks, diff --check.
+Browser: 41/41 synthetic checks PASS, including all routes, role rules, flag-off, login and drawer focus/Escape. No login or credentials used.
+Review ZIP: /Users/mosesokpeku/Desktop/F4-06-review.zip. Implementation not yet committed or pushed.
