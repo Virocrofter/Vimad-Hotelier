@@ -11,11 +11,15 @@ vi.mock('../../common/prisma.js', () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
+    guestConsent: {
+      create: vi.fn(),
+    },
     reservation: {
       count: vi.fn(),
       findMany: vi.fn(),
       aggregate: vi.fn(),
     },
+    $transaction: vi.fn(),
   },
 }));
 
@@ -31,6 +35,8 @@ import {
 
 const mockGuest = prisma.guest as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockReservation = prisma.reservation as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const mockGuestConsent = prisma.guestConsent as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const mockTransaction = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
 
 const guest = {
   id: 'g1',
@@ -44,7 +50,14 @@ const guest = {
   blacklisted: false,
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockGuest.findFirst.mockResolvedValue(null);
+  mockGuestConsent.create.mockResolvedValue({ id: 'consent-1' });
+  mockTransaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) =>
+    callback(prisma)
+  );
+});
 
 describe('listGuests', () => {
   it('returns a paginated tenant-scoped list', async () => {
@@ -146,15 +159,63 @@ describe('getGuest', () => {
 });
 
 describe('createGuest', () => {
-  it('creates the guest in the tenant', async () => {
+  it('creates the guest in the tenant through a transaction', async () => {
+    mockGuest.findFirst.mockResolvedValue(null);
     mockGuest.create.mockResolvedValue(guest);
 
     await createGuest('t1', { firstName: 'Jane', lastName: 'Doe' });
 
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
     expect(mockGuest.create.mock.calls[0][0].data).toMatchObject({
       tenantId: 't1',
       firstName: 'Jane',
       lastName: 'Doe',
+    });
+  });
+
+  it('rejects a phone duplicate before creating or consenting', async () => {
+    mockGuest.findFirst.mockResolvedValue(guest);
+    await expect(
+      createGuest('t1', {
+        firstName: 'Other',
+        lastName: 'Person',
+        phone: guest.phone,
+      })
+    ).rejects.toMatchObject({ statusCode: 409, code: 'GUEST_DUPLICATE' });
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it('requires an email for marketing consent', async () => {
+    await expect(
+      createGuest('t1', {
+        firstName: 'Jane',
+        lastName: 'Doe',
+        marketingConsent: true,
+      })
+    ).rejects.toMatchObject({ statusCode: 400, code: 'EMAIL_REQUIRED' });
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it('writes marketing consent inside the same transaction', async () => {
+    mockGuest.findFirst.mockResolvedValue(null);
+    mockGuest.create.mockResolvedValue({ ...guest, email: 'new@example.com' });
+
+    await createGuest('t1', {
+      firstName: 'Jane',
+      lastName: 'Doe',
+      email: 'new@example.com',
+      marketingConsent: true,
+    });
+
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
+    expect(mockGuestConsent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 't1',
+        guestId: guest.id,
+        purpose: 'marketing',
+        channel: 'email',
+        status: 'granted',
+      }),
     });
   });
 });
