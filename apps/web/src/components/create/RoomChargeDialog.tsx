@@ -1,8 +1,5 @@
-/* F4-04 2b-2 — Charge to room (A2 §5.1, Round 3A A5 rules).
- * Mirrors POST /v1/folios/charge-to-room: checked-in reservation required
- * (server enforces, 409 NOT_IN_HOUSE), description, positive WHOLE-Rand
- * amount — the route rejects non-integer major units; cent-level charges
- * stay on the reservation folio until 2c lands minor units (backend-map). */
+/* F4-04 2c — Charge to room. The API accepts integer minor units and the
+ * canonical postCharge service performs the major-unit ledger conversion. */
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,19 +7,21 @@ import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Dialog } from '@/components/ui/dialog';
 import { apiPost, ApiError } from '@/api/client';
-import { useToast } from '@/components/ui/toast-context';
+import { toast } from '@/hooks/use-toast';
 import type { ActionDialogProps } from '@/lib/actionRegistry';
 import { InHouseReservationSelect, type InHouseReservation } from './InHouseReservationSelect';
 
 const chargeSchema = z.object({
   reservationId: z.string().min(1, 'Pick an in-house guest'),
-  description: z.string().min(1, 'Description is required').max(200),
+  description: z.string().min(1, 'Item is required').max(200),
+  quantity: z.number().int('Whole quantities only').min(1).max(100),
   rands: z
     .number({ message: 'Enter an amount' })
     .positive('Amount must be positive')
-    .refine((v) => Number.isInteger(v), {
-      message: 'Whole Rand only via quick charge — use the folio for cents',
+    .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-8, {
+      message: 'Maximum two decimal places',
     }),
+  note: z.string().max(500).optional(),
 });
 
 type ChargeFormValues = z.infer<typeof chargeSchema>;
@@ -30,9 +29,8 @@ type ChargeFormValues = z.infer<typeof chargeSchema>;
 const inputClass =
   'w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40';
 
-export default function RoomChargeDialog({ open, onClose }: ActionDialogProps) {
+export default function RoomChargeDialog({ open, onClose, onCloseAutoFocus }: ActionDialogProps) {
   const queryClient = useQueryClient();
-  const { addToast } = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
   const [picked, setPicked] = useState<InHouseReservation | null>(null);
 
@@ -44,7 +42,7 @@ export default function RoomChargeDialog({ open, onClose }: ActionDialogProps) {
     formState: { errors, isSubmitting },
   } = useForm<ChargeFormValues>({
     resolver: zodResolver(chargeSchema),
-    defaultValues: { reservationId: '', description: '', rands: 0 },
+    defaultValues: { reservationId: '', description: '', quantity: 1, rands: 0, note: '' },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -52,13 +50,20 @@ export default function RoomChargeDialog({ open, onClose }: ActionDialogProps) {
     try {
       await apiPost('/folios/charge-to-room', {
         reservationId: values.reservationId,
+        folioId: picked?.folio?.id ?? undefined,
         description: values.description.trim(),
-        amount: values.rands,
+        amountMinor: Math.round(values.rands * 100),
+        currency: 'ZAR',
+        quantity: values.quantity,
+        note: values.note?.trim() || undefined,
       });
       await queryClient.invalidateQueries({
-        predicate: (q) => JSON.stringify(q.queryKey).toLowerCase().includes('folio'),
+        predicate: (query) => {
+          const key = JSON.stringify(query.queryKey).toLowerCase();
+          return key.includes('folio') || key.includes('reservation');
+        },
       });
-      addToast('Charge posted to room', 'success');
+      toast({ title: 'Charge posted to room' });
       reset();
       setPicked(null);
       onClose();
@@ -71,8 +76,9 @@ export default function RoomChargeDialog({ open, onClose }: ActionDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title="Charge to room"
-      description="Posts an incidental to the in-house guest's folio."
+      description="Posts to an open folio on the checked-in reservation, in the selected property."
       size="sm"
       footer={
         <>
@@ -104,9 +110,9 @@ export default function RoomChargeDialog({ open, onClose }: ActionDialogProps) {
           <span className="mb-1 block text-xs font-medium text-text-muted">In-house guest *</span>
           <InHouseReservationSelect
             value={picked}
-            onChange={(r) => {
-              setPicked(r);
-              setValue('reservationId', r?.id ?? '', { shouldValidate: true });
+            onChange={(reservation) => {
+              setPicked(reservation);
+              setValue('reservationId', reservation?.id ?? '', { shouldValidate: true });
             }}
           />
           {errors.reservationId && (
@@ -114,25 +120,53 @@ export default function RoomChargeDialog({ open, onClose }: ActionDialogProps) {
           )}
         </div>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-text-muted">Description *</span>
-          <input {...register('description')} className={inputClass} autoFocus />
+          <span className="mb-1 block text-xs font-medium text-text-muted">Item *</span>
+          <input
+            {...register('description')}
+            className={inputClass}
+            autoFocus
+            placeholder="Minibar, laundry, spa…"
+          />
           {errors.description && (
             <span className="mt-1 block text-xs text-danger">{errors.description.message}</span>
           )}
         </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-text-muted">Quantity *</span>
+            <input
+              type="number"
+              step="1"
+              min="1"
+              max="100"
+              {...register('quantity', { valueAsNumber: true })}
+              className={inputClass}
+            />
+            {errors.quantity && (
+              <span className="mt-1 block text-xs text-danger">{errors.quantity.message}</span>
+            )}
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-text-muted">
+              Unit amount (R) *
+            </span>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              {...register('rands', { valueAsNumber: true })}
+              className={inputClass}
+            />
+            {errors.rands && (
+              <span className="mt-1 block text-xs text-danger">{errors.rands.message}</span>
+            )}
+          </label>
+        </div>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-text-muted">
-            Amount (R, whole) *
-          </span>
-          <input
-            type="number"
-            step="1"
-            min="1"
-            {...register('rands', { valueAsNumber: true })}
-            className={inputClass}
-          />
-          {errors.rands && (
-            <span className="mt-1 block text-xs text-danger">{errors.rands.message}</span>
+          <span className="mb-1 block text-xs font-medium text-text-muted">Note</span>
+          <textarea {...register('note')} className={inputClass} rows={2} />
+          {errors.note && (
+            <span className="mt-1 block text-xs text-danger">{errors.note.message}</span>
           )}
         </label>
       </form>

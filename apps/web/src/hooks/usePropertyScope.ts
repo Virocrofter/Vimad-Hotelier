@@ -13,6 +13,7 @@ import {
 } from '../api/chains';
 import { listProperties } from '../api/properties';
 import { usePropertyStore } from '../stores/propertyStore';
+import { resetPropertyScopedQueries } from '../lib/propertyQueryReset';
 
 export interface PropertyScopeResult {
   properties: ScopeProperty[];
@@ -69,20 +70,12 @@ export function usePropertyScope(): PropertyScopeResult {
     async (propertyId: string | null) => {
       usePropertyStore.getState().markChosen();
       usePropertyStore.getState().setCurrentPropertyId(propertyId);
-      if (propertyId) {
-        try {
-          await setCurrentProperty(propertyId);
-        } catch {
-          // Sticky persistence is best-effort — the local choice still applies.
-        }
-      } else {
-        try {
-          await setCurrentProperty(null);
-        } catch {
-          // ignore
-        }
+      await resetPropertyScopedQueries(queryClient);
+      try {
+        await setCurrentProperty(propertyId);
+      } catch {
+        // Sticky persistence is best-effort — the local choice still applies.
       }
-      await queryClient.invalidateQueries();
     },
     [queryClient]
   );

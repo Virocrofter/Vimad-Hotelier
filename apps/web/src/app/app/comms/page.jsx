@@ -1,5 +1,6 @@
 /* src/app/app/comms/page.jsx — staff comms desk: chat inbox + review moderation */
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   MessageSquare,
@@ -24,6 +25,7 @@ import { formatCurrency } from '../../../lib/guest-utils';
 export default function CommsDeskPage() {
   const [tab, setTab] = useState('chat');
   const [cardGuestId, setCardGuestId] = useState(null);
+  const [searchParams] = useSearchParams();
   const qc = useQueryClient();
 
   return (
@@ -61,7 +63,15 @@ export default function CommsDeskPage() {
         ))}
       </div>
 
-      {tab === 'chat' ? <ChatInbox onOpenCard={setCardGuestId} /> : <ReviewQueue />}
+      {tab === 'chat' ? (
+        <ChatInbox
+          key={searchParams.get('thread') ?? 'inbox'}
+          onOpenCard={setCardGuestId}
+          initialThreadId={searchParams.get('thread')}
+        />
+      ) : (
+        <ReviewQueue />
+      )}
 
       <GuestCardDrawer
         guestId={cardGuestId}
@@ -72,12 +82,12 @@ export default function CommsDeskPage() {
   );
 }
 
-function ChatInbox({ onOpenCard }) {
+function ChatInbox({ onOpenCard, initialThreadId }) {
   const qc = useQueryClient();
-  const [activeId, setActiveId] = useState(null);
+  const [activeId, setActiveId] = useState(initialThreadId ?? null);
   const [draft, setDraft] = useState('');
   const [offerPicker, setOfferPicker] = useState(false);
-  const [lens, setLens] = useState('open');
+  const [lens, setLens] = useState(initialThreadId ? 'all' : 'open');
   const [broadcast, setBroadcast] = useState('');
   const [broadcastDone, setBroadcastDone] = useState(null);
 

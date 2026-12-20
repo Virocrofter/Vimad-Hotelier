@@ -6,6 +6,7 @@ import { logger } from '../../common/logger.js';
 import { paginate, paginationSchema, skipTake } from '../../common/pagination.js';
 import { broadcastAuditEvent } from '../audit/audit.events.js';
 import { sendReservationConfirmation } from '../notifications/transactional.service.js';
+import { getQuote } from '../rates/pricing-rules.service.js';
 import { assertSellable } from '../inventory/inventory.service.js';
 import { refreshInventoryCache } from '../inventory/inventory.cache.js';
 import {
@@ -380,14 +381,21 @@ async function rebuildStays(
   arrival: Date,
   nights: number,
   rate: number,
-  client: Prisma.TransactionClient | PrismaClient = prisma
+  client: Prisma.TransactionClient | PrismaClient = prisma,
+  nightly?: Array<{ date: string; rate: number }>
 ) {
   // Sequential (not the batch-transaction form) so this can run inside an
   // interactive transaction when the caller holds an inventory lock.
   await client.reservationStay.deleteMany({ where: { reservationId } });
+  const rates = new Map(nightly?.map((night) => [night.date, night.rate]) ?? []);
   for (const d of stayDates(arrival, nights)) {
     await client.reservationStay.create({
-      data: { reservationId, roomId, date: d, rate },
+      data: {
+        reservationId,
+        roomId,
+        date: d,
+        rate: rates.get(d.toISOString().slice(0, 10)) ?? rate,
+      },
     });
   }
 }
@@ -636,8 +644,21 @@ async function createReservationInner(
     );
   }
 
+  const quote = input.ratePlanId
+    ? await getQuote(
+        tenantId,
+        property.id,
+        resolvedRoomTypeId ?? '',
+        day(input.arrivalDate).toISOString().slice(0, 10),
+        day(input.departureDate).toISOString().slice(0, 10),
+        input.ratePlanId,
+        client
+      )
+    : null;
+  if (quote) rate = Math.round((quote.total / input.nights) * 100) / 100;
+
   const confirmationNumber = generateConfirmationNumber();
-  const totalAmount = Math.round(rate * input.nights * 100) / 100;
+  const totalAmount = quote?.total ?? Math.round(rate * input.nights * 100) / 100;
 
   const reservation = await client.reservation.create({
     data: {
@@ -677,7 +698,15 @@ async function createReservationInner(
   });
 
   if (input.roomId) {
-    await rebuildStays(reservation.id, input.roomId, input.arrivalDate, input.nights, rate, client);
+    await rebuildStays(
+      reservation.id,
+      input.roomId,
+      input.arrivalDate,
+      input.nights,
+      rate,
+      client,
+      quote?.nightly
+    );
     await syncBridgeRoom(tenantId, property.id, reservation.id, input.roomId, client);
   } else if (resolvedRoomTypeId) {
     // Unassigned booking: bridge row with the room type only, so

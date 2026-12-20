@@ -489,37 +489,63 @@ foliosRouter.delete(
   }
 );
 
-// ─── Charge-to-room (Phase 3): staff posts an ad-hoc charge to an
-// in-house guest's master folio through the postCharge chokepoint. ───
+// ─── Charge-to-room: legacy integer major-unit callers remain valid.
+// F4-04 2c adds explicit minor units, quantity/note and folio selection.
+const chargeToRoomSchema = z
+  .object({
+    reservationId: z.string().min(1),
+    folioId: z.string().min(1).optional(),
+    description: z.string().trim().min(1).max(200),
+    amount: z.number().int().positive().optional(),
+    amountMinor: z.number().int().positive().optional(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .default('ZAR'),
+    quantity: z.number().int().min(1).max(100).default(1),
+    note: z.string().trim().max(500).optional(),
+  })
+  .refine((body) => Boolean(body.amount) !== Boolean(body.amountMinor), {
+    message: 'Provide exactly one of legacy amount or amountMinor',
+  });
+
 foliosRouter.post(
   '/charge-to-room',
   requirePermission('folio', 'create'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const body = (req.body ?? {}) as {
-        reservationId?: string;
-        description?: string;
-        amount?: number;
-      };
-      if (
-        !body.reservationId ||
-        !body.description ||
-        !Number(body.amount) ||
-        Number(body.amount) <= 0 ||
-        !Number.isInteger(Number(body.amount))
-      ) {
+      const parsed = chargeToRoomSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
         return res.status(400).json({
           error: {
             code: 'VALIDATION_ERROR',
-            message: 'reservationId, description and a positive amount are required',
+            message: parsed.error.issues.map((issue) => issue.message).join('; '),
+          },
+        });
+      }
+      const body = parsed.data;
+      if (body.currency !== 'ZAR') {
+        return res.status(400).json({
+          error: {
+            code: 'UNSUPPORTED_CURRENCY',
+            message: 'Quick room charges currently support ZAR folios only',
           },
         });
       }
       const reservation = await prisma.reservation.findFirst({
-        where: { id: String(body.reservationId), tenantId: req.tenantId },
-        include: { folios: { orderBy: { createdAt: 'asc' }, take: 1 } },
+        where: {
+          id: body.reservationId,
+          tenantId: req.tenantId,
+          ...(req.effectivePropertyIds ? { propertyId: { in: req.effectivePropertyIds } } : {}),
+        },
+        include: { folios: { orderBy: { createdAt: 'asc' } } },
       });
-      if (!reservation || reservation.status !== 'checked_in') {
+      if (!reservation) {
+        return res.status(404).json({
+          error: { code: 'NOT_FOUND', message: 'Reservation not found in this property' },
+        });
+      }
+      if (reservation.status !== 'checked_in') {
         return res.status(409).json({
           error: {
             code: 'NOT_IN_HOUSE',
@@ -527,20 +553,33 @@ foliosRouter.post(
           },
         });
       }
-      const folio = reservation.folios?.[0];
+      const folio = body.folioId
+        ? reservation.folios.find((candidate) => candidate.id === body.folioId)
+        : (reservation.folios.find((candidate) => candidate.status === 'open') ??
+          reservation.folios[0]);
       if (!folio) {
         return res
           .status(409)
-          .json({ error: { code: 'NO_FOLIO', message: 'Reservation has no folio' } });
+          .json({ error: { code: 'NO_FOLIO', message: 'Reservation has no matching folio' } });
       }
+      const majorAmount = body.amountMinor !== undefined ? body.amountMinor / 100 : body.amount!;
+      const description = body.note ? `${body.description} — ${body.note}` : body.description;
       const data = await postCharge(req.tenantId, folio.id, {
         type: 'incidental',
-        description: String(body.description),
-        amount: Number(body.amount),
-        quantity: 1,
+        description,
+        amount: majorAmount,
+        quantity: body.quantity,
         postedAt: new Date(),
       });
-      return res.json({ data });
+      return res.json({
+        data: {
+          ...data,
+          amountMinor: Math.round(Number(data.amount) * 100),
+          currency: body.currency,
+          note: body.note ?? null,
+          folioId: folio.id,
+        },
+      });
     } catch (err) {
       return next(err);
     }

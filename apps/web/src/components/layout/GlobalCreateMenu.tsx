@@ -3,7 +3,13 @@
  * keyboard semantics (Arrow/Home/End/Enter/Escape + focus return), and a
  * dialog slot per entry: entries WITH a `dialog` open the dialog, entries
  * WITHOUT one navigate to their deep-linkable page (pre-dialog behaviour). */
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { usePermissionChecker } from '../../hooks/usePermissions';
@@ -146,12 +152,24 @@ export default function GlobalCreateMenu() {
         </div>
       )}
 
-      {/* Dialog slot — entries with a registered dialog render it here. */}
-      {actionRegistry.map(
-        (entry) =>
-          activeDialog === entry.id &&
-          entry.dialog && <entry.dialog key={entry.id} open onClose={() => setActiveDialog(null)} />
-      )}
+      {/* Lazy registry dialogs need a local boundary: the shell itself is eager. */}
+      <Suspense fallback={null}>
+        {actionRegistry.map(
+          (entry) =>
+            activeDialog === entry.id &&
+            entry.dialog && (
+              <entry.dialog
+                key={entry.id}
+                open
+                onClose={() => setActiveDialog(null)}
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  buttonRef.current?.focus({ preventScroll: true });
+                }}
+              />
+            )
+        )}
+      </Suspense>
     </div>
   );
 }

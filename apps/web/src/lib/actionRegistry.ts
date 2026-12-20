@@ -24,6 +24,8 @@ import { LINKS } from './dashLinks';
 export interface ActionDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Radix close lifecycle hook; surfaces use it to restore their real trigger. */
+  onCloseAutoFocus?: (event: Event) => void;
   /** Current property context for prefill (query invalidation keys include it). */
   propertyId?: string;
   /** Record context when the dialog was opened from a record surface. */
@@ -112,6 +114,7 @@ export const actionRegistry: ActionRegistryEntry[] = [
     resource: 'ticket',
     action: 'update',
     route: LINKS.comms,
+    dialog: lazy(() => import('../components/create/GuestMessageDialog')),
     keywords: ['message', 'email', 'whatsapp', 'sms', 'notify'],
   },
 ];

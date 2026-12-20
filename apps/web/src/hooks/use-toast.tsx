@@ -1,26 +1,26 @@
-import * as React from 'react';
+import { useEffect, useState, ReactElement, ReactNode } from 'react';
 
 // ─── Types ───
 
 type ToastProps = {
   id: string;
-  title?: React.ReactNode;
-  description?: React.ReactNode;
-  action?: React.ReactNode;
+  title?: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
   variant?: 'default' | 'destructive';
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
 
-type ToastActionElement = React.ReactElement<{
+type ToastActionElement = ReactElement<{
   altText: string;
   onClick: () => void;
 }>;
 
 type ToasterToast = ToastProps & {
   id: string;
-  title?: React.ReactNode;
-  description?: React.ReactNode;
+  title?: ReactNode;
+  description?: ReactNode;
   action?: ToastActionElement;
 };
 
@@ -185,9 +185,9 @@ function toast({ ...props }: Toast) {
 }
 
 function useToast() {
-  const [state, setState] = React.useState<State>(memoryState);
+  const [state, setState] = useState<State>(memoryState);
 
-  React.useEffect(() => {
+  useEffect(() => {
     listeners.push(setState);
     return () => {
       const index = listeners.indexOf(setState);

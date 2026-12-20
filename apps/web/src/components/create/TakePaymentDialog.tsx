@@ -1,7 +1,7 @@
 /* F4-04 2b-2 — Record payment (A2 §5.1, Round 3 kernel only).
  * CARD VIA PAYSTACK HOSTED ONLY — mirrors POST /v1/payments/initialize
  * exactly: email + amountMinor + type + idempotencyKey, optional
- * guest/reservation/folio anchor. Cash/EFT/voucher are deferred to 2c:
+ * guest/reservation/folio anchor. Cash/EFT/voucher are coordinated with F9-01:
  * today they would post through the flagged folio bypass, which the
  * backend-map forbids ("payment kernel only; never write the folio
  * directly"). On success the browser leaves for Paystack's hosted page;
@@ -13,7 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Dialog } from '@/components/ui/dialog';
 import { apiPost, ApiError } from '@/api/client';
-import { useToast } from '@/components/ui/toast-context';
+import { toast } from '@/hooks/use-toast';
 import type { ActionDialogProps } from '@/lib/actionRegistry';
 import { InHouseReservationSelect, type InHouseReservation } from './InHouseReservationSelect';
 
@@ -35,8 +35,7 @@ const inputClass =
   'w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40';
 const selectClass = `${inputClass} appearance-none`;
 
-export default function TakePaymentDialog({ open, onClose }: ActionDialogProps) {
-  const { addToast } = useToast();
+export default function TakePaymentDialog({ open, onClose, onCloseAutoFocus }: ActionDialogProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [picked, setPicked] = useState<InHouseReservation | null>(null);
 
@@ -66,7 +65,7 @@ export default function TakePaymentDialog({ open, onClose }: ActionDialogProps) 
         setServerError('Payment initialized but no checkout URL returned');
         return;
       }
-      addToast('Redirecting to secure checkout…', 'success');
+      toast({ title: 'Redirecting to secure checkout…' });
       window.location.href = url;
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Failed to initialize payment');
@@ -80,6 +79,7 @@ export default function TakePaymentDialog({ open, onClose }: ActionDialogProps) 
     <Dialog
       open={open}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title="Record payment"
       description="Card payment via Paystack's hosted checkout. The folio is posted only after provider verification."
       size="sm"
@@ -152,7 +152,7 @@ export default function TakePaymentDialog({ open, onClose }: ActionDialogProps) 
           )}
         </label>
         <p className="text-xs text-text-muted">
-          Cash, EFT and voucher tenders land with the 2c payment-kernel consolidation — they must
+          Cash, EFT and voucher tenders land with the F9-01 payment-kernel consolidation — they must
           not bypass the kernel via direct folio writes.
         </p>
       </form>

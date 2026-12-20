@@ -1,13 +1,7 @@
-/* F4-04 2b-3 — New reservation dialog (A2 §5.1).
- * Server-quoted: nightly rates + total come from GET /v1/rates/quote
- * (pricing-rules getQuote). The user never types a rate.
- * Money note: createReservationInner computes totalAmount = round2(rate*nights)
- * and DEFAULTS rate to 0 when omitted on a roomType-only booking — so we always
- * send rate = quote.total / nights (unrounded float), which makes the server
- * total exact to the cent. Per-night stay binding = 2c (backend-map §5.1).
- * Availability note: /v1/rates/availability counts physical minus stays; the
- * commit path runs canonical createReservation (advisory lock + assertSellable),
- * so an oversell is impossible at commit — server refusal surfaces here. */
+/* F4-04 2c — New reservation dialog. The displayed quote comes from
+ * GET /v1/rates/quote; createReservation recomputes it under the inventory
+ * lock and persists assigned-room nightly rates. No client rate is sent.
+ * Inventory refusal and price errors surface from the canonical server path. */
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -16,7 +10,7 @@ import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Dialog } from '@/components/ui/dialog';
 import { apiGet, apiPost, ApiError } from '@/api/client';
-import { useToast } from '@/components/ui/toast-context';
+import { toast } from '@/hooks/use-toast';
 import { usePropertyStore } from '@/stores/propertyStore';
 import { reservationUrl } from '@/lib/dashLinks';
 import type { ActionDialogProps } from '@/lib/actionRegistry';
@@ -95,10 +89,13 @@ function nightsBetween(a: string, b: string): number {
   return Math.round(ms / 86_400_000);
 }
 
-export default function NewReservationDialog({ open, onClose }: ActionDialogProps) {
+export default function NewReservationDialog({
+  open,
+  onClose,
+  onCloseAutoFocus,
+}: ActionDialogProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { addToast } = useToast();
   const propertyId = usePropertyStore((s) => s.currentPropertyId);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -157,7 +154,7 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
     (async () => {
       try {
         const res = await apiGet<{ data?: PlanRow[]; items?: PlanRow[] }>('/rates/plans', {
-          params: { propertyId },
+          propertyId,
         });
         if (cancelled) return;
         const list = Array.isArray(res?.data)
@@ -182,7 +179,9 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
     (async () => {
       try {
         const res = await apiGet<{ data?: AvailRow[] }>('/rates/availability', {
-          params: { propertyId, from: v.checkIn, to: v.checkOut },
+          propertyId,
+          from: v.checkIn,
+          to: v.checkOut,
         });
         if (cancelled) return;
         const rows = Array.isArray(res?.data) ? res.data : [];
@@ -213,13 +212,11 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
     const t = setTimeout(async () => {
       try {
         const res = await apiGet<{ data?: QuoteData }>('/rates/quote', {
-          params: {
-            propertyId,
-            roomTypeId: v.roomTypeId,
-            ratePlanId: v.ratePlanId,
-            from: v.checkIn,
-            to: v.checkOut,
-          },
+          propertyId,
+          roomTypeId: v.roomTypeId,
+          ratePlanId: v.ratePlanId,
+          from: v.checkIn,
+          to: v.checkOut,
         });
         if (cancelled) return;
         setQuote(res?.data ?? null);
@@ -250,7 +247,7 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
         const res = await apiGet<{
           data?: GuestRow[] | { data?: GuestRow[] };
           items?: GuestRow[];
-        }>('/guests', { params: { search: guestQuery.trim(), pageSize: 8 } });
+        }>('/guests', { search: guestQuery.trim(), pageSize: 8 });
         if (cancelled) return;
         let list: GuestRow[] = [];
         if (Array.isArray(res?.data)) list = res.data;
@@ -306,7 +303,7 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
         setNewGuestOpen(false);
         setNgFirst('');
         setNgLast('');
-        addToast('Guest created', 'success');
+        toast({ title: 'Guest created' });
       }
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Failed to create guest');
@@ -329,7 +326,6 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
         children: values.children,
         roomTypeId: values.roomTypeId,
         ratePlanId: values.ratePlanId || quote.ratePlanId,
-        rate: quote.total / nights,
         source: values.source,
         notes: values.notes?.trim() || undefined,
       });
@@ -339,7 +335,7 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
           return key.includes('reservation') || key.includes('dashboard');
         },
       });
-      addToast(`Reservation created · ${zar(quote.total)}`, 'success');
+      toast({ title: `Reservation created · ${zar(quote.total)}` });
       const id = res?.data?.id;
       reset();
       setQuote(null);
@@ -358,6 +354,7 @@ export default function NewReservationDialog({ open, onClose }: ActionDialogProp
     <Dialog
       open={open}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title="New reservation"
       description="Priced by the server quote. Inventory is locked at commit — oversell is impossible."
       size="lg"

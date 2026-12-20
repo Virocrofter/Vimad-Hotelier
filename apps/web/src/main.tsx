@@ -13,6 +13,7 @@ import { router } from './router';
 
 // Import ToastProvider from the correct file
 import { ToastProvider } from './components/ui/toast';
+import { Toaster } from './components/ui/toaster';
 
 // Theme — provider applies light/dark class on change; initializeTheme
 // applies the persisted theme BEFORE first paint (no light-flash on load)
@@ -53,6 +54,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <ImpersonationBanner />
             <RouterProvider router={router} />
           </FlagsProvider>
+          <Toaster />
         </ToastProvider>
       </ThemeProvider>
     </QueryClientProvider>

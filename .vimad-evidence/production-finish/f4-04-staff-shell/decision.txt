@@ -52,3 +52,112 @@ F4-04 — step 2b-3: NewReservationDialog (2026-12-19, branch f4-04b)
   the cent. User never types a rate. Per-night stay-rate binding = 2c.
 - Guest search-or-create inline (no nested dialogs); RoomType has name/code.
 - Registry now 5 of 6 dialog entries (only guest-message remains, needs 2c).
+
+F4-04 — step 2c: backend bindings and closeout (2026-12-20)
+- Guests: POST /v1/guests now performs case-insensitive email / exact-phone
+  duplicate checks, returns 409 GUEST_DUPLICATE with the existing guest id and
+  matched field, and creates optional marketing consent atomically with the
+  guest. Unchecked consent writes nothing; update cannot rewrite history.
+- Tasks: Create accepts ISO dueAt, validates room/guest/reservation/assignee
+  tenant+property relations, and preserves legacy slaMinutes due derivation.
+- Reservations: canonical getQuote runs inside creation's transaction when a
+  rate plan is selected; client rate is not authoritative. Assigned-room stays
+  persist quoted nightly rates; unassigned room-type bookings keep the schema
+  invariant instead of writing invalid stay rows.
+- Charge to room: accepts integer amountMinor, quantity, note, ZAR currency and
+  an explicit same-reservation folio. Legacy integer major-unit callers remain
+  valid; non-ZAR quick charges fail UNSUPPORTED_CURRENCY rather than creating
+  an ambiguous legacy-ledger amount. Closed folios still refuse.
+- Comms: POST /v1/comms/send (ticket:update) writes canonical ChatThread and
+  ChatMessage records for in-app/email/WhatsApp. It enforces effective property
+  scope, E.164 + WhatsApp consent, safe HTML email queueing, clientId retry
+  dedupe, consent-suppression audit and unread/socket updates. The sixth Create
+  dialog now uses this endpoint; no real send is performed by browser evidence.
+- Frontend: all six Create entries have dialogs. CommandPalette consumes the
+  same registry and exact permission strings. New task/comms deep links focus
+  the created task/thread. ApiError normalization exposes server code/details.
+  Property switches cancel pending requests, remove old-property snapshots,
+  retain property-scope/properties and invalidate surviving consumers.
+- Payments: TakePayment behavior is unchanged. Cash/EFT/voucher consolidation
+  is coordinated with F9-01, NOT expanded in this batch. No live-money action.
+- Closeout: CI has a fail-fast capability-manifest job and Build needs it.
+  scripts/f4-04-create-evidence.mjs captures all six dialogs plus palette/
+  Escape/focus/overflow checks at 360, 390, 1280 and 1440px without submitting
+  creates, payments or messages. g-f4-04-2c-gates.sh chains static, unit, p94,
+  p34/p71/p15/p51/p88/p3c and SMS, manifest, browser and whitespace gates.
+- Sandbox proof 2026-12-20 at base 2c8ea484: Prisma validate, API+web tsc,
+  web lint (0 errors; existing warnings only), shared+API+web builds, all web
+  unit tests (3 files/6 tests), all four manifests, script syntax and git
+  diff --check are GREEN. package-lock.json and unrelated p84 work untouched.
+- NOT YET PROVEN AT SANDBOX HANDOFF: p94 + related DB-backed integration suites
+  and four-viewport real-browser evidence required Vin's Postgres/API/web runtime.
+
+F4-04 — 2c closeout run 1 + lazy-dialog repair (2026-12-20)
+- Vin's first full run: PASS=13 FAIL=1. All eight API files / 42 tests GREEN
+  (p94 8, p34 3, p71 3, p15 4, p51 4, p88 5, p3c 2, SMS 13). Static gates,
+  all six web unit tests and all four manifests also GREEN. No commit/push ran.
+- Browser evidence exposed a REAL shell defect: registry dialogs use React.lazy
+  but GlobalCreateMenu and CommandPalette had no local Suspense boundary. Both
+  surfaces now mount the active dialog inside Suspense; actionRegistry.test.ts
+  pins this contract so the boundary cannot silently disappear again.
+- Evidence runner repair: one UI login with in-memory storageState reused across
+  viewports (avoids rate-limit noise), DOMContentLoaded navigation waits, 20s
+  lazy-chunk waits, uncaught page-error capture, per-width diagnostic text and
+  dialog-only screenshots (no guest-data dashboard capture). Auth state is never
+  written to evidence. No create/payment/message submission is performed.
+- REMAINING: rerun scripts/g-f4-04-2c-gates.sh to FAIL=0 and review all dialog
+  screenshots. Until then F4-04 stays open, F4-05 stays blocked and no commit or
+  push is authorized.
+
+F4-04 — 2c closeout run 2 + toast/focus repair (2026-12-20)
+- Vin's second full run remained PASS=13 FAIL=1: web unit tests 7/7 and API
+  tests 42/42 stayed green, but every viewport timed out before the first dialog.
+- Independent real-browser reproduction captured the actual render exception:
+  useToast must be used within a ToastProvider. The six dialogs imported the
+  orphaned components/ui/toast-context, while main.tsx mounted only the Radix
+  provider used by the app's existing hooks/use-toast dispatcher.
+- All six dialogs now use the existing global toast dispatcher. The matching
+  ToastViewport is mounted once through components/ui/toaster.tsx; no second
+  toast provider or parallel notification state was introduced.
+- Escape focus repair: GlobalCreateMenu defers Create-trigger focus until the
+  next animation frame, after Radix releases its dialog focus trap. Immediate
+  focus was being rejected while the closing dialog was still mounted.
+- Sandbox browser proof after repair: all six Create dialogs plus palette ->
+  Message guest passed at 360, 390, 1280 and 1440px (28 flows), including
+  Escape/focus return and zero uncaught page errors. Web tsc, lint (zero errors;
+  existing warnings only), build, 3 files/8 unit tests and diff checks are green.
+- REMAINING: Vin's real API/Postgres full-gate rerun and review of the 24
+  dialog-only screenshots. No commit/push is authorized by this repair.
+
+F4-04 — 2c closeout run 3 + cold-login hardening (2026-12-20)
+- Vin's real runtime now passes 42/43 browser checks: every dialog, palette,
+  Escape/focus and page-error check at 390, 1280 and 1440px is GREEN. Web unit
+  tests are 8/8 and API tests remain 42/42. No commit/push ran.
+- Sole remaining failure is before the 360px app shell loads: the initial UI
+  login's dashboard navigation exceeded 20s. Later widths reused the session,
+  confirming this is cold-authentication evidence setup, not a dialog defect.
+- Evidence runner now observes the login response, fails immediately with its
+  HTTP status on a rejected login, allows 60s for cold response/navigation, and
+  records status-only diagnostics (never credentials, tokens or response bodies).
+- REMAINING: complete gate to FAIL=0, capture the 360px set and review all 24
+  dialog-only screenshots. F4-04 stays open until that proof exists.
+
+F4-04 — local Redis host repair (2026-12-20)
+- Startup diagnostics showed repeated getaddrinfo ENOTFOUND redis and no port
+  3001 listener. queue.ts consumes REDIS_URL; the Docker-only redis hostname is
+  invalid when the API runs directly on the Mac.
+- apps/api/.env now maps any redis://redis: URL to redis://localhost:, and the
+  recovered process receives explicit localhost REDIS_URL/RATE_LIMIT_REDIS_URL
+  overrides. No credentials or secret values were printed or changed.
+
+F4-04 — local CORS and database-host repair (2026-12-20)
+- Single-width network tracing proved POST /auth/login fires but fails its CORS
+  preflight: development allowedOrigins contained only vimad.io/api.vimad.io.
+- API logs also showed the host-run API using postgres:5432, another Docker-only
+  hostname. Vitest remained green because it provisions a separate test DB URL.
+- Local apps/api/.env now preserves existing CORS entries while adding localhost
+  origins, and maps only DATABASE_URL's postgres:5432 host to localhost:5432.
+  Prisma SELECT 1 and an actual localhost auth preflight must pass before gates.
+
+F4-04 full local gate green 2026-12-20
+Full local gate PASS=14 FAIL=0; 42/42 API tests, 10/10 web tests and 56/56 browser checks passed. The separate optional RoomBoard browser check was not run to completion because its second login received HTTP 429; this is not counted as a gate failure. RoomBoard unit tests and web tsc remain green. Visual review of the 24 dialog screenshots remains. No commit or push performed.

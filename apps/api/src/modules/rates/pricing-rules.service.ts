@@ -461,12 +461,15 @@ export async function getQuote(
   roomTypeId: string,
   from: string,
   to: string,
-  ratePlanId?: string
+  ratePlanId?: string,
+  client: Prisma.TransactionClient | typeof prisma = prisma
 ) {
   const plan = ratePlanId
-    ? await prisma.ratePlan.findFirst({ where: { id: ratePlanId, propertyId, status: 'active' } })
-    : await prisma.ratePlan.findFirst({
-        where: { propertyId, roomTypeId, status: 'active' },
+    ? await client.ratePlan.findFirst({
+        where: { id: ratePlanId, tenantId, propertyId, roomTypeId, status: 'active' },
+      })
+    : await client.ratePlan.findFirst({
+        where: { tenantId, propertyId, roomTypeId, status: 'active' },
         orderBy: { code: 'asc' },
         select: {
           id: true,
@@ -479,7 +482,7 @@ export async function getQuote(
   if (!plan) throw new AppError(404, 'No active rate plan for room type', 'NOT_FOUND');
   let base = Number(plan.baseRate);
   if (plan.calculationMethod !== 'fixed' && plan.parentRatePlanId) {
-    const parent = await prisma.ratePlan.findUnique({
+    const parent = await client.ratePlan.findUnique({
       where: { id: plan.parentRatePlanId },
       select: { baseRate: true },
     });
@@ -493,7 +496,7 @@ export async function getQuote(
   }
   const fromD = new Date(`${from}T00:00:00.000Z`);
   const toD = new Date(`${to}T00:00:00.000Z`);
-  const overrides = await prisma.rateOverride.findMany({
+  const overrides = await client.rateOverride.findMany({
     where: { tenantId, propertyId, ratePlanId: plan.id, date: { gte: fromD, lte: toD } },
   });
   const oMap = new Map(overrides.map((o) => [dstr(o.date), Number(o.effectiveRate)]));
