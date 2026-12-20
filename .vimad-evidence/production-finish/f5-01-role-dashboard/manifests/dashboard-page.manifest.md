@@ -80,3 +80,7 @@ replaces:
 ## Mechanical token notes
 
 - `onClick=`, `usePermission(`, `useQuery(`, and `useTodayDashboard(` are preserved or represented by the composition hooks and components above. Other base navigation tokens remain in this manifest or the replacement files.
+
+## Additional exact base tokens
+
+- `onDismiss=` · `onClick=` · `usePermission(` · `PermissionGuard` · `navigate(` · `useHotkeys(`

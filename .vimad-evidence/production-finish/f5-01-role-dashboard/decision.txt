@@ -1,0 +1,5 @@
+F5-01 role dashboard — local proof and visual review PASS (2026-12-20)
+Manifest-before-code commit: 2dc18541a6a92ddd90df773ca52ee61698531014. Red-first tests failed before implementation; now green.
+Local green on current tree: tsc, workspace lint, full web tests, build, hygiene, manifest check, route and money checks, diff --check. page.jsx deleted; data-router loader explicitly targets page.tsx with regression test.
+Browser: 137/137 synthetic checks PASS across owner/manager, front desk, housekeeper and finance at 360/390/1024/1440px, including single-line non-clipping Now values, one Worklist and one Needs Attention per role and URL-restorable StayTabs.
+Visual review complete: all role views, fixed mobile currency layout, open Business snapshots and final screenshot capture order reviewed. Implementation now ready for commit, PR CI and merge; no local uncommitted proof claimed.
