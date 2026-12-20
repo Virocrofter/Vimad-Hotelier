@@ -1,0 +1,6 @@
+F4-05 guest shell — local proof and visual-review repairs complete (2026-12-20)
+Manifest-before-code commit: 249a910f22402529254be855a0dad43ea29eec68.
+Red-first tests failed before implementation; green after. Focus return covered by controlled unit and browser lifecycle tests.
+First visual review found dark-mode white-on-light secondary button text and duplicate child error actions beneath session banners. Repaired with token text-secondary-foreground and banner-instead-of-Outlet state rendering.
+Local green after repair: targeted suites, full web tests, tsc, ESLint, build, hygiene, diff --check and 56/56 synthetic real-browser checks. No login or credentials used.
+Review ZIP: /Users/mosesokpeku/Desktop/F4-05-review.zip. Implementation not yet committed or pushed.
