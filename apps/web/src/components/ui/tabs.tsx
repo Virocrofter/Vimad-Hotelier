@@ -1,10 +1,10 @@
+import type { HTMLAttributes as DivHTMLAttributes, KeyboardEvent as DivKeyboardEvent } from 'react';
 import {
   createContext,
-  useCallback,
+  forwardRef,
   useContext,
   useState,
-  forwardRef,
-  type ButtonHTMLAttributes,
+  useCallback,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -91,68 +91,105 @@ function CompoundTabs({
   );
 }
 
-export function TabsList({ className, children }: { className?: string; children?: ReactNode }) {
+type ExtendedTabsListProps = DivHTMLAttributes<HTMLDivElement> & { children?: ReactNode };
+
+export function TabsList({ className, children, onKeyDown, ...rest }: ExtendedTabsListProps) {
   return (
     <div
+      {...rest}
       role="tablist"
-      onKeyDown={handleTabKeyDown}
-      className={cn('flex w-full items-center border-b border-border', className)}
+      onKeyDown={onKeyDown}
+      className={cn('flex w-full items-center overflow-x-auto border-b border-border', className)}
     >
       {children}
     </div>
   );
 }
 
-export const TabsTrigger = forwardRef<
-  HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement> & { value: string }
->(function TabsTrigger({ value, className, children, onClick, ...props }, ref) {
-  const { value: active, setValue } = useTabsContext();
-  const isActive = active === value;
-  return (
-    <button
-      ref={ref}
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      tabIndex={isActive ? 0 : -1}
-      onClick={(e) => {
-        onClick?.(e);
-        setValue(value);
-      }}
-      className={cn(
-        'relative flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
-        isActive
-          ? 'border-primary text-primary'
-          : 'border-transparent text-text-secondary hover:text-text-primary',
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-});
+type ExtendedTabsTriggerProps = DivHTMLAttributes<HTMLButtonElement> & {
+  value: string;
+  children?: ReactNode;
+};
+
+export const TabsTrigger = forwardRef<HTMLButtonElement, ExtendedTabsTriggerProps>(
+  ({ value, children, className, onKeyDown, ...rest }, ref) => {
+    const { value: active, setValue } = useTabsContext();
+    const handleTriggerKeyDown = (event: DivKeyboardEvent<HTMLButtonElement>) => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented) return;
+      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+      const buttons = Array.from(
+        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+          'button[role="tab"]'
+        ) ?? []
+      );
+      const index = buttons.indexOf(event.currentTarget);
+      if (index === -1) return;
+      let nextIndex = index;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = buttons.length - 1;
+      event.preventDefault();
+      event.stopPropagation();
+      const nextButton = buttons[nextIndex];
+      nextButton?.focus();
+      const nextValue = nextButton?.dataset.value;
+      if (nextValue) setValue(nextValue);
+    };
+    return (
+      <button
+        {...rest}
+        ref={ref}
+        type="button"
+        role="tab"
+        data-value={value}
+        aria-selected={active === value}
+        tabIndex={active === value ? 0 : -1}
+        onClick={() => setValue(value)}
+        onKeyDown={handleTriggerKeyDown}
+        className={cn(
+          'relative flex items-center gap-2 border-b-2 shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          active === value
+            ? 'border-primary text-primary'
+            : 'border-transparent text-text-secondary hover:text-text-primary',
+          className
+        )}
+      >
+        {children}
+      </button>
+    );
+  }
+);
+TabsTrigger.displayName = 'TabsTrigger';
+
+type ExtendedTabsContentProps = DivHTMLAttributes<HTMLDivElement> & {
+  value: string;
+  forceMount?: boolean;
+};
 
 export function TabsContent({
   value,
-  className,
+  forceMount = false,
   children,
-}: {
-  value: string;
-  className?: string;
-  children?: ReactNode;
-}) {
+  className,
+  ...rest
+}: ExtendedTabsContentProps) {
   const { value: active } = useTabsContext();
-  if (active !== value) return null;
+  const isActive = active === value;
+  if (!forceMount && !isActive) return null;
   return (
-    <div role="tabpanel" className={className}>
+    <div
+      {...rest}
+      role="tabpanel"
+      hidden={!isActive}
+      data-state={isActive ? 'active' : 'inactive'}
+      className={cn(className, !isActive && 'hidden')}
+    >
       {children}
     </div>
   );
 }
-
-/* ─── Root: branches between the legacy tabs-array API and the compound API ─── */
 
 export function Tabs({ tabs, defaultTab, onChange, children, ...compoundProps }: TabsProps) {
   if (tabs) {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { flags } from '../../../../lib/flags';
-import ReservationWorkspace from './ReservationWorkspace';
+import ReservationWorkspace from './ReservationWorkspaceTabs';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { cn, formatCurrency } from '../../../../lib/utils';
 import { Button } from '../../../../components/ui/button';
