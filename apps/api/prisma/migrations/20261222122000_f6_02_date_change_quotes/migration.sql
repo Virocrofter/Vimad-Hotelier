@@ -28,6 +28,6 @@ CREATE TABLE "reservation_date_change_quotes" (
     CONSTRAINT "reservation_date_change_quotes_reservationId_fkey" FOREIGN KEY ("reservationId") REFERENCES "reservations"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
-CREATE UNIQUE INDEX "reservation_date_change_quotes_tenantId_reservationId_version_key" ON "reservation_date_change_quotes"("tenantId", "reservationId", "version");
-CREATE INDEX "reservation_date_change_quotes_tenantId_reservationId_status_idx" ON "reservation_date_change_quotes"("tenantId", "reservationId", "status");
+CREATE UNIQUE INDEX "reservation_date_change_quotes_tenantId_reservationId_versi_key" ON "reservation_date_change_quotes"("tenantId", "reservationId", "version");
+CREATE INDEX "reservation_date_change_quotes_tenantId_reservationId_statu_idx" ON "reservation_date_change_quotes"("tenantId", "reservationId", "status");
 CREATE INDEX "reservation_date_change_quotes_expiresAt_idx" ON "reservation_date_change_quotes"("expiresAt");
