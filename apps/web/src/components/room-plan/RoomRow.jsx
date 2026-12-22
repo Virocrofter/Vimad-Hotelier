@@ -84,6 +84,7 @@ export default function RoomRow({
       onDrop={(e) => onRowDrop && onRowDrop(e, room.id)}
     >
       <div
+        role="gridcell"
         className="sticky left-0 z-10 flex items-center gap-1.5 border-r border-border bg-background px-2"
         style={{ width: 190, height: rowH }}
         data-row={rowIndex}
@@ -109,6 +110,7 @@ export default function RoomRow({
         {days.map((d) => (
           <div
             key={d}
+            role="gridcell"
             data-testid={`cell-${room.id}-${d}`}
             data-bookable={covered.has(d) ? 'false' : 'true'}
             data-row={rowIndex}
