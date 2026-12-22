@@ -24,6 +24,7 @@ vi.mock('../../common/prisma.js', () => ({
     guestDocument: { create: vi.fn() },
     guestPreference: { upsert: vi.fn() },
     housekeepingTask: { create: vi.fn() },
+    conciergeItem: { create: vi.fn() },
     guestAccessChallenge: {
       findFirst: vi.fn(),
       update: vi.fn(),
@@ -51,6 +52,10 @@ const mockPreference = prisma.guestPreference as unknown as Record<
   ReturnType<typeof vi.fn>
 >;
 const mockTask = prisma.housekeepingTask as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const mockConciergeItem = prisma.conciergeItem as unknown as Record<
+  string,
+  ReturnType<typeof vi.fn>
+>;
 const mockTransaction = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
 
 function portalToken(overrides: Record<string, unknown> = {}) {
@@ -420,21 +425,37 @@ describe('requestService', () => {
     expect(mockTask.create.mock.calls[0][0].data.type).toBe('maintenance');
   });
 
-  it('appends concierge requests to the reservation notes instead', async () => {
-    mockReservation.findFirst.mockResolvedValue(reservationRecord({ notes: 'VIP guest' }));
-    mockReservation.update.mockResolvedValue({});
+  it('persists concierge requests as a ConciergeItem linked to the reservation', async () => {
+    mockReservation.findFirst.mockResolvedValue(reservationRecord());
+    mockConciergeItem.create.mockResolvedValue({
+      id: 'ci1',
+      createdAt: new Date('2026-09-05T10:00:00Z'),
+    });
 
     const result = await requestService({
       token: portalToken(),
       type: 'concierge',
       message: 'Book a restaurant',
+      requestedAt: '2026-09-10T19:00:00.000Z',
     });
 
     expect(mockTask.create).not.toHaveBeenCalled();
-    const notes = mockReservation.update.mock.calls[0][0].data.notes as string;
-    expect(notes).toContain('VIP guest');
-    expect(notes).toContain('Guest concierge request: Book a restaurant');
-    expect(result.status).toBe('received');
+    expect(mockReservation.update).not.toHaveBeenCalled();
+    expect(mockConciergeItem.create.mock.calls[0][0].data).toMatchObject({
+      tenantId: 't1',
+      propertyId: 'p1',
+      type: 'special_request',
+      title: 'Book a restaurant',
+      description: 'Book a restaurant',
+      guestId: 'g1',
+      reservationId: 'r1',
+      roomId: 'rm1',
+      source: 'guest_portal',
+    });
+    expect((mockConciergeItem.create.mock.calls[0][0].data.scheduledAt as Date).toISOString()).toBe(
+      '2026-09-10T19:00:00.000Z'
+    );
+    expect(result).toMatchObject({ id: 'ci1', status: 'received' });
   });
 });
 
