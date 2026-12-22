@@ -1,22 +1,36 @@
+/* apps/web/src/components/room-plan/ReservationBlock.jsx — F6-03
+ * (red-first contract: ReservationBlock.test.jsx). The bar IS the stay; the
+ * stripe + status icon alias the §2.2 state tokens — status is never carried
+ * by colour alone. layoutId keeps the drag glide (S10). */
 import { motion } from 'motion/react';
-import { Star, Lock, Flag, Users } from 'lucide-react';
+import { BedDouble, CalendarCheck, Flag, Link2, Lock, LogOut, Star, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-/* Tape Chart booking bar (Mews-language redo): the bar IS the stay — a
- * surface card with a 3px status stripe, guest name leading, icons trailing.
- * Conf# lives in the hover popover. layoutId (blueprint S10): when a drag
- * moves the stay, the bar glides to its new room instead of teleporting. */
-const STATUS_META = {
-  confirmed: { label: 'Confirmed', color: '#818cf8' },
-  checked_in: { label: 'In house', color: '#34d399' },
-  checked_out: { label: 'Departed', color: '#94a3b8' },
+export const STATUS_TOKENS = {
+  confirmed: {
+    label: 'Confirmed',
+    stripe: 'var(--hq-state-reservation-confirmed)',
+    Icon: CalendarCheck,
+  },
+  checked_in: {
+    label: 'In house',
+    stripe: 'var(--hq-state-reservation-inhouse)',
+    Icon: BedDouble,
+  },
+  checked_out: {
+    label: 'Departed',
+    stripe: 'var(--hq-state-reservation-departed)',
+    Icon: LogOut,
+  },
 };
 
 export default function ReservationBlock({
   reservation: r,
-  selected,
-  compact,
-  draggable,
+  selected = false,
+  compact = false,
+  draggable = false,
+  multiRoom = false,
+  statusMeta,
   onDragStart,
   onDragEnd,
   onClick,
@@ -24,12 +38,15 @@ export default function ReservationBlock({
   onHover,
   onLeave,
 }) {
-  const meta = STATUS_META[r.status] ?? STATUS_META.confirmed;
+  const meta = statusMeta ?? STATUS_TOKENS[r.status] ?? STATUS_TOKENS.confirmed;
+  const StatusIcon = meta.Icon ?? CalendarCheck;
   return (
     <motion.div
       layoutId={`stay-${r.id}`}
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
       draggable={draggable}
+      data-testid={`res-block-${r.id}`}
+      aria-selected={selected}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onClick={onClick}
@@ -43,7 +60,7 @@ export default function ReservationBlock({
       style={{
         background: 'var(--hq-surface-1)',
         border: '1px solid var(--hq-hairline)',
-        borderLeft: `3px solid ${meta.color}`,
+        borderLeft: `3px solid ${meta.stripe}`,
         color: 'var(--text-primary)',
       }}
       title={`${r.guestName} · ${r.confirmationNumber} · ${meta.label}`}
@@ -73,6 +90,12 @@ export default function ReservationBlock({
           HU
         </span>
       )}
+      {multiRoom && (
+        <span data-testid="bridge-marker" aria-label="Linked stay" title="Linked stay">
+          <Link2 className="h-3.5 w-3.5 shrink-0" />
+        </span>
+      )}
+      {!compact && <StatusIcon className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />}
     </motion.div>
   );
 }

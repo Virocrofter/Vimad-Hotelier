@@ -190,6 +190,34 @@ export async function updateStayRate(stayId: string, rate: number): Promise<{ da
   return response.data;
 }
 
+export interface DateChangeQuoteResult {
+  quoteId: string;
+  version: number;
+  [key: string]: unknown;
+}
+
+export async function quoteReservationDateChange(
+  id: string,
+  input: { arrivalDate: string; departureDate: string }
+): Promise<DateChangeQuoteResult> {
+  const response = await apiClient.post<{ data: DateChangeQuoteResult }>(
+    `/reservations/${id}/date-change/quote`,
+    input
+  );
+  return response.data.data;
+}
+
+export async function commitReservationDateChange(
+  id: string,
+  input: { quoteId: string; version: number }
+): Promise<unknown> {
+  const response = await apiClient.post<{ data: unknown }>(
+    `/reservations/${id}/date-change/commit`,
+    input
+  );
+  return response.data.data;
+}
+
 export async function listTraces(reservationId: string): Promise<{ data: ReservationTrace[] }> {
   const response = await apiClient.get<{ data: ReservationTrace[] }>(
     `/reservations/${reservationId}/traces`
