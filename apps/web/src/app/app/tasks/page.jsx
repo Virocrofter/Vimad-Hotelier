@@ -17,6 +17,7 @@ import {
   useDeleteTaskRule,
   useRunTaskRuleNow,
 } from '../../../hooks/useTasks';
+import { GuestRequestsLens } from './GuestRequestsLens';
 import { usePropertyScope } from '../../../hooks/usePropertyScope';
 import { useProperties } from '../../../hooks/useProperties';
 import { useHousekeepingStaff } from '../../../hooks/useHousekeeping';
@@ -202,6 +203,7 @@ export default function TasksPage() {
         <TabsList>
           <TabsTrigger value="tasks">Tasks</TabsTrigger>
           <TabsTrigger value="rules">Rules ({rules.length})</TabsTrigger>
+          <TabsTrigger value="guest-requests">Guest requests</TabsTrigger>
         </TabsList>
 
         <TabsContent value="tasks" className="space-y-4">
@@ -375,6 +377,10 @@ export default function TasksPage() {
             }
           }}
         />
+
+        <TabsContent value="guest-requests" className="space-y-4">
+          <GuestRequestsLens />
+        </TabsContent>
 
         <TabsContent value="rules" className="space-y-4">
           <div className="flex justify-end">
