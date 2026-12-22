@@ -1,3205 +1,13 @@
 {
   "totals": {
-    "hex": 717,
-    "inlineStyle": 726,
-    "orderStyle": 5,
-    "framerMotion": 3,
-    "jsx": 327,
-    "moneyToFixed": 13
+    "hex": 365,
+    "inlineStyle": 719,
+    "orderStyle": 0,
+    "framerMotion": 0,
+    "jsx": 324,
+    "moneyToFixed": 9
   },
   "perFile": {
-    "apps/web/dist/assets/AreaChart-PwpIeAOP.js": {
-      "hex": 2,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/CartesianChart-BKeP43Ve.js": {
-      "hex": 3,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/CartesianGrid-kxdksrfe.js": {
-      "hex": 6,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/ConfirmDialog-DkVJ28OF.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/EmptyState-ZSD5wtrU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/ErrorBarContext-DgdrXQlg.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/ErrorState-CyeWYIdW.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/LineChart-B0yS4izR.js": {
-      "hex": 2,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/LoadingSkeleton-DFdZFYzo.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/Page-B5PrzzHZ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/PieChart-D6hlkkE6.js": {
-      "hex": 3,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/QueryClientProvider-CFGwGqNY.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/ReceiptCard-ByoKKm4w.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/adminTenants-HvfK21Vf.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/alarm-clock-auDMOtV7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/analytics-sIeMn-OQ.js": {
-      "hex": 23,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/api-DOPJTpln.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/api-reservations-CbohYPnp.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/arrow-left-BBLaNz7X.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/arrow-left-right-B7ziyQ1g.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/arrow-right-B3cn76ny.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/arrow-right-left-CV1dKhkW.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/arrow-up-down-B5IhCUFB.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/arrow-up-right-BavlH9Z1.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/audit-DgIdYV4w.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/authStores-DH06eXiv.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/automation-Cb26bPop.js": {
-      "hex": 3,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/automation-list-DwYJtTkR.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/award-D4xcaqz9.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/badge-DL_JszGe.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/ban-DYKY25Hv.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/banknote-D5PHOE1U.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/bed-double-yvPuNOfV.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/bell-DIeb5nE7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/bell-off-SDl6UT4p.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/billing-pages-i1OxNzDp.js": {
-      "hex": 6,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/briefcase-DjZUT5_7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/brush-Dv3uiKV2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/button-CWsDNY7e.js": {
-      "hex": 2,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/calendar-clock-DxZY2smo.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/calendar-plus-Dg6naM4N.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/calendar-x-C6mDI3_D.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/camera-DByMUI63.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/car-BJHoXhN_.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/card-Ckt4cvaJ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/check-check-CzAH13wH.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/checkbox-xf18YXl9.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/chef-hat-Cd0qIAN-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/chevron-up-C8Aua6Ce.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/chunk-OB3PAWPO-36BzTG0_.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/circle-check-DYx6EQ-Q.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/circle-x-D1Z3HmYD.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/client-CewrXcpe.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/clock-DbxY35Wp.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/cloud-BGewYQ6N.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/clsx-CAgZbuz7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/coffee-CnA2kT0t.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/communications-C_kIWPj2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/components--EtISepX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/components-CLd4QyT-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/components-CfDHjjdx.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/concierge-bell-CFyKjd8U.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/copy-CyabjX0-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/createLucideIcon-Cc0TBy4D.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/demo-access-CG98DaE8.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/dialog-Dy7z2sfy.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/door-open-DWctCXm_.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/download-B2jZA2wN.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/droplets-DWxZLqma.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/ellipsis-CZlA7w8S.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/esm-CfrST21J.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/external-link-BdDVlTOT.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/eye-COJ5xnjh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/eye-off-CtFPeqMo.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/file-spreadsheet-DaYvTyMY.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/file-text-ys6u-T7s.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/fingerprint-pattern-CIrSGbn-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/flag-JdZytINy.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/flags-B1JMoeGl.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/flame-CsJgIMal.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/funnel-S9M3mrEC.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/getRadiusAndStrokeWidthFromDot-DgN-KfN6.js": {
-      "hex": 1,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/gift-DdIzLNrk.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/globe-fRTPpefM.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/graphicalItemSelectors-CCgStY8j.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/guest-utils-BGgoXaSG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/guests-DN8yl-Go.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/hard-drive-BuwetjrY.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/hash-BNSSb1o2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/health-BfPhPrx4.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/heart-OPnIHtK-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/hotel-497N1sTL.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/image-DH9gQ6nX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/inbox-CRPkFntf.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/index-91OzzbSZ.js": {
-      "hex": 4,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/input-B74JoPE1.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/jsx-runtime-wfvghuW2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/key-CKohuuD3.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/label-DwEfaSlr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/layers-38dHW6GR.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/layout-DCuJpi7L.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/layout-grid-DdPiEOQO.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/leads-B3RxiMc_.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/life-buoy-DIwX3mti.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/link-2-C1CUtFw5.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/list-BB2ycM7t.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/list-checks-C3-RmOWD.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/loader-circle-BRPBBSs9.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/lock-BO2cwrvr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/lock-open-DkT2x82C.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/mail-Df7_KMuj.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/map-pin-COy6UHkT.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/mic-itSokfa-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/minus-BmWzbHBU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/mouse-pointer-DWn-pQOV.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/package-BpLjlT1W.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page--hXM_h4Q.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page--m7oEO80.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-0cnZikWG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-15bwY0ke.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-2dtuPv0w.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-3-BAdjl2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-3otLNGFu.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-3uoF-VWe.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-4nLwSxov.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-53uCjCpi.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-6vN_qTwp.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-7KTtOKto.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-7SC5QStY.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-89zIjDy2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-8yR-pHOg.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-B-CgZUDP.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-B1GKpTHh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-B2uqTrG9.js": {
-      "hex": 6,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-B5aGkhD1.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-B5uy_8fj.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-B8PaJHHJ.js": {
-      "hex": 8,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-B8q3HhUp.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BBQ3n1ql.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BCDAY8yJ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BDxbJAwr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BE7hXUhq.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BECh5DwX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BHSPBUmP.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BIK2bf3o.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BINmOk9H.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BJIw4Xd7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BJerM22N.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BJhfWe_C.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BK-Y8MRq.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BLYvqN-j.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BLc1XoS4.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BLpHTYxE.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BML3a_YR.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BMNW0-k_.js": {
-      "hex": 2,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BNj-maom.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BRKpNGcV.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BROKU--l.js": {
-      "hex": 17,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BRTMN7D7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BRssIhwM.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BUXdiej1.js": {
-      "hex": 3,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 2
-    },
-    "apps/web/dist/assets/page-BVRzvpKz.js": {
-      "hex": 1,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BWsmVJ62.js": {
-      "hex": 4,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BYAZP7_1.js": {
-      "hex": 1,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Bb0yhwJw.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Bb5UFGgJ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BcGekgSK.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Bd5zNMWh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BfMyEekx.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Bgwk8ow3.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BijsrWlV.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BkGHHh6k.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BlEy4Sqd.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BlSl89rX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BsLFnmnw.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BtHMUTYJ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Bu9vb8Q5.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-BzgVZIBl.js": {
-      "hex": 9,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-C-oZb55c.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-C0Y2XkFq.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-C4IK-6a8.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-C9HuJ7Kh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-C9tQP-IU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CAIhYVx9.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CD0THQ4u.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CDeXMD9M.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CDuuCDox.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CE4jjoAd.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CEI2AubB.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CJ61NeBy.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CKZsAOrD.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CKy6hADX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CL78S20q.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CMlPGFem.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CMwp0FGS.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CNuwMNqc.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CO8EPtdh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-COGBcK07.js": {
-      "hex": 3,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-COnr8DjF.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-COzKJkwz.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CPvE1RoK.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CQAiQZrP.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CQf5HtZw.js": {
-      "hex": 6,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CR0nO9ZQ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CSlUHp3T.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CTNNM8Ea.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CUT2OZdG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CUWYgmVr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CVnOBIcS.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CY3GhQEB.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CYXs_gBh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CZf6SlJQ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-C_XwEmsr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-C_wZv9LK.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Ca3HFHMY.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CclOi9WO.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CeeAMV53.js": {
-      "hex": 19,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CiabyYr-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Cic_Jegm.js": {
-      "hex": 7,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-ClRraZoy.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CmK9XTPq.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Cne1ckNS.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Co3Ij4bt.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CoBcm7fc.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CoLWmPbt.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CqIyy5OW.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Cqj0Bz4O.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Csh1RyQK.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Cspu2pYB.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Cz-pcX4B.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-CzqRrY1-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-D13a91LU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-D1UnMNBo.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-D5fLoTkr.js": {
-      "hex": 1,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-D7XohfDE.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 1
-    },
-    "apps/web/dist/assets/page-D98wuGl9.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-D9a-Hx-U.js": {
-      "hex": 6,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-D9aW-EdP.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-D9yFZFNR.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DC5aCJlg.js": {
-      "hex": 4,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DEYXsark.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DFpNR3bX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DGn0EY4M.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DHUOY5d-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DKYvOYXg.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DOqjfPMZ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DPPPUV91.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DQ-CD9wh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DR8SQwJB.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DSX-XNGv.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DSuqmVo5.js": {
-      "hex": 7,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DT_BTeyg.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DWrbwwN3.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DXXQBkRf.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DYZ1iC2z.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DYbxDKgU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DYcnwuuM.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DaLREagH.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Db95Q6j7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DbbJyoBM.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DeCUJ97f.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DenXO_Ao.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DerIgjyN.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DgWAlj_5.js": {
-      "hex": 10,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DhUkh36S.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DhhLbxgI.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DiiA4fCG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DjJprrfF.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Dlf-t5z-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DoNL1X95.js": {
-      "hex": 4,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DprD-rLj.js": {
-      "hex": 3,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DrbFBzMD.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-DtE1k-BQ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Dtg5Y4n3.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Et3MzGIC.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-FhcLUfoD.js": {
-      "hex": 6,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Fhwu78se.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Fy8WlSLg.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-HYp_XFyv.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-HvAvLmhw.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-ICvneP4a.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-JbnooV8R.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-K1Lu6cOg.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-KD85BnrJ.js": {
-      "hex": 1,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-KTmB0995.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-P4aETkhP.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Rh3AcCEU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Sa4Dx-iB.js": {
-      "hex": 23,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-Tfb9pKy2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-TnqhVMYi.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-UouU6AZ6.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-W02j0CXr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-WxDJ0ehU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-XA6-U6xc.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-XpneY9pN.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-YAOt5VkU.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-ZZ3VXhqf.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-_TpT1FDA.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-bChGitGC.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-dqoVXP1E.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-eHa_r8xX.js": {
-      "hex": 16,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-eP6BooTj.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-jgPKx-bJ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-ly9VvSaw.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-mKxrNI2P.js": {
-      "hex": 25,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-mikmLwi5.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-mpH2aFOa.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-n2oJ76lO.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-n6wdNvdp.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-ps3USHad.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-qH-gvv1m.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-t_w5U3MH.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-u0Iv2M1A.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-uQzYdGyh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-up1e9UrB.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/page-xroJ-buA.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/parking-CQAlHpkG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/party-popper-PF77Z7Oj.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/pause-hH7Ok9GX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/payments-DZq-e8sp.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/pen-line-CrxUebQh.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/pencil-C5x2JDQj.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/percent-D58v9lzc.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/phone-BPglEhEF.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/play-DoQvEvDv.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/plus-DYf4Ir3H.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/preload-helper-BdUo4I0z.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/printer-CVBp3kqg.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/proxy-5NOmAvWE.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/public-M7u1-K8u.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/react-GhQJlYA-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/react-dom-Bd9TmbuQ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/receipt-f0amm6ZE.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/reply-By5JmpV3.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/reports-nswYv4dc.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/rolldown-runtime-BDVPS7u6.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/room-types-BuNp6NL7.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/rotate-ccw-BRR_06eG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/rotate-ccw-clock-C5Ik5OLf.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/save-oGWWqdFR.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/schemas-CulceWhQ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/select-XG7qUP9r.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/send-BMeEGtW5.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/server-Cnq6NNt5.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/settings-2-Cf4o8n0E.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/shield-alert-Cev2eGcJ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/shield-check-BZrutj5E.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/shopping-bag-C2UyZOKr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/skeleton-r0PL9W9V.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/snowflake-B0WAkXFG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/square-check-big-CcHyXxtO.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/star-DxjH-Aw1.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/sticky-note-CWDHGl0b.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/switch-C52Mk5Aw.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/table-BU13KI8d.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/tag-BLiEAvJp.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/tasks-DvsEsRwa.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/templates-B4Mxh8V_.js": {
-      "hex": 50,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/textarea-DGo059u8.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/thumbs-up-D-zfIQ78.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/timer-B4BUO0ow.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/trash-BrdAP9vn.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/trending-down-CXOrnyLd.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/triangle-alert-CwQl380d.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/undo-DChiCvKZ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/upload-2diVTw1p.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/upsell-api-BoU35wqy.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/use-toast-BzQiNqFZ.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useApiFetch-8T9QqSQf.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useApiMutation-3glyW0Du.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useDashboard-BOgEgRZR.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useGroups-DupBYZ-u.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useGuestCommerce-DIFdZPSq.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useGuestComms-CeaYT8BG.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useGuestLoyalty-1tKqUmEo.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useGuestPay-C_oKFoB8.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useGuestProfile-DlVmzBGi.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useGuests-CaJ7IHA2.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useHousekeeping-z2GR8CcM.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useMutation-rHquSaPX.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/usePaymentRequests-Bj4cg6h8.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useProperties-Cboo5vEM.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useQuery-Dl5rn-Xy.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useReservations-coSW0Lf1.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useRoomTypes-BkglzqC9.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useRooms-CML06h3Q.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/useSalesCatering-B2Td_Q1e.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/user-check-D5NMvYgP.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/user-plus-CJXNjh2k.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/user-x-D9hAZME-.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/users-BifGs34q.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/utensils-CmKKCBpr.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/utils-nA7KwYP8.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/wifi-C3jY3i_g.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/wrench-DFIS0buD.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/x-CSi-Sq35.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/assets/zap-B1AeGyod.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/sw.js": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
-    "apps/web/dist/vimad-booking.js": {
-      "hex": 21,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 0,
-      "moneyToFixed": 0
-    },
     "apps/web/eslint.config.js": {
       "hex": 0,
       "inlineStyle": 0,
@@ -3577,6 +385,14 @@
       "moneyToFixed": 0
     },
     "apps/web/src/api/onboarding.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/api/operator.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -4928,6 +1744,70 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/app/app/dashboard/compositions/FinanceHome.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/dashboard/compositions/FrontDeskHome.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/dashboard/compositions/HousekeepingHome.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/dashboard/compositions/ManagerHome.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/dashboard/compositions/bits.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/dashboard/compositions/models.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/dashboard/compositions/types.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/dashboard/compositions/useDashboardBundle.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/app/app/dashboard/dashWidgets.jsx": {
       "hex": 0,
       "inlineStyle": 1,
@@ -4936,13 +1816,13 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
-    "apps/web/src/app/app/dashboard/page.jsx": {
+    "apps/web/src/app/app/dashboard/page.tsx": {
       "hex": 0,
-      "inlineStyle": 5,
-      "orderStyle": 5,
+      "inlineStyle": 0,
+      "orderStyle": 0,
       "framerMotion": 0,
-      "jsx": 1,
-      "moneyToFixed": 1
+      "jsx": 0,
+      "moneyToFixed": 0
     },
     "apps/web/src/app/app/dev-vrt/page.jsx": {
       "hex": 0,
@@ -5448,6 +2328,14 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/app/app/reservations/detail/ReservationWorkspaceTabs.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/app/app/reservations/detail/page.jsx": {
       "hex": 0,
       "inlineStyle": 0,
@@ -5768,6 +2656,14 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/app/guest-portal/GuestMoreSheet.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/app/guest-portal/StayBanner.jsx": {
       "hex": 0,
       "inlineStyle": 0,
@@ -5929,6 +2825,14 @@
       "moneyToFixed": 0
     },
     "apps/web/src/app/guest-portal/data.js": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/guest-portal/guestShellNav.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -6560,6 +3464,54 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/app/operator/LegacyAgentRoute.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/operator/OperatorAuthGuard.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/operator/layout.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/operator/login/page.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/operator/operatorNav.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/operator/pages.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/assets/error/ErrorBoundary.tsx": {
       "hex": 0,
       "inlineStyle": 0,
@@ -6728,6 +3680,62 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/components/create/GuestMessageDialog.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/create/InHouseReservationSelect.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/create/NewGuestDialog.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/create/NewReservationDialog.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/create/NewTaskDialog.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/create/RoomChargeDialog.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/create/TakePaymentDialog.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/components/demo-tour.jsx": {
       "hex": 7,
       "inlineStyle": 12,
@@ -6770,7 +3778,7 @@
     },
     "apps/web/src/components/layout/AlertCluster.tsx": {
       "hex": 0,
-      "inlineStyle": 2,
+      "inlineStyle": 0,
       "orderStyle": 0,
       "framerMotion": 0,
       "jsx": 0,
@@ -6844,7 +3852,15 @@
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
-      "framerMotion": 1,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/patterns/BusinessSnapshot.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
       "jsx": 0,
       "moneyToFixed": 0
     },
@@ -6857,6 +3873,30 @@
       "moneyToFixed": 0
     },
     "apps/web/src/components/patterns/Money.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/patterns/NeedsAttention.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/patterns/NowSummary.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/patterns/OpsSummary.tsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -6888,6 +3928,14 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/components/patterns/StayTabs.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/components/patterns/TimeAgo.tsx": {
       "hex": 0,
       "inlineStyle": 0,
@@ -6904,6 +3952,14 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/components/patterns/dashboardContracts.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/components/reservations/CheckInDialog.jsx": {
       "hex": 0,
       "inlineStyle": 0,
@@ -6912,11 +3968,19 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/components/room-plan/BulkActionBar.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
     "apps/web/src/components/room-plan/ReservationBlock.jsx": {
-      "hex": 3,
+      "hex": 0,
       "inlineStyle": 1,
       "orderStyle": 0,
-      "framerMotion": 1,
+      "framerMotion": 0,
       "jsx": 1,
       "moneyToFixed": 0
     },
@@ -6928,8 +3992,16 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/components/room-plan/RoomRow.jsx": {
+      "hex": 0,
+      "inlineStyle": 7,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
     "apps/web/src/components/room-plan/TapeChart.jsx": {
-      "hex": 14,
+      "hex": 0,
       "inlineStyle": 2,
       "orderStyle": 0,
       "framerMotion": 0,
@@ -6937,11 +4009,27 @@
       "moneyToFixed": 0
     },
     "apps/web/src/components/room-plan/TapeGrid.jsx": {
-      "hex": 15,
-      "inlineStyle": 15,
+      "hex": 0,
+      "inlineStyle": 8,
       "orderStyle": 0,
       "framerMotion": 0,
       "jsx": 1,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/room-plan/TapeToolbar.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/room-plan/dateChangeMove.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
       "moneyToFixed": 0
     },
     "apps/web/src/components/router/GuestAuthGuard.tsx": {
@@ -6976,44 +4064,36 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
-    "apps/web/src/components/ui/ConfirmDialog.jsx": {
+    "apps/web/src/components/ui/ConfirmDialog.tsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
       "framerMotion": 0,
-      "jsx": 1,
+      "jsx": 0,
       "moneyToFixed": 0
     },
-    "apps/web/src/components/ui/EmptyState.jsx": {
+    "apps/web/src/components/ui/EmptyState.tsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
       "framerMotion": 0,
-      "jsx": 1,
+      "jsx": 0,
       "moneyToFixed": 0
     },
-    "apps/web/src/components/ui/ErrorState.jsx": {
+    "apps/web/src/components/ui/ErrorState.tsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
       "framerMotion": 0,
-      "jsx": 1,
+      "jsx": 0,
       "moneyToFixed": 0
     },
-    "apps/web/src/components/ui/LoadingSkeleton.jsx": {
+    "apps/web/src/components/ui/LoadingSkeleton.tsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
       "framerMotion": 0,
-      "jsx": 1,
-      "moneyToFixed": 0
-    },
-    "apps/web/src/components/ui/Toast.jsx": {
-      "hex": 0,
-      "inlineStyle": 0,
-      "orderStyle": 0,
-      "framerMotion": 0,
-      "jsx": 1,
+      "jsx": 0,
       "moneyToFixed": 0
     },
     "apps/web/src/components/ui/avatar.tsx": {
@@ -7076,7 +4156,7 @@
       "hex": 0,
       "inlineStyle": 11,
       "orderStyle": 0,
-      "framerMotion": 1,
+      "framerMotion": 0,
       "jsx": 0,
       "moneyToFixed": 0
     },
@@ -7193,6 +4273,14 @@
       "moneyToFixed": 0
     },
     "apps/web/src/components/ui/toast.tsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/ui/toaster.tsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -7345,6 +4433,14 @@
       "moneyToFixed": 0
     },
     "apps/web/src/hooks/useEmailLogs.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/hooks/useExceptionQueue.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -7600,6 +4696,30 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/hooks/useTapeData.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/hooks/useTapeDrag.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/hooks/useTapeSelection.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/hooks/useTasks.ts": {
       "hex": 0,
       "inlineStyle": 0,
@@ -7649,6 +4769,22 @@
       "moneyToFixed": 0
     },
     "apps/web/src/i18n/guestI18n.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/lib/actionRegistry.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/lib/alertModel.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -7776,7 +4912,23 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/lib/propertyQueryReset.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/lib/query-client.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/lib/roleView.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -7800,7 +4952,23 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/lib/useDeviceAlertHides.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/lib/utils.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/lib/workspaceTabs.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -7817,7 +4985,7 @@
       "moneyToFixed": 0
     },
     "apps/web/src/router.tsx": {
-      "hex": 2,
+      "hex": 0,
       "inlineStyle": 6,
       "orderStyle": 0,
       "framerMotion": 0,
@@ -7833,6 +5001,14 @@
       "moneyToFixed": 0
     },
     "apps/web/src/stores/notificationStore.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/stores/operatorAuthStore.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -7881,5 +5057,5 @@
       "moneyToFixed": 0
     }
   },
-  "updatedAt": "2026-12-18T18:47:15.398Z"
+  "updatedAt": "2026-12-22T15:02:54.893Z"
 }
