@@ -61,7 +61,7 @@ export function useGuestRequests() {
       off2();
       window.removeEventListener('online', onOnline);
     };
-  }, [token]);
+  }, [token, queryClient]);
 
   const query = useQuery<UnifiedGuestRequest[]>({
     queryKey: KEY(token),

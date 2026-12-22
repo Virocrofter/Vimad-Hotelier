@@ -24,11 +24,6 @@ vi.mock('../lib/offline/guestQueue', () => ({
   getQueuedGuestRequests: vi.fn(async () => queued),
 }));
 
-function wrapper({ children }: PropsWithChildren) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-}
-
 describe('useGuestRequests', () => {
   beforeEach(() => {
     vi.clearAllMocks();

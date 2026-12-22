@@ -208,9 +208,9 @@ guestRequestsRouter.get(
       }
 
       items.sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
-      res.json({ data: items });
+      return res.json({ data: items });
     } catch (err) {
-      next(err);
+      return next(err);
     }
   }
 );
@@ -256,9 +256,9 @@ guestRequestsRouter.post(
         },
       });
 
-      res.status(201).json({ data: { id: canonicalId, kind: input.kind } });
+      return res.status(201).json({ data: { id: canonicalId, kind: input.kind } });
     } catch (err) {
-      next(err);
+      return next(err);
     }
   }
 );
