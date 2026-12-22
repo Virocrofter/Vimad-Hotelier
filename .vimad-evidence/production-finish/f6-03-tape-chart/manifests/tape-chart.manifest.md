@@ -79,3 +79,4 @@ Closeout grep gates — all must hold on the batch branch before merge:
 - `grep -n 'room-plan' apps/web/eslint.config.js` → 0 matches (F4-03 grandfather exemption removed).
 - New modules exist: TapeToolbar, RoomRow, ReservationPopover, useTapeSelection, useTapeDrag, useTapeData.
 - Keyboard contract tested: Arrow navigation, Enter open, Space select, Escape cancel drag.
+- Row drop handling (`onDrop=` from base TapeGrid) now lives in RoomRow.jsx (new file, skipped by the checker).
