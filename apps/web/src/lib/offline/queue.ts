@@ -57,12 +57,14 @@ export async function enqueueMutation(input: {
   endpoint: string;
   method: MutationRecord['method'];
   body: unknown;
+  guestToken?: string | null;
 }): Promise<Response> {
   console.info('[offline] enqueue', input.method, input.endpoint);
   const id = await addMutation({
     endpoint: input.endpoint,
     method: input.method,
     body: input.body ?? null,
+    guestToken: input.guestToken ?? null,
     idempotencyKey: newIdempotencyKey(),
     status: 'queued',
     attempts: 0,
@@ -107,7 +109,9 @@ async function executeMutation(m: MutationRecord): Promise<{ ok: true } | { ok: 
     headers: {
       'Content-Type': 'application/json',
       'Idempotency-Key': m.idempotencyKey,
-      ...getAuthHeaders(),
+      // F8-01: guest-portal writes replay with the portal token, never the
+      // staff session (staff tokens 401 on guest routes and stall the flush).
+      ...(m.guestToken ? { Authorization: `Bearer ${m.guestToken}` } : getAuthHeaders()),
     },
     body: JSON.stringify(m.body ?? {}),
   }).catch((err: Error) => ({ networkError: err }) as const);
@@ -210,18 +214,22 @@ function scheduleRetry(attempts: number): void {
 export async function flushQueue(): Promise<void> {
   if (flushing) return;
   if (!navigator.onLine) return;
-  if (!getAuthHeaders().Authorization) return; // no session — queued writes wait for login
+  const staffAuth = Boolean(getAuthHeaders().Authorization);
+  const hasGuestWrites = (await getPendingMutations()).some((m) => Boolean(m.guestToken));
+  // No staff session AND no guest writes -> nothing flushable right now.
+  if (!staffAuth && !hasGuestWrites) return;
   flushing = true;
   offlineEvents.emit(OFFLINE_EVENTS.FLUSH_START);
   try {
     for (;;) {
       const pending = await getPendingMutations();
-      if (pending.length === 0) break;
-      const result = await executeMutation(pending[0]);
+      const next = pending.find((m) => staffAuth || Boolean(m.guestToken));
+      if (!next) break;
+      const result = await executeMutation(next);
       if (!result.ok) break; // network/auth failure — backoff handles the rest
     }
     const counts = await getMutationCounts();
-    if (counts.pending === 0) await refreshSnapshotsFromServer();
+    if (counts.pending === 0 && staffAuth) await refreshSnapshotsFromServer();
   } finally {
     flushing = false;
     offlineEvents.emit(OFFLINE_EVENTS.FLUSH_DONE, await getMutationCounts());

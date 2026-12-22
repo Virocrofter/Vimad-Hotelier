@@ -453,21 +453,32 @@ export async function requestService(input: ServiceRequestInput) {
     }
   }
 
-  // Concierge/amenity (or unassigned room): record on the reservation so
-  // front-desk staff can action it.
-  const note = `[${new Date().toISOString()}] Guest ${input.type} request: ${input.message}`;
-  await prisma.reservation.update({
-    where: { id: reservation.id },
-    data: { notes: [reservation.notes, note].filter(Boolean).join('\n') },
+  // Canonical record (F8-01): concierge/amenity requests persist as
+  // ConciergeItems linked to this reservation. The reservation.notes append
+  // with a fake req-* id produced no durable record and is deleted.
+  const item = await prisma.conciergeItem.create({
+    data: {
+      tenantId: reservation.tenantId,
+      propertyId: reservation.propertyId,
+      type: 'special_request',
+      title: input.message.slice(0, 200),
+      description: input.message,
+      guestId: reservation.guestId,
+      reservationId: reservation.id,
+      roomId: room?.id ?? null,
+      scheduledAt: input.requestedAt ? new Date(input.requestedAt) : null,
+      priceMinor: 0,
+      source: 'guest_portal',
+    },
   });
 
   return {
-    id: `req-${reservation.id.slice(-8)}`,
+    id: item.id,
     token: input.token,
     type: input.type,
     message: input.message,
     status: 'received',
-    createdAt: new Date().toISOString(),
+    createdAt: item.createdAt.toISOString(),
   };
 }
 

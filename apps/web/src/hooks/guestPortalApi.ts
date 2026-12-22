@@ -635,23 +635,26 @@ export const guestPortalApi = {
       { method: 'POST', body: JSON.stringify(input) }
     ),
 
-  /* ─── Support tickets (Batch-3 slice 4) ─── */
-  tickets: () => request<{ tickets: any[] }>('/tickets'),
+  /* ─── F8-01 unified guest requests ─── */
+  requests: (token: string) => request<any[]>(`/stay/${encodeURIComponent(token)}/requests`),
 
-  ticket: (ticketId: string) => request<any>(`/tickets/${encodeURIComponent(ticketId)}`),
-
-  createTicket: (input: {
-    subject: string;
-    message: string;
-    category?: string;
-    priority?: string;
-  }) => request<any>('/tickets', { method: 'POST', body: JSON.stringify(input) }),
-
-  replyTicket: (ticketId: string, message: string) =>
-    request<any>(`/tickets/${encodeURIComponent(ticketId)}/messages`, {
-      method: 'POST',
-      body: JSON.stringify({ message }),
-    }),
+  submitRequest: (
+    token: string,
+    input: {
+      kind: 'service_request' | 'concierge' | 'ticket';
+      type?: string;
+      title: string;
+      message?: string;
+      category?: string;
+      priority?: string;
+      scheduledAt?: string;
+      clientMutationId?: string;
+    }
+  ) =>
+    request<{ id: string; kind: string; deduplicated?: boolean }>(
+      `/stay/${encodeURIComponent(token)}/requests`,
+      { method: 'POST', body: JSON.stringify(input) }
+    ),
 
   myReview: (token: string) => request<any>(`/reviews/${encodeURIComponent(token)}/mine`),
 

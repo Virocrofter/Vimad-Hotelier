@@ -1,4 +1,4 @@
-/* src/app/guest-portal/stay/issues/page.jsx */
+/* src/app/guest-portal/stay/issues/page.jsx — F8-01 parity */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -15,9 +15,8 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import { Button } from '../../../../components/ui/button';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { guestSupportApi } from '../../../../hooks/guestSupportApi';
 import { getGuestToken } from '../../../../hooks/guestPortalApi';
+import { useGuestRequests, useSubmitGuestRequest } from '../../../../hooks/useGuestRequests';
 import { timeAgo } from '../../../../lib/guest-utils';
 
 const categories = [
@@ -33,24 +32,14 @@ const categories = [
     description: 'AC or heating not working',
     icon: Snowflake,
   },
-  {
-    type: 'maintenance',
-    label: 'Electrical',
-    description: 'Lights, outlets, TV, safe',
-    icon: Zap,
-  },
+  { type: 'maintenance', label: 'Electrical', description: 'Lights, outlets, TV, safe', icon: Zap },
   {
     type: 'maintenance',
     label: 'Noise',
     description: 'Excessive noise disturbance',
     icon: Volume2,
   },
-  {
-    type: 'maintenance',
-    label: 'WiFi',
-    description: 'Internet connection problems',
-    icon: Wifi,
-  },
+  { type: 'maintenance', label: 'WiFi', description: 'Internet connection problems', icon: Wifi },
   {
     type: 'general',
     label: 'Other',
@@ -67,6 +56,7 @@ const urgencyMap = {
 };
 
 const statusMeta = {
+  queued: { label: 'Queued — not sent yet', cls: 'bg-info/10 text-[var(--info-soft-fg)]' },
   open: { label: 'Open', cls: 'bg-warning/10 text-[var(--warning-soft-fg)]' },
   in_progress: { label: 'In Progress', cls: 'bg-info/10 text-[var(--info-soft-fg)]' },
   waiting_guest: { label: 'Waiting on You', cls: 'bg-secondary/10 text-secondary' },
@@ -76,7 +66,6 @@ const statusMeta = {
 
 export default function IssuesPage() {
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const hasToken = Boolean(getGuestToken());
 
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -84,33 +73,31 @@ export default function IssuesPage() {
   const [urgency, setUrgency] = useState('normal');
   const [submitted, setSubmitted] = useState(false);
 
-  const { data: tickets = [], isLoading } = useQuery({
-    queryKey: ['guest-tickets'],
-    queryFn: () => guestSupportApi.list(),
-    enabled: hasToken,
-    refetchInterval: 30_000,
-  });
-
-  const createTicket = useMutation({
-    mutationFn: (input) => guestSupportApi.create(input),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['guest-tickets'] });
-      setSubmitted(true);
-      setSelectedCategory(null);
-      setDescription('');
-      setUrgency('normal');
-      setTimeout(() => setSubmitted(false), 4000);
-    },
-  });
+  const { data: requests = [], isLoading } = useGuestRequests();
+  const createTicket = useSubmitGuestRequest();
+  const tickets = requests.filter((r) => r.kind === 'ticket');
 
   const handleSubmit = () => {
     if (!selectedCategory || !description.trim()) return;
-    createTicket.mutate({
-      subject: `${selectedCategory.label}: ${description.trim().slice(0, 80)}`,
-      message: `Room issue (${selectedCategory.label}): ${description.trim()}`,
-      category: selectedCategory.type,
-      priority: urgencyMap[urgency] ?? 'medium',
-    });
+    createTicket.mutate(
+      {
+        kind: 'ticket',
+        title: `${selectedCategory.label}: ${description.trim().slice(0, 80)}`,
+        message: `Room issue (${selectedCategory.label}): ${description.trim()}`,
+        category: selectedCategory.type,
+        priority: urgencyMap[urgency] ?? 'medium',
+        clientMutationId: crypto.randomUUID(),
+      },
+      {
+        onSuccess: () => {
+          setSubmitted(true);
+          setSelectedCategory(null);
+          setDescription('');
+          setUrgency('normal');
+          setTimeout(() => setSubmitted(false), 4000);
+        },
+      }
+    );
   };
 
   const urgencyOptions = [
@@ -132,7 +119,6 @@ export default function IssuesPage() {
 
   return (
     <div className="space-y-6 pb-20">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <button
           onClick={() => navigate('/guest-portal/stay')}
@@ -148,7 +134,6 @@ export default function IssuesPage() {
         </div>
       </div>
 
-      {/* Success Toast */}
       {submitted && (
         <div className="rounded-xl border border-accent/20 bg-accent/5 p-4 flex items-center gap-3">
           <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />
@@ -169,7 +154,6 @@ export default function IssuesPage() {
         </div>
       )}
 
-      {/* Category Grid */}
       <div>
         <h2 className="text-sm font-semibold text-text-primary mb-3">What’s the issue?</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -204,7 +188,6 @@ export default function IssuesPage() {
         </div>
       </div>
 
-      {/* Details Form */}
       {selectedCategory && (
         <div className="rounded-xl border border-border bg-surface p-4 space-y-4">
           <h3 className="text-sm font-semibold text-text-primary">
@@ -255,7 +238,6 @@ export default function IssuesPage() {
         </div>
       )}
 
-      {/* Previous Reports */}
       <div>
         <h2 className="text-sm font-semibold text-text-primary mb-3">Your Reports</h2>
         {isLoading ? (
@@ -286,9 +268,9 @@ export default function IssuesPage() {
                       <Clock className="h-4 w-4 text-warning" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-text-primary">{t.subject}</p>
+                      <p className="text-sm font-medium text-text-primary">{t.title}</p>
                       <p className="text-xs text-text-muted">
-                        {t.number} · Reported {timeAgo(t.createdAt)}
+                        {t.createdAt ? `Reported ${timeAgo(t.createdAt)}` : 'Reported'}
                       </p>
                     </div>
                   </div>

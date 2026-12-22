@@ -1,0 +1,72 @@
+{
+  "generatedAt": "2026-12-22T16:47:14.183Z",
+  "total": 13,
+  "passed": 13,
+  "results": [
+    {
+      "name": "concierge page renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "concierge submit renders in list",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "concierge status shows Received",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "concierge request survives reload",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "offline submit renders Queued state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "queued request flushes to Received when back online",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "housekeeping submit lands on the board",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "housekeeping shows Pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "housekeeping request survives reload",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "issue submit lands on the board",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "issue survives reload",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "concierge list excludes housekeeping items",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "concierge list keeps concierge items",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

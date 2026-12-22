@@ -1,37 +1,11 @@
-/* apps/web/src/app/guest-portal/stay/concierge/page.jsx
- * Guest concierge — requests land directly on the staff concierge board
- * (source: "guest"), so the front desk sees them without any relay.
- * Auth: scoped guest-portal token, read via the portal's own helper.
+/* apps/web/src/app/guest-portal/stay/concierge/page.jsx — F8-01 parity
+ * Guest concierge — requests persist as ConciergeItems and render through
+ * the unified useGuestRequests() hook (offline queue + duplicate retry
+ * included). The hand-rolled /v1/concierge/guest fetch is deleted.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AlarmClock, UtensilsCrossed, Ticket, Gift, CheckCircle2, Clock } from 'lucide-react';
-import { getGuestToken } from '../../../../hooks/guestPortalApi';
-
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ??
-  import.meta.env.VITE_API_URL ??
-  'http://localhost:3001'
-).replace(/\/$/, '');
-
-function getPortalToken() {
-  // Primary: the portal's canonical key ('gp_token'). Fallback: the legacy
-  // 'guest_portal_token' key for tokens written before the keys were aligned.
-  return getGuestToken() ?? sessionStorage.getItem('guest_portal_token') ?? '';
-}
-
-async function conciergeReq(path, init = {}) {
-  const res = await fetch(`${API_BASE}/v1/concierge/guest${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(getPortalToken() ? { Authorization: `Bearer ${getPortalToken()}` } : {}),
-      ...(init.headers ?? {}),
-    },
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error?.message ?? `Request failed (${res.status})`);
-  return body.data;
-}
+import { useGuestRequests, useSubmitGuestRequest } from '../../../../hooks/useGuestRequests';
 
 const REQUEST_TYPES = [
   { value: 'wake_up_call', label: 'Wake-up call', icon: AlarmClock },
@@ -41,6 +15,7 @@ const REQUEST_TYPES = [
 ];
 
 const STATUS_LABEL = {
+  queued: { text: 'Queued — not sent yet', cls: 'bg-warning/10 text-[var(--warning-soft-fg)]' },
   open: { text: 'Received', cls: 'bg-info/10 text-[var(--info-soft-fg)]' },
   in_progress: { text: 'In progress', cls: 'bg-primary/10 text-[var(--foreground)]' },
   done: { text: 'Done', cls: 'bg-success/10 text-success' },
@@ -49,46 +24,30 @@ const STATUS_LABEL = {
 
 export default function GuestConciergePage() {
   const [form, setForm] = useState({ type: 'wake_up_call', title: '', description: '', when: '' });
-  const [mine, setMine] = useState([]);
-  const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    if (!getPortalToken()) return;
-    try {
-      setMine(await conciergeReq('/mine'));
-    } catch {
-      /* list failing shouldn't block the form */
-    }
-  }, []);
-
-  useEffect(() => {
-    Promise.resolve().then(load);
-  }, [load]);
+  const { data: requests = [] } = useGuestRequests();
+  const submitRequest = useSubmitGuestRequest();
+  const mine = requests.filter((r) => r.kind === 'concierge');
 
   const submit = async (e) => {
     e.preventDefault();
-    setSending(true);
     setError('');
     setNotice('');
     try {
-      await conciergeReq('/request', {
-        method: 'POST',
-        body: JSON.stringify({
-          type: form.type,
-          title: form.title,
-          description: form.description || undefined,
-          scheduledAt: form.when ? new Date(form.when).toISOString() : undefined,
-        }),
+      await submitRequest.mutateAsync({
+        kind: 'concierge',
+        type: form.type,
+        title: form.title,
+        message: form.description || undefined,
+        scheduledAt: form.when ? new Date(form.when).toISOString() : undefined,
+        clientMutationId: crypto.randomUUID(),
       });
       setNotice('Request sent — the front desk has it on their concierge board.');
       setForm({ type: 'wake_up_call', title: '', description: '', when: '' });
-      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed');
-    } finally {
-      setSending(false);
     }
   };
 
@@ -166,10 +125,10 @@ export default function GuestConciergePage() {
         />
 
         <button
-          disabled={sending}
+          disabled={submitRequest.isPending}
           className="w-full rounded-md bg-primary py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
         >
-          {sending ? 'Sending…' : 'Send request'}
+          {submitRequest.isPending ? 'Sending…' : 'Send request'}
         </button>
       </form>
 
@@ -185,9 +144,9 @@ export default function GuestConciergePage() {
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium text-text-primary">{r.title}</p>
-                  {r.scheduledAt && (
+                  {r.createdAt && (
                     <p className="flex items-center gap-1 text-xs text-text-muted">
-                      <Clock size={10} /> {new Date(r.scheduledAt).toLocaleString('en-ZA')}
+                      <Clock size={10} /> {new Date(r.createdAt).toLocaleString('en-ZA')}
                     </p>
                   )}
                 </div>
