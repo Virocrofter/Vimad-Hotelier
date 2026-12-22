@@ -14,6 +14,7 @@ import {
   openSession,
   closeSession,
   listSessions,
+  frontDeskSummary,
 } from './till.service.js';
 
 export const tillRouter = Router();
@@ -243,6 +244,22 @@ tillRouter.get('/sessions', requirePermission('ticket', 'read'), async (req, res
   try {
     const q = req.query as Record<string, string>;
     const data = await listSessions(req.tenantId, q.propertyId);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// F6-04 front desk: cash-and-card panel data for the current open till
+// session plus today's folio tenders by tender type (read-only).
+tillRouter.get('/front-desk/summary', requirePermission('ticket', 'read'), async (req, res, next) => {
+  try {
+    const q = req.query as Record<string, string>;
+    if (!q.propertyId) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'propertyId is required' } });
+      return;
+    }
+    const data = await frontDeskSummary(req.tenantId, q.propertyId);
     res.json({ data });
   } catch (err) {
     next(err);
