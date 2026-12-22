@@ -659,16 +659,16 @@ export const guestPortalApi = {
   myReview: (token: string) => request<any>(`/reviews/${encodeURIComponent(token)}/mine`),
 
   notifications: (token: string) =>
-    request<{ notifications: any[] }>(`/notifications/${encodeURIComponent(token)}`),
+    request<{ notifications: any[] }>(`/comms/notifications/${encodeURIComponent(token)}`),
 
   markNotificationRead: (token: string, id: string) =>
-    request<any>(`/notifications/${encodeURIComponent(token)}/read`, {
+    request<any>(`/comms/notifications/${encodeURIComponent(token)}/read`, {
       method: 'POST',
       body: JSON.stringify({ id }),
     }),
 
   markAllNotificationsRead: (token: string) =>
-    request<any>(`/notifications/${encodeURIComponent(token)}/read-all`, { method: 'POST' }),
+    request<any>(`/comms/notifications/${encodeURIComponent(token)}/read-all`, { method: 'POST' }),
 
   // Generic request for surfaces without a typed method yet (check-in).
   // Bearer token attaches centrally; throws Error(message) on !ok with

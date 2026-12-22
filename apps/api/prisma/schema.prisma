@@ -4789,3 +4789,18 @@ model GuestRequestClaim {
   @@index([tenantId, reservationId, createdAt])
   @@map("guest_request_claims")
 }
+
+model GuestRequestNote {
+  id          String   @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  kind        String
+  canonicalId String
+  authorId    String
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, kind, canonicalId])
+  @@map("guest_request_notes")
+}
+

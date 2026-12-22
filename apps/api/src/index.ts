@@ -195,6 +195,8 @@ import { startOverbookingAlertScheduler } from './modules/inventory/inventory.ca
 import { mealsRouter } from './modules/meals/meals.routes.js';
 // [SUPPORT] guest support tickets — staff desk + guest portal + SLA engine
 import { ticketsRouter } from './modules/tickets/tickets.routes.js';
+// [F8-02] Staff "Guest requests" lens — claim aggregate + canonical dispatch
+import { guestRequestsStaffRouter } from './modules/guest-requests/guest-requests.routes.js';
 // [LOGBOOK] shift handover notes
 import { logbookRouter } from './modules/logbook/logbook.routes.js';
 // [KEYS] V1-prime key issuance registry
@@ -575,6 +577,8 @@ async function bootstrap() {
   app.use('/v1/meal-plans', mealsRouter);
   // [SUPPORT] Staff Support Desk (auth'd)
   app.use('/v1/tickets', ticketsRouter);
+  // [F8-02] Staff guest-requests lens (auth'd; task:read / task:update)
+  app.use('/v1/guest-requests', guestRequestsStaffRouter);
   app.use('/v1/logbook', logbookRouter);
   app.use('/v1/keys', keysRouter);
   app.use('/v1/onboarding', onboardingRouter);

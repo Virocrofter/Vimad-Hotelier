@@ -4,7 +4,7 @@
     "inlineStyle": 719,
     "orderStyle": 0,
     "framerMotion": 0,
-    "jsx": 324,
+    "jsx": 325,
     "moneyToFixed": 9
   },
   "perFile": {
@@ -265,6 +265,14 @@
       "moneyToFixed": 0
     },
     "apps/web/src/api/guestIdentity.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/api/guestRequests.ts": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -2480,6 +2488,14 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/app/app/tasks/GuestRequestsLens.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
     "apps/web/src/app/app/tasks/page.jsx": {
       "hex": 2,
       "inlineStyle": 1,
@@ -4520,6 +4536,22 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/hooks/useGuestRequests.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/hooks/useGuestRequestsStaff.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/hooks/useGuests.ts": {
       "hex": 0,
       "inlineStyle": 0,
@@ -4888,6 +4920,14 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/lib/offline/guestQueue.ts": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 0,
+      "moneyToFixed": 0
+    },
     "apps/web/src/lib/offline/index.ts": {
       "hex": 0,
       "inlineStyle": 0,
@@ -5057,5 +5097,5 @@
       "moneyToFixed": 0
     }
   },
-  "updatedAt": "2026-12-22T15:02:54.893Z"
+  "updatedAt": "2026-12-22T20:56:03.577Z"
 }
