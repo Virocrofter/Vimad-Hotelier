@@ -7,10 +7,10 @@ import {
   type RoomBoardDetail,
 } from '../api/housekeeping';
 import { listProperties } from '../api/properties';
-import { getCurrentPropertyId } from '../stores/propertyStore';
+import { usePropertyStore } from '../stores/propertyStore';
 
 function useActivePropertyId(): string | undefined {
-  const scoped = getCurrentPropertyId();
+  const scoped = usePropertyStore((state) => state.currentPropertyId);
   const q = useQuery({
     queryKey: ['properties', 'list'],
     queryFn: listProperties,
