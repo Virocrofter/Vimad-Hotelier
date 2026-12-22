@@ -455,6 +455,17 @@ export default function RoomBoard() {
   }
 
   const d = q.data;
+  if (!d) {
+    return (
+      <div role="status" className="rounded-xl border border-border bg-surface p-6 text-center">
+        <p className="text-sm font-medium text-text-primary">Room board unavailable</p>
+        <p className="mt-1 text-xs text-text-secondary">
+          Select a property to load the room board.
+        </p>
+      </div>
+    );
+  }
+
   const filters = [
     ['all', 'All'],
     ['assignable', 'Assignable'],
