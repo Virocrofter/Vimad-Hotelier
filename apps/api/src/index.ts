@@ -202,6 +202,7 @@ import { keysRouter } from './modules/keys/keys.routes.js';
 import { onboardingRouter } from './modules/onboarding/onboarding.routes.js';
 import { chainLoyaltyRouter } from './modules/chain-loyalty/chain-loyalty.routes.js';
 import { ticketsGuestRouter } from './modules/tickets/tickets.guest.routes.js';
+import { guestRequestsRouter } from './modules/guest-portal/guest-requests.routes.js';
 import { ticketWorker, startTicketScheduler } from './jobs/tickets.job.js';
 import { tenantSettingsRouter } from './modules/tenant-settings/tenant-settings.routes.js';
 import { onboardingProgressRouter } from './modules/onboarding/progress.routes.js';
@@ -514,6 +515,7 @@ async function bootstrap() {
   // [SUPPORT] Guest-facing support tickets (portal-token auth, path-scoped).
   // MUST mount BEFORE /v1/guest-portal — the main portal router would intercept.
   app.use('/v1/guest-portal/support', ticketsGuestRouter);
+  app.use('/v1/guest-portal', guestRequestsRouter);
   // [CHECKIN] Online check-in sessions (portal-token auth) — mounted before the
   // main portal router; its paths (/start, /sessions/*, /deposit/*) don't overlap.
   app.use('/v1/guest-portal/checkin', guestCheckinRouter);

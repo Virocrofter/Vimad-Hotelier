@@ -1,4 +1,4 @@
-/* src/app/guest-portal/stay/housekeeping/page.jsx */
+/* src/app/guest-portal/stay/housekeeping/page.jsx — F8-01 parity */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -17,11 +17,8 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import { Button } from '../../../../components/ui/button';
-import {
-  useStayDetails,
-  useServiceRequest,
-  getGuestToken,
-} from '../../../../hooks/useGuestPortalData';
+import { useStayDetails, getGuestToken } from '../../../../hooks/useGuestPortalData';
+import { useGuestRequests, useSubmitGuestRequest } from '../../../../hooks/useGuestRequests';
 import { timeAgo } from '../../../../lib/guest-utils';
 import { HousekeepingServiceCard } from './components';
 
@@ -79,34 +76,40 @@ const timeSlots = [
   '18:00 - 20:00',
 ];
 
+const STATUS_LABEL = {
+  queued: { text: 'Queued — not sent yet', cls: 'bg-info/10 text-[var(--info-soft-fg)]' },
+  pending: { text: 'Pending', cls: 'bg-warning/10 text-[var(--warning-soft-fg)]' },
+  received: { text: 'Received', cls: 'bg-info/10 text-[var(--info-soft-fg)]' },
+  open: { text: 'Received', cls: 'bg-info/10 text-[var(--info-soft-fg)]' },
+  in_progress: { text: 'In progress', cls: 'bg-primary/10 text-[var(--foreground)]' },
+  completed: { text: 'Completed', cls: 'bg-success/10 text-success' },
+  done: { text: 'Completed', cls: 'bg-success/10 text-success' },
+  cancelled: { text: 'Cancelled', cls: 'bg-danger/10 text-[var(--danger-soft-fg)]' },
+};
+
 export default function HousekeepingPage() {
   const navigate = useNavigate();
   const hasToken = Boolean(getGuestToken());
   const { data: stay, isLoading } = useStayDetails();
-  const serviceRequest = useServiceRequest();
+  const { data: requests = [] } = useGuestRequests();
+  const submitRequest = useSubmitGuestRequest();
 
   const [dndEnabled, setDndEnabled] = useState(false);
   const [cleaningSchedule, setCleaningSchedule] = useState(null);
   const [selectedService, setSelectedService] = useState(null);
   const [scheduleModal, setScheduleModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [sessionRequests, setSessionRequests] = useState([]);
 
-  const submit = async (message, requestedAt) => {
-    const result = await serviceRequest.mutateAsync({
+  const serviceItems = requests.filter((r) => r.kind === 'service_request');
+
+  const submit = async (message) => {
+    await submitRequest.mutateAsync({
+      kind: 'service_request',
       type: 'housekeeping',
+      title: message,
       message,
-      requestedAt,
+      clientMutationId: crypto.randomUUID(),
     });
-    setSessionRequests((prev) => [
-      {
-        id: result.id,
-        description: message,
-        status: 'pending',
-        createdAt: result.createdAt,
-      },
-      ...prev,
-    ]);
     setSubmitted(true);
     setTimeout(() => setSubmitted(false), 4000);
   };
@@ -117,7 +120,7 @@ export default function HousekeepingPage() {
       await submit(`Housekeeping: ${selectedService.label} — ${selectedService.description}`);
       setSelectedService(null);
     } catch {
-      /* error surfaces via serviceRequest.isError */
+      /* error surfaces via submitRequest.isError */
     }
   };
 
@@ -159,7 +162,6 @@ export default function HousekeepingPage() {
 
   return (
     <div className="space-y-6 pb-20">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <button
           onClick={() => navigate('/guest-portal/stay')}
@@ -175,7 +177,6 @@ export default function HousekeepingPage() {
         </div>
       </div>
 
-      {/* Success Toast */}
       {submitted && (
         <div className="rounded-xl border border-accent/20 bg-accent/5 p-4 flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
           <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />
@@ -187,16 +188,15 @@ export default function HousekeepingPage() {
           </div>
         </div>
       )}
-      {serviceRequest.isError && (
+      {submitRequest.isError && (
         <div className="rounded-xl border border-danger/20 bg-danger/5 p-4 flex items-center gap-3">
           <AlertTriangle className="h-5 w-5 text-danger shrink-0" />
           <p className="text-sm text-danger">
-            {serviceRequest.error?.message ?? 'Could not submit your request. Please try again.'}
+            {submitRequest.error?.message ?? 'Could not submit your request. Please try again.'}
           </p>
         </div>
       )}
 
-      {/* Do Not Disturb Toggle */}
       <div className="rounded-xl border border-border bg-surface p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -223,7 +223,7 @@ export default function HousekeepingPage() {
           </div>
           <button
             onClick={toggleDnd}
-            disabled={serviceRequest.isPending}
+            disabled={submitRequest.isPending}
             className={cn(
               'relative inline-flex h-7 w-12 items-center rounded-full transition-colors',
               dndEnabled ? 'bg-danger' : 'bg-border'
@@ -239,7 +239,6 @@ export default function HousekeepingPage() {
         </div>
       </div>
 
-      {/* Schedule Cleaning */}
       <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -257,7 +256,7 @@ export default function HousekeepingPage() {
           </div>
           <button
             onClick={() => setScheduleModal(!scheduleModal)}
-            disabled={serviceRequest.isPending}
+            disabled={submitRequest.isPending}
             className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-text-primary hover:bg-surface-elevated transition-colors"
           >
             {cleaningSchedule ? 'Change' : 'Schedule'}
@@ -284,7 +283,6 @@ export default function HousekeepingPage() {
         )}
       </div>
 
-      {/* Service Request Modal */}
       {selectedService && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -322,10 +320,10 @@ export default function HousekeepingPage() {
               </button>
               <button
                 onClick={handleSubmitRequest}
-                disabled={serviceRequest.isPending}
+                disabled={submitRequest.isPending}
                 className="flex-1 rounded-lg bg-secondary py-2.5 text-sm font-medium text-white hover:bg-secondary/90 transition-colors disabled:opacity-50"
               >
-                {serviceRequest.isPending ? (
+                {submitRequest.isPending ? (
                   <span className="flex items-center justify-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Submitting...
@@ -339,7 +337,6 @@ export default function HousekeepingPage() {
         </div>
       )}
 
-      {/* Services Grid */}
       <div>
         <h2 className="text-sm font-semibold text-text-primary mb-3">Request a Service</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -354,10 +351,9 @@ export default function HousekeepingPage() {
         </div>
       </div>
 
-      {/* Active Requests */}
       <div>
         <h2 className="text-sm font-semibold text-text-primary mb-3">Your Requests</h2>
-        {sessionRequests.length === 0 ? (
+        {serviceItems.length === 0 ? (
           <div className="text-center py-8 rounded-xl border border-border bg-surface">
             <Sparkles className="mx-auto h-10 w-10 text-text-muted mb-3" />
             <p className="text-sm text-text-muted">No requests yet</p>
@@ -367,25 +363,34 @@ export default function HousekeepingPage() {
           </div>
         ) : (
           <div className="space-y-2">
-            {sessionRequests.map((req) => (
-              <div
-                key={req.id}
-                className="flex items-center justify-between rounded-xl border border-border bg-surface p-4"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-warning/10">
-                    <Clock className="h-4 w-4 text-warning" />
+            {serviceItems.map((req) => {
+              const meta = STATUS_LABEL[req.status] ?? STATUS_LABEL.pending;
+              return (
+                <div
+                  key={req.id}
+                  className="flex items-center justify-between rounded-xl border border-border bg-surface p-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-warning/10">
+                      <Clock className="h-4 w-4 text-warning" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-text-primary">{req.title}</p>
+                      {req.createdAt && (
+                        <p className="text-xs text-text-muted">
+                          Requested {timeAgo(req.createdAt)}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-text-primary">{req.description}</p>
-                    <p className="text-xs text-text-muted">Requested {timeAgo(req.createdAt)}</p>
-                  </div>
+                  <span
+                    className={cn('rounded-full px-2.5 py-0.5 text-[10px] font-medium', meta.cls)}
+                  >
+                    {meta.text}
+                  </span>
                 </div>
-                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium capitalize bg-warning/10 text-[var(--warning-soft-fg)]">
-                  {req.status}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

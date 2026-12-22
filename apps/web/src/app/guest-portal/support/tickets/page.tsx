@@ -6,7 +6,8 @@ import { cn } from '../../../../lib/utils';
 import { Button } from '../../../../components/ui/button';
 import { TicketCard, TicketDetail } from '../components';
 import { ticketStatusMeta } from '../data';
-import { getGuestToken, guestPortalApi } from '../../../../hooks/guestPortalApi';
+import { getGuestToken } from '../../../../hooks/guestPortalApi';
+import { guestSupportApi } from '../../../../hooks/guestSupportApi';
 
 const CATEGORY_LABELS: Record<string, string> = {
   general: 'General',
@@ -87,8 +88,8 @@ export default function TicketsPage() {
 
   const load = useCallback(async () => {
     try {
-      const data = await guestPortalApi.tickets();
-      setTickets((data?.tickets ?? []).map(toCard));
+      const data = await guestSupportApi.list();
+      setTickets((data ?? []).map(toCard));
       setError('');
     } catch (e: any) {
       setError(e?.message ?? 'Could not load tickets.');
@@ -110,7 +111,7 @@ export default function TicketsPage() {
     setSelected(ticket);
     setDetail(null);
     try {
-      const data = await guestPortalApi.ticket(ticket._id);
+      const data = await guestSupportApi.get(ticket._id);
       setDetail(toDetail(data));
     } catch {
       setDetail(ticket);
@@ -119,7 +120,7 @@ export default function TicketsPage() {
 
   const handleCreateTicket = async () => {
     try {
-      await guestPortalApi.createTicket({
+      await guestSupportApi.create({
         subject: newTicket.subject.trim(),
         message: newTicket.message.trim(),
         category: newTicket.category,
@@ -136,8 +137,8 @@ export default function TicketsPage() {
   const handleReply = async (_ticketId: string, text: string) => {
     if (!selected) return;
     try {
-      await guestPortalApi.replyTicket(selected._id, text);
-      const data = await guestPortalApi.ticket(selected._id);
+      await guestSupportApi.reply(selected._id, text);
+      const data = await guestSupportApi.get(selected._id);
       setDetail(toDetail(data));
       await load();
     } catch (e: any) {

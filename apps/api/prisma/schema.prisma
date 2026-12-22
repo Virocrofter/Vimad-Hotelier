@@ -4771,3 +4771,21 @@ model tenant_ops_daily {
   @@unique([tenantId, date], map: "tenant_ops_daily_tenant_date_key")
   @@index([date(sort: Desc)])
 }
+
+model GuestRequestClaim {
+  id               String   @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  reservationId    String
+  guestId          String
+  kind             String
+  type             String?
+  title            String
+  canonicalId      String
+  clientMutationId String?
+  createdAt        DateTime @default(now())
+
+  @@unique([tenantId, clientMutationId])
+  @@index([tenantId, reservationId, createdAt])
+  @@map("guest_request_claims")
+}

@@ -25,6 +25,7 @@ export interface MutationRecord {
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body: unknown;
   idempotencyKey: string; // replay-safe against the API's idempotency middleware
+  guestToken?: string | null; // F8-01: portal-token writes replay with this, not the staff session
   status: MutationStatus;
   attempts: number;
   lastError: string | null;
