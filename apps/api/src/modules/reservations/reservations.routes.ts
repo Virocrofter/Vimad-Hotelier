@@ -43,6 +43,10 @@ import {
   addCompanionSchema,
   type AuditActor,
   type ReservationListQuery,
+  commitDateChangeQuote,
+  createDateChangeQuote,
+  dateChangeCommitSchema,
+  dateChangeQuoteSchema,
 } from './reservations.service.js';
 
 extendZodWithOpenApi(z);
@@ -292,6 +296,48 @@ reservationsRouter.post(
     try {
       const result = await createReservation(req.tenantId, req.body, actorOf(req));
       res.status(201).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /:id/date-change/quote — F6-02 server-persisted date-change quote
+reservationsRouter.post(
+  '/:id/date-change/quote',
+  requirePermission('reservation', 'read'),
+  requirePropertyScope(),
+  validateBody(dateChangeQuoteSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await createDateChangeQuote(
+        req.tenantId,
+        req.params.id,
+        req.body,
+        actorOf(req)
+      );
+      res.status(201).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /:id/date-change/commit — F6-02 transactional quote commit
+reservationsRouter.post(
+  '/:id/date-change/commit',
+  requirePermission('reservation', 'update'),
+  requirePropertyScope(),
+  validateBody(dateChangeCommitSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await commitDateChangeQuote(
+        req.tenantId,
+        req.params.id,
+        req.body,
+        actorOf(req)
+      );
+      res.json({ data: result });
     } catch (err) {
       next(err);
     }

@@ -1,0 +1,7 @@
+F6-02 date-change quote/commit — local proof PASS (2026-12-22)
+Manifest-before-code commit: 42ffeda39b504eb5e953dd2b4bb0bf5c769a9b91. Red-first integration contract failed 404 before implementation; final contract is 4/4 green.
+Additive `ReservationDateChangeQuote` model + migration `20261222122000_f6_02_date_change_quotes`; exact routes `POST /v1/reservations/:id/date-change/quote` and `/commit`.
+Quote permission: reservation read. Commit permission: reservation update. Server-persisted quoteId/version/expiresAt, availability/conflicts/restrictions, minor-unit nightly/subtotal/tax/total/folioImpact. No client money arithmetic.
+Commit rechecks type inventory and exact room conflicts, takes the existing property+roomType advisory lock, rebuilds stays once, updates reservation/bridge/totals and marks quote committed in one transaction. Reuse/unknown/expired quote returns 409 QUOTE_STALE with a fresh quote in error.details.freshQuote. Conflicted dates return 409 CONFLICT and leave stays unchanged.
+Gates: API unit suite, F6-02 integration contract, P1 inventory race, API typecheck, API lint (warnings only), API build, manifest check, route gate, money report, diff --check.
+No browser/UI change in F6-02.
