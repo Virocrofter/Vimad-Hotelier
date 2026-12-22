@@ -10,9 +10,7 @@ import { guestPortalApi } from './guestPortalApi';
 vi.mock('./guestPortalApi', () => ({
   getGuestToken: () => 'test-token',
   guestPortalApi: {
-    requests: vi.fn(async () => ({
-      requests: [{ id: 'r1', kind: 'concierge', title: 'T', status: 'open' }],
-    })),
+    requests: vi.fn(async () => [{ id: 'r1', kind: 'concierge', title: 'T', status: 'open' }]),
     submitRequest: vi.fn(async () => ({ id: 'new-1', kind: 'concierge' })),
   },
 }));

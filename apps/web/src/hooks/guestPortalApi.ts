@@ -636,8 +636,7 @@ export const guestPortalApi = {
     ),
 
   /* ─── F8-01 unified guest requests ─── */
-  requests: (token: string) =>
-    request<{ requests: any[] }>(`/stay/${encodeURIComponent(token)}/requests`),
+  requests: (token: string) => request<any[]>(`/stay/${encodeURIComponent(token)}/requests`),
 
   submitRequest: (
     token: string,

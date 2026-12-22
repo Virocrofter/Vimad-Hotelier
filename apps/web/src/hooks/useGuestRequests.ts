@@ -27,6 +27,7 @@ export interface UnifiedGuestRequest {
 
 export function useGuestRequests() {
   const token = tk();
+  const queryClient = useQueryClient();
   const [queued, setQueued] = useState<UnifiedGuestRequest[]>([]);
 
   useEffect(() => {
@@ -45,6 +46,9 @@ export function useGuestRequests() {
           createdAt: new Date(r.createdAt).toISOString(),
         }))
       );
+      // Flush/back-online: the server list may now contain ids that were
+      // queued — this query has no polling, so re-pull it explicitly.
+      void queryClient.invalidateQueries({ queryKey: KEY(token) });
     };
     void refresh();
     const off1 = offlineEvents.on(OFFLINE_EVENTS.QUEUE_CHANGED, refresh);
@@ -59,22 +63,23 @@ export function useGuestRequests() {
     };
   }, [token]);
 
-  const query = useQuery<{ requests: UnifiedGuestRequest[] }>({
+  const query = useQuery<UnifiedGuestRequest[]>({
     queryKey: KEY(token),
     queryFn: () => guestPortalApi.requests(token),
     enabled: Boolean(token),
   });
 
-  const data: UnifiedGuestRequest[] = [
-    ...queued,
-    ...((query.data?.requests as UnifiedGuestRequest[] | undefined) ?? []),
-  ];
+  const data: UnifiedGuestRequest[] = [...queued, ...(query.data ?? [])];
   return { ...query, data };
 }
 
 export function useSubmitGuestRequest() {
   const queryClient = useQueryClient();
   return useMutation({
+    // F8-01: offline submissions must RUN so guestQueue can enqueue them —
+    // the default 'online' networkMode pauses mutations while offline and
+    // mutationFn would never fire.
+    networkMode: 'always',
     mutationFn: (input: {
       kind: 'service_request' | 'concierge' | 'ticket';
       type?: string;
