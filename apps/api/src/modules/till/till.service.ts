@@ -345,3 +345,31 @@ export async function listSessions(tenantId: string, propertyId?: string) {
   });
   return rows;
 }
+
+// F6-04 front desk cash-and-card panel: the current open till session plus
+// today's folio tenders split by tender type. Read-only.
+export async function frontDeskSummary(tenantId: string, propertyId: string) {
+  const session = await prisma.tillSession.findFirst({
+    where: { tenantId, propertyId, status: 'open' },
+  });
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const items = await prisma.folioItem.findMany({
+    where: {
+      type: 'payment',
+      postedAt: { gte: start },
+      folio: { reservation: { tenantId, propertyId } },
+    },
+    select: { description: true, amount: true },
+  });
+  let todayCashMinor = 0;
+  let todayCardMinor = 0;
+  let paymentCount = 0;
+  for (const item of items) {
+    paymentCount += 1;
+    const minor = Math.round(Math.abs(Number(item.amount)) * 100);
+    if (item.description === 'cash payment') todayCashMinor += minor;
+    else if (item.description === 'card payment') todayCardMinor += minor;
+  }
+  return { session, todayCashMinor, todayCardMinor, paymentCount };
+}

@@ -415,9 +415,15 @@ export async function apiGet<T>(url: string, params?: object): Promise<T> {
   }
 }
 
-export async function apiPost<T>(url: string, data?: unknown): Promise<T> {
+export async function apiPost<T>(
+  url: string,
+  data?: unknown,
+  opts?: { idempotencyKey?: string }
+): Promise<T> {
   try {
-    const response = await apiClient.post(url, data);
+    const response = await apiClient.post(url, data, {
+      headers: opts?.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : undefined,
+    });
     return response.data;
   } catch (error) {
     throw normalizedApiError(error);

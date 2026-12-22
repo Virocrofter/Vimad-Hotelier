@@ -29,6 +29,8 @@ export const reservationCreateSchema = z.object({
   notes: z.string().optional(),
   roomTypeId: z.string().optional(),
   roomId: z.string().optional(),
+  // F6-04 multi-room create: book several concrete rooms on one reservation.
+  roomIds: z.array(z.string().min(1)).min(1).max(20).optional(),
   rate: z.number().min(0).optional(),
   source: z
     .enum(['direct', 'bookingcom', 'expedia', 'walkin', 'phone', 'email', 'google_hotel_ads'])
@@ -40,6 +42,8 @@ export const reservationCreateSchema = z.object({
   marketSegment: z.string().optional(),
   guaranteed: z.boolean().optional(),
   houseUse: z.boolean().optional(),
+  // F6-04 double-submit replay key (GuestRequestClaim pattern; optional).
+  clientMutationId: z.string().min(8).max(64).optional(),
 });
 
 export const reservationUpdateSchema = z.object({
@@ -395,11 +399,15 @@ async function rebuildStays(
   nights: number,
   rate: number,
   client: Prisma.TransactionClient | PrismaClient = prisma,
-  nightly?: Array<{ date: string; rate: number }>
+  nightly?: Array<{ date: string; rate: number }>,
+  opts?: { preserve?: boolean }
 ) {
   // Sequential (not the batch-transaction form) so this can run inside an
   // interactive transaction when the caller holds an inventory lock.
-  await client.reservationStay.deleteMany({ where: { reservationId } });
+  // F6-04 multi-room: preserve=true keeps stays booked for other rooms.
+  if (!opts?.preserve) {
+    await client.reservationStay.deleteMany({ where: { reservationId } });
+  }
   const rates = new Map(nightly?.map((night) => [night.date, night.rate]) ?? []);
   for (const d of stayDates(arrival, nights)) {
     await client.reservationStay.create({
@@ -563,6 +571,19 @@ export async function createReservation(
   }
   const created = await prisma.$transaction(
     async (tx) => {
+      // F6-04 multi-room: lock every distinct room type (sorted, so concurrent
+      // multi-room creates take the same lock order and cannot deadlock).
+      if (input.roomIds?.length) {
+        const rooms = await tx.room.findMany({
+          where: { id: { in: input.roomIds } },
+          select: { roomTypeId: true },
+        });
+        const typeIds = [...new Set(rooms.map((r) => r.roomTypeId))].sort();
+        for (const rt of typeIds) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${inventoryLockKey(input.propertyId, rt)}))`;
+        }
+        return createReservationInner(tenantId, input, actor, tx);
+      }
       let roomTypeId = input.roomTypeId ?? null;
       if (!roomTypeId && input.roomId) {
         const room = await tx.room.findFirst({
@@ -590,6 +611,15 @@ async function createReservationInner(
     throw new AppError(400, 'Departure date must be after arrival date', 'VALIDATION_ERROR');
   }
 
+  // F6-04 double-submit replay (GuestRequestClaim pattern): a retried create
+  // with the same clientMutationId returns the original reservation.
+  if (input.clientMutationId) {
+    const replayed = await client.reservation.findFirst({
+      where: { tenantId, clientMutationId: input.clientMutationId },
+    });
+    if (replayed) return getReservation(tenantId, replayed.id, client);
+  }
+
   const property = await client.property.findFirst({
     where: { id: input.propertyId, tenantId },
   });
@@ -613,12 +643,48 @@ async function createReservationInner(
     }
   }
 
+  const arrivalDay = day(input.arrivalDate).toISOString().slice(0, 10);
+  const departureDay = day(input.departureDate).toISOString().slice(0, 10);
+
+  // F6-04 multi-room: resolve and validate every concrete room up front.
+  const multiRooms = input.roomIds?.length
+    ? await Promise.all(
+        input.roomIds.map(async (roomId) => {
+          const room = await client.room.findFirst({
+            where: { id: roomId, propertyId: property.id, status: { not: 'inactive' } },
+            include: {
+              roomType: { include: { ratePlans: { where: { status: 'active' }, take: 1 } } },
+            },
+          });
+          if (!room) {
+            throw new AppError(404, `Room ${roomId} not found in this property`, 'NOT_FOUND');
+          }
+          await assertRoomFree(tenantId, roomId, input.arrivalDate, input.nights, null, client);
+          return room;
+        })
+      )
+    : [];
+  const multiTypeIds = [...new Set(multiRooms.map((r) => r.roomType.id))].sort();
+  for (const rtId of multiTypeIds) {
+    await enforceTypeInventory(
+      tenantId,
+      property.id,
+      rtId,
+      input.arrivalDate,
+      input.departureDate
+    );
+  }
+
   let rate = input.rate ?? 0;
   // Denormalised onto the reservation for reporting joins: room-level bookings
   // would otherwise leave roomTypeId NULL (the null that made a DB-truth query
   // silently return zero rows during race verification).
   let resolvedRoomTypeId: string | null = input.roomTypeId ?? null;
-  if (input.roomId) {
+  if (multiRooms.length) {
+    // Multi-type bookings have no single reporting type; shared-type bookings do.
+    resolvedRoomTypeId = multiTypeIds.length === 1 ? multiTypeIds[0] : null;
+  }
+  if (!multiRooms.length && input.roomId) {
     const room = await client.room.findFirst({
       where: { id: input.roomId, propertyId: property.id, status: { not: 'inactive' } },
       include: { roomType: { include: { ratePlans: { where: { status: 'active' }, take: 1 } } } },
@@ -640,7 +706,7 @@ async function createReservationInner(
     );
   }
 
-  if (!input.roomId && input.roomTypeId) {
+  if (!multiRooms.length && !input.roomId && input.roomTypeId) {
     const requestedType = await client.roomType.findFirst({
       where: { id: input.roomTypeId, propertyId: property.id },
     });
@@ -657,28 +723,45 @@ async function createReservationInner(
     );
   }
 
-  const quote = input.ratePlanId
-    ? await getQuote(
-        tenantId,
-        property.id,
-        resolvedRoomTypeId ?? '',
-        day(input.arrivalDate).toISOString().slice(0, 10),
-        day(input.departureDate).toISOString().slice(0, 10),
-        input.ratePlanId,
-        client
-      )
-    : null;
-  if (quote) rate = Math.round((quote.total / input.nights) * 100) / 100;
+  // Server-authoritative pricing: one quote per distinct room type.
+  const quoteTypeIds = multiRooms.length
+    ? multiTypeIds
+    : resolvedRoomTypeId
+      ? [resolvedRoomTypeId]
+      : [];
+  const quotes = new Map<string, { total: number; nightly?: Array<{ date: string; rate: number }> }>();
+  if (input.ratePlanId) {
+    for (const rtId of quoteTypeIds) {
+      const q = await getQuote(tenantId, property.id, rtId, arrivalDay, departureDay, input.ratePlanId, client);
+      quotes.set(rtId, { total: q.total, nightly: q.nightly });
+    }
+  }
 
-  const confirmationNumber = generateConfirmationNumber();
-  const totalAmount = quote?.total ?? Math.round(rate * input.nights * 100) / 100;
+  let totalAmount: number;
+  if (multiRooms.length) {
+    // Per-room price: the room type's quote when a rate plan is bound, else the
+    // same base-rate fallback the single-room path uses.
+    let sum = 0;
+    for (const room of multiRooms) {
+      const q = quotes.get(room.roomType.id);
+      if (q) sum += q.total;
+      else sum += Math.round(((input.rate ?? Number(room.roomType.ratePlans[0]?.baseRate ?? 0)) * input.nights) * 100) / 100;
+    }
+    totalAmount = Math.round(sum * 100) / 100;
+    const firstQ = quotes.get(multiRooms[0].roomType.id);
+    if (firstQ) rate = Math.round((firstQ.total / input.nights) * 100) / 100;
+  } else {
+    const single = quoteTypeIds.length === 1 ? quotes.get(quoteTypeIds[0]) : undefined;
+    if (single) rate = Math.round((single.total / input.nights) * 100) / 100;
+    totalAmount = single?.total ?? Math.round(rate * input.nights * 100) / 100;
+  }
 
   const reservation = await client.reservation.create({
     data: {
       tenantId,
       propertyId: input.propertyId,
       guestId: input.guestId,
-      confirmationNumber,
+      confirmationNumber: generateConfirmationNumber(),
       status: 'confirmed',
       source: input.source,
       arrivalDate: day(input.arrivalDate),
@@ -696,8 +779,10 @@ async function createReservationInner(
       houseUse: input.houseUse ?? false,
       totalAmount,
       balance: totalAmount,
+      clientMutationId: input.clientMutationId ?? null,
     },
   });
+  const confirmationNumber = reservation.confirmationNumber;
 
   await client.folio.create({
     data: {
@@ -710,7 +795,35 @@ async function createReservationInner(
     },
   });
 
-  if (input.roomId) {
+  if (multiRooms.length) {
+    for (const [index, room] of multiRooms.entries()) {
+      const q = quotes.get(room.roomType.id);
+      const roomRate = q
+        ? Math.round((q.total / input.nights) * 100) / 100
+        : input.rate ?? Number(room.roomType.ratePlans[0]?.baseRate ?? 0);
+      await rebuildStays(
+        reservation.id,
+        room.id,
+        input.arrivalDate,
+        input.nights,
+        roomRate,
+        client,
+        q?.nightly,
+        { preserve: index > 0 }
+      );
+      await client.reservationRoom.create({
+        data: {
+          tenantId,
+          propertyId: property.id,
+          reservationId: reservation.id,
+          roomId: room.id,
+          roomTypeId: room.roomType.id,
+          role: index === 0 ? 'primary' : 'companion',
+          status: 'upcoming',
+        },
+      });
+    }
+  } else if (input.roomId) {
     await rebuildStays(
       reservation.id,
       input.roomId,
@@ -718,7 +831,7 @@ async function createReservationInner(
       input.nights,
       rate,
       client,
-      quote?.nightly
+      quotes.get(resolvedRoomTypeId ?? '')?.nightly
     );
     await syncBridgeRoom(tenantId, property.id, reservation.id, input.roomId, client);
   } else if (resolvedRoomTypeId) {
@@ -1456,7 +1569,7 @@ export async function checkInReservation(
   tenantId: string,
   id: string,
   actor: AuditActor = SYSTEM_ACTOR,
-  opts?: { force?: boolean }
+  opts?: { force?: boolean; idDocType?: string; idDocNumber?: string }
 ) {
   const reservation = await getReservation(tenantId, id);
 
@@ -1493,9 +1606,16 @@ export async function checkInReservation(
   // UPDATE, so a concurrent double-submit can flip at most one row — a
   // read-then-update here let both requests through (two transitions, two
   // audit rows). count === 0 means another request won the race.
+  // F6-04: staff ID capture persists with the transition.
   const guard = await prisma.reservation.updateMany({
     where: { id, tenantId, status: 'confirmed' },
-    data: { status: 'checked_in', checkedInAt: new Date(), checkedInBy: actor.id },
+    data: {
+      status: 'checked_in',
+      checkedInAt: new Date(),
+      checkedInBy: actor.id,
+      ...(opts?.idDocType ? { idDocType: opts.idDocType } : {}),
+      ...(opts?.idDocNumber ? { idDocNumber: opts.idDocNumber } : {}),
+    },
   });
   if (guard.count === 0) {
     throw new AppError(409, 'Reservation was already checked in by another request', 'CONFLICT');

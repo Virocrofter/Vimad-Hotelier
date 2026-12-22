@@ -420,14 +420,23 @@ reservationsRouter.post(
 );
 
 // POST /:id/check-in
+const checkInSchema = z.object({
+  force: z.boolean().optional(),
+  idDocType: z.string().trim().max(40).optional(),
+  idDocNumber: z.string().trim().max(80).optional(),
+});
 reservationsRouter.post(
   '/:id/check-in',
   requirePermission('reservation', 'checkin'),
   requirePropertyScope(),
+  validateBody(checkInSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const body = req.validatedBody as z.infer<typeof checkInSchema>;
       const result = await checkInReservation(req.tenantId, req.params.id, actorOf(req), {
-        force: (req.body as { force?: boolean } | undefined)?.force === true,
+        force: body.force === true,
+        idDocType: body.idDocType,
+        idDocNumber: body.idDocNumber,
       });
       void fireTrigger(req.tenantId, 'reservation.checked_in', {
         reservationId: req.params.id,

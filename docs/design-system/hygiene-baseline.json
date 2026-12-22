@@ -4,7 +4,7 @@
     "inlineStyle": 719,
     "orderStyle": 0,
     "framerMotion": 0,
-    "jsx": 325,
+    "jsx": 328,
     "moneyToFixed": 9
   },
   "perFile": {
@@ -3760,6 +3760,30 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/components/front-desk/CheckInDialog.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/front-desk/SettleDialog.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/components/front-desk/TillPanel.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
     "apps/web/src/components/guests/FolioSnapshot.jsx": {
       "hex": 0,
       "inlineStyle": 0,
@@ -5097,5 +5121,5 @@
       "moneyToFixed": 0
     }
   },
-  "updatedAt": "2026-12-22T20:56:03.577Z"
+  "updatedAt": "2026-12-22T21:53:04.908Z"
 }

@@ -1,0 +1,137 @@
+{
+  "generatedAt": "2026-12-22T22:13:08.281Z",
+  "total": 26,
+  "passed": 26,
+  "results": [
+    {
+      "name": "till session opens for the evidence property",
+      "pass": true,
+      "detail": "{\"data\":{\"id\":\"cmxz9ffux00kde6j3t7lt1vqf\",\"tenantId\":\"cmxz9ffmi0000hdfd1vvvfz5k\",\"propertyId\":\"cmxz9ffnm0002hdfd779rl5ew\",\"openedById\":\"cmxz9ffqw000ihdfdmziqyj4"
+    },
+    {
+      "name": "wizard shows the server quote",
+      "pass": true,
+      "detail": "STAYS ← Front Desk Tape Chart Reservations Guests Groups & Events Inbox Business date unavailable New Reservation Search… ⌘K 1 E Staff Setup 0% ← Back to Reserv"
+    },
+    {
+      "name": "quote-first create books the server total (not R0)",
+      "pass": true,
+      "detail": "{\"total\":\"2000\",\"status\":\"confirmed\"}"
+    },
+    {
+      "name": "create landed on the reservation workspace",
+      "pass": true,
+      "detail": "http://localhost:5173/app/reservations/cmxz9fi1n00l9e6j3bt8nfra6"
+    },
+    {
+      "name": "modify leg updates notes/adults",
+      "pass": true,
+      "detail": "{\"data\":{\"id\":\"cmxz9fi1n00l9e6j3bt8nfra6\",\"tenantId\":\"cmxz9ffmi0000hdfd1vvvfz5k\",\"propertyId\":\"cmxz9ffnm0002hdfd779rl5ew\",\"guestId\":\"cmxz9fhzr00l3e6j3e7kvp0s9\","
+    },
+    {
+      "name": "move leg commits server-quoted date change",
+      "pass": true,
+      "detail": "commit=200 arrival=2026-12-23"
+    },
+    {
+      "name": "move leg returns the arrival to today for check-in",
+      "pass": true,
+      "detail": "commit=200 arrival=2026-12-22"
+    },
+    {
+      "name": "arrivals queue lists the new arrival",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "status chip renders text (Confirmed)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "row exposes exactly one primary action",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "check-in persists ID capture on the reservation",
+      "pass": true,
+      "detail": "{\"status\":\"checked_in\",\"idDoc\":\"EV604-PASSPORT-1\"}"
+    },
+    {
+      "name": "key issue creates exactly one active key",
+      "pass": true,
+      "detail": "activeIssuance=true"
+    },
+    {
+      "name": "charge-to-room posts in minor units",
+      "pass": true,
+      "detail": "{\"data\":{\"id\":\"cmxz9fjtn00nee6j3tyc2ftnj\",\"folioId\":\"cmxz9fi1t00lbe6j3so165a1o\",\"type\":\"incidental\",\"description\":\"EV604 spa\",\"amount\":\"550\",\"quantity\":1,\"poste"
+    },
+    {
+      "name": "departures queue lists the due-out stay",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "departure chip renders text (In house)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settle dialog shows the folio balance",
+      "pass": true,
+      "detail": "STAYS ← Front Desk Tape Chart Reservations Guests Groups & Events Inbox Business date unavailable Front Desk Search… ⌘K 2 E Staff Setup 0% Front Desk Arrivals, "
+    },
+    {
+      "name": "settle & check-out closes the folio at zero",
+      "pass": true,
+      "detail": "{\"status\":\"closed\",\"balance\":\"0\"}"
+    },
+    {
+      "name": "receipt carries the cash payment line",
+      "pass": true,
+      "detail": "[\"cash payment\"]"
+    },
+    {
+      "name": "folio carries the incidental charge line",
+      "pass": true,
+      "detail": "[\"EV604 spa\"]"
+    },
+    {
+      "name": "till panel shows the open session",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "till panel shows cash today",
+      "pass": true,
+      "detail": "STAYS ← Front Desk Tape Chart Reservations Guests Groups & Events Inbox Business date unavailable Front Desk Search… ⌘K 1 E Staff Setup 0% Front Desk Arrivals, departures and the till — one action per"
+    },
+    {
+      "name": "cancel flips status, releases stays, replay is 409",
+      "pass": true,
+      "detail": "cancel=200 replay=409 stays=0"
+    },
+    {
+      "name": "no-show flips status, releases stays, replay is 409",
+      "pass": true,
+      "detail": "ns=200 replay=409 stays=0"
+    },
+    {
+      "name": "multi-room books every room and sums the quote",
+      "pass": true,
+      "detail": "status=201 total=4000 stays=4 rooms=2"
+    },
+    {
+      "name": "group-block creates Group + GroupRoomBlock rows",
+      "pass": true,
+      "detail": "{\"data\":{\"group\":{\"id\":\"cmxz9fltp00qse6j3jn4qoaw9\",\"code\":\"GRP-1001\",\"name\":\"EV604 Conference\",\"company\":null,\"contactName\":null,\"contactEmail\":null,\"contactPhone\":null,\"blockType\":\"negotiated\",\"statu"
+    },
+    {
+      "name": "clientMutationId replay returns the same reservation",
+      "pass": true,
+      "detail": "cmxz9flur00qye6j3b9z2grzr vs cmxz9flur00qye6j3b9z2grzr"
+    }
+  ]
+}
