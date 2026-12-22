@@ -30,6 +30,8 @@ export interface CreateReservationInput {
   children?: number;
   roomTypeId?: string;
   roomId?: string;
+  /** F6-04 multi-room: book several concrete rooms on one reservation. */
+  roomIds?: string[];
   source?: string;
   notes?: string;
   ratePlanId?: string;
@@ -38,6 +40,8 @@ export interface CreateReservationInput {
   marketSegment?: string;
   guaranteed?: boolean;
   houseUse?: boolean;
+  /** F6-04 double-submit replay key. */
+  clientMutationId?: string;
 }
 
 export interface UpdateReservationInput {
@@ -151,8 +155,15 @@ export async function getReservationWorkspace(id: string): Promise<{ data: any }
   return response.data;
 }
 
-export async function checkInReservation(id: string): Promise<{ data: Reservation }> {
-  const response = await apiClient.post<{ data: Reservation }>(`/reservations/${id}/check-in`);
+export async function checkInReservation(
+  id: string,
+  opts?: { idDocType?: string; idDocNumber?: string; force?: boolean; idempotencyKey?: string }
+): Promise<{ data: Reservation }> {
+  const response = await apiClient.post<{ data: Reservation }>(
+    `/reservations/${id}/check-in`,
+    { idDocType: opts?.idDocType, idDocNumber: opts?.idDocNumber, force: opts?.force },
+    { headers: opts?.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : undefined }
+  );
   return response.data;
 }
 
@@ -267,5 +278,177 @@ export async function removeCompanion(companionId: string): Promise<{ success: b
   const response = await apiClient.delete<{ success: boolean }>(
     `/reservations/companions/${companionId}`
   );
+  return response.data;
+}
+
+/* ─── F6-04 front desk: keys, folios, till ─── */
+
+export interface KeyIssuance {
+  id: string;
+  roomId: string;
+  reservationId?: string | null;
+  guestName?: string | null;
+  status: string;
+  issuedAt: string;
+}
+
+export async function issueKey(input: {
+  roomId: string;
+  reservationId?: string;
+  guestName?: string;
+  idempotencyKey?: string;
+}): Promise<{ data: KeyIssuance }> {
+  const { idempotencyKey, ...body } = input;
+  const response = await apiClient.post<{ data: KeyIssuance }>('/keys/issue', body, {
+    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+  });
+  return response.data;
+}
+
+export interface FolioItem {
+  id: string;
+  type: string;
+  description: string;
+  amount: number | string;
+  quantity: number;
+  postedAt: string;
+}
+
+export interface Folio {
+  id: string;
+  reservationId: string;
+  status: string;
+  totalCharges: number | string;
+  totalPayments: number | string;
+  balance: number | string;
+  items?: FolioItem[];
+}
+
+export async function listFolios(params: {
+  reservationId: string;
+  status?: string;
+}): Promise<{ data: Folio[] }> {
+  const response = await apiClient.get<{ data: Folio[] }>('/folios', { params });
+  return response.data;
+}
+
+export async function getFolio(id: string): Promise<{ data: Folio }> {
+  const response = await apiClient.get<{ data: Folio }>(`/folios/${id}`);
+  return response.data;
+}
+
+export async function postFolioPayment(
+  folioId: string,
+  input: { type: 'cash' | 'card' | 'bank_transfer' | 'check' | 'voucher'; amount: number; idempotencyKey?: string }
+): Promise<{ data: FolioItem }> {
+  const { idempotencyKey, ...body } = input;
+  const response = await apiClient.post<{ data: FolioItem }>(`/folios/${folioId}/payments`, body, {
+    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+  });
+  return response.data;
+}
+
+export async function chargeToRoom(input: {
+  reservationId: string;
+  description: string;
+  amountMinor: number;
+  currency?: string;
+  idempotencyKey?: string;
+}): Promise<{ data: FolioItem & { amountMinor: number } }> {
+  const { idempotencyKey, ...body } = input;
+  const response = await apiClient.post<{ data: FolioItem & { amountMinor: number } }>(
+    '/folios/charge-to-room',
+    { currency: 'ZAR', ...body },
+    { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
+  );
+  return response.data;
+}
+
+export interface TillSession {
+  id: string;
+  propertyId: string;
+  status: string;
+  openingFloatMinor: number;
+  openedAt: string;
+  openedById: string;
+}
+
+export interface FrontDeskSummary {
+  session: TillSession | null;
+  todayCashMinor: number;
+  todayCardMinor: number;
+  paymentCount: number;
+}
+
+export async function frontDeskSummary(propertyId: string): Promise<{ data: FrontDeskSummary }> {
+  const response = await apiClient.get<{ data: FrontDeskSummary }>('/till/front-desk/summary', {
+    params: { propertyId },
+  });
+  return response.data;
+}
+
+export async function openTillSession(input: {
+  propertyId: string;
+  openingFloatMinor: number;
+}): Promise<{ data: TillSession }> {
+  const response = await apiClient.post<{ data: TillSession }>('/till/sessions/open', input);
+  return response.data;
+}
+
+/* ─── F6-04 groups (group-block option on the new-reservation page) ─── */
+
+export interface GroupBlockInput {
+  roomTypeId: string;
+  roomsBlocked: number;
+  rate?: number;
+  notes?: string;
+}
+
+export async function createGroup(input: {
+  propertyId: string;
+  name: string;
+  blockType?: string;
+  arrivalDate: string;
+  departureDate: string;
+  blocks: GroupBlockInput[];
+}): Promise<{ data: { id: string } }> {
+  const response = await apiClient.post<{ data: { id: string } }>('/groups', input);
+  return response.data;
+}
+
+/* ─── F6-04 rates (quote-first create) ─── */
+
+export interface RateQuote {
+  ratePlanId: string;
+  baseRate: number;
+  nightly: Array<{ date: string; rate: number; source: string }>;
+  total: number;
+}
+
+export async function getRateQuote(params: {
+  propertyId: string;
+  roomTypeId: string;
+  from: string;
+  to: string;
+  ratePlanId: string;
+}): Promise<{ data: RateQuote }> {
+  const response = await apiClient.get<{ data: RateQuote }>('/rates/quote', { params });
+  return response.data;
+}
+
+export interface RatePlan {
+  id: string;
+  name: string;
+  code?: string;
+  baseRate: number | string;
+  status: string;
+  roomTypeId?: string | null;
+}
+
+export async function listRatePlans(params: {
+  propertyId: string;
+  roomTypeId?: string;
+}): Promise<{ data: RatePlan[] }> {
+  const response = await apiClient.get<{ data: RatePlan[] }>('/rates/plans', { params });
   return response.data;
 }
