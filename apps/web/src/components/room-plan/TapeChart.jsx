@@ -1,9 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronLeft,
-  ChevronRight,
-  CalendarDays,
   RefreshCw,
   X,
   Check,
@@ -17,8 +14,6 @@ import {
   Search,
   UserPlus,
   Layers,
-  Grid3X3,
-  Rows3,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useToast } from '../../hooks/use-toast';
@@ -35,20 +30,38 @@ import {
 import { listGuests, createGuest } from '../../api/guests';
 import { createRoomBlock, returnRoomBlock } from '../../api/room-plan';
 import { requestCheckIn } from '../../components/reservations/CheckInDialog';
+import TapeToolbar from './TapeToolbar';
+import BulkActionBar from './BulkActionBar';
+import { quoteCommitDateChange } from './dateChangeMove';
 import TapeGrid from './TapeGrid';
 
 export const STATUS_META = {
-  confirmed: { label: 'Confirmed', color: '#6366f1', soft: '#eef2ff', text: '#3730a3' },
-  checked_in: { label: 'In house', color: '#10b981', soft: '#ecfdf5', text: '#065f46' },
-  checked_out: { label: 'Departed', color: '#94a3b8', soft: '#f1f5f9', text: '#475569' },
+  confirmed: {
+    label: 'Confirmed',
+    color: 'var(--hq-state-reservation-confirmed)',
+    soft: 'var(--hq-state-reservation-confirmed-soft)',
+    text: 'var(--hq-state-reservation-confirmed-fg)',
+  },
+  checked_in: {
+    label: 'In house',
+    color: 'var(--hq-state-reservation-inhouse)',
+    soft: 'var(--hq-state-reservation-inhouse-soft)',
+    text: 'var(--hq-state-reservation-inhouse-fg)',
+  },
+  checked_out: {
+    label: 'Departed',
+    color: 'var(--hq-state-reservation-departed)',
+    soft: 'var(--hq-state-reservation-departed-soft)',
+    text: 'var(--hq-state-reservation-departed-fg)',
+  },
 };
 
 export const HK_META = {
-  clean: { label: 'Clean', color: '#10b981' },
-  dirty: { label: 'Dirty', color: '#f59e0b' },
-  inspected: { label: 'Inspected', color: '#0ea5e9' },
-  pickup: { label: 'Pickup', color: '#8b5cf6' },
-  maintenance: { label: 'Maintenance', color: '#f43f5e' },
+  clean: { label: 'Clean', color: 'var(--hq-state-clean)' },
+  dirty: { label: 'Dirty', color: 'var(--hq-state-dirty)' },
+  inspected: { label: 'Inspected', color: 'var(--hq-state-inspected)' },
+  pickup: { label: 'Pickup', color: 'var(--hq-state-pickup)' },
+  maintenance: { label: 'Maintenance', color: 'var(--hq-state-maintenance)' },
 };
 
 export const toKey = (d) =>
@@ -271,6 +284,30 @@ export default function TapeChart({
     },
     onError: onMutateError,
   });
+
+  // F6-03 C-007: date edits move through the F6-02 server quote/commit; the
+  // remaining fields PATCH separately. Room reassign stays on assign-room
+  // (dates unchanged cannot be expressed by the dates-only quote schema).
+  const handleEditSubmit = async (id, input) => {
+    const current = modal?.kind === 'edit' ? modal.reservation : null;
+    const datesChanged =
+      current &&
+      (input.arrivalDate !== current.arrivalDate || input.departureDate !== current.departureDate);
+    try {
+      if (datesChanged) {
+        await quoteCommitDateChange(id, {
+          arrivalDate: input.arrivalDate,
+          departureDate: input.departureDate,
+        });
+        const { arrivalDate, departureDate, ...rest } = input;
+        await mUpdate.mutateAsync({ id, input: rest });
+      } else {
+        await mUpdate.mutateAsync({ id, input });
+      }
+    } catch {
+      // mUpdate.onError already surfaces the toast
+    }
+  };
   const mCreate = useMutation({
     mutationFn: (input) => createReservation(input),
     onSuccess: () => {
@@ -410,70 +447,19 @@ export default function TapeChart({
 
   return (
     <div className="hq-surface-0 flex h-full flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold">Tape Chart</h1>
-        <span className="text-xs text-muted-foreground">{property.name}</span>
-        <div className="ml-auto flex items-center gap-1">
-          <button
-            onClick={() => onNavigate(-1)}
-            className="rounded-md border p-1.5 hover:bg-accent"
-            aria-label="Previous"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            onClick={onToday}
-            className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-accent"
-          >
-            <CalendarDays className="h-4 w-4" /> Today
-          </button>
-          <button
-            onClick={() => onNavigate(1)}
-            className="rounded-md border p-1.5 hover:bg-accent"
-            aria-label="Next"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-          <div className="ml-2 flex rounded-md border p-0.5">
-            {[7, 14, 30, 90].map((d) => (
-              <button
-                key={d}
-                onClick={() => onRangeChange(d)}
-                className={cn(
-                  'rounded px-2 py-1 text-xs',
-                  range === d ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
-                )}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={() => setDensity((d) => (d === 'comfortable' ? 'compact' : 'comfortable'))}
-            className="ml-2 rounded-md border p-1.5 hover:bg-accent"
-            title="Toggle density"
-          >
-            {density === 'comfortable' ? (
-              <Grid3X3 className="h-4 w-4" />
-            ) : (
-              <Rows3 className="h-4 w-4" />
-            )}
-          </button>
-          <button
-            onClick={() => setModal({ kind: 'block', roomId: null })}
-            className="ml-2 flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-accent"
-          >
-            <Wrench className="h-4 w-4" /> Block room
-          </button>
-          <button
-            onClick={onRefetch}
-            className="ml-1 rounded-md border p-1.5 hover:bg-accent"
-            title="Refresh"
-          >
-            <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
-          </button>
-        </div>
-      </div>
+      <TapeToolbar
+        title="Tape Chart"
+        propertyName={property.name}
+        range={range}
+        density={density}
+        isFetching={isFetching}
+        onNavigate={onNavigate}
+        onToday={onToday}
+        onRangeChange={onRangeChange}
+        onDensityChange={setDensity}
+        onBlockRoom={() => setModal({ kind: 'block', roomId: null })}
+        onRefresh={onRefetch}
+      />
 
       <StatsBar
         tonight={tonight}
@@ -767,7 +753,7 @@ export default function TapeChart({
           property={property}
           reservation={modal.reservation}
           onClose={() => setModal(null)}
-          onSubmit={(id, input) => mUpdate.mutate({ id, input })}
+          onSubmit={handleEditSubmit}
           busy={mUpdate.isPending}
         />
       )}
@@ -980,31 +966,6 @@ function UnassignedStrip({ unassigned, roomTypes, onContext, onAssign }) {
           </span>
         )}
       </div>
-    </div>
-  );
-}
-
-function BulkActionBar({ count, onCheckIn, onCheckOut, onClear, busy }) {
-  return (
-    <div className="flex items-center gap-2 rounded-lg border bg-primary/5 px-3 py-2 text-xs">
-      <span className="font-medium">{count} selected</span>
-      <button
-        disabled={busy}
-        onClick={onCheckIn}
-        className="rounded-md border px-2 py-1 hover:bg-accent disabled:opacity-50"
-      >
-        Check in
-      </button>
-      <button
-        disabled={busy}
-        onClick={onCheckOut}
-        className="rounded-md border px-2 py-1 hover:bg-accent disabled:opacity-50"
-      >
-        Check out
-      </button>
-      <button onClick={onClear} className="ml-auto rounded-md border px-2 py-1 hover:bg-accent">
-        Clear
-      </button>
     </div>
   );
 }
