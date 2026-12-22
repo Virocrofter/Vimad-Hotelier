@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import React from 'react';
+globalThis.React = React;
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TapeGrid from './TapeGrid';

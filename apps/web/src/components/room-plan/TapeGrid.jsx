@@ -162,7 +162,6 @@ export default function TapeGrid({
     setWin({ start, end: Math.min(items.length, end) });
   };
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- recompute the virtual window when inputs change
   useLayoutEffect(() => {
     measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- measure reads refs and derived items only
