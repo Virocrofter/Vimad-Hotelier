@@ -63,6 +63,19 @@ export const reservationUpdateSchema = z.object({
   fixedRoom: z.boolean().optional(),
 });
 
+export const dateChangeQuoteSchema = z.object({
+  arrivalDate: z.coerce.date(),
+  departureDate: z.coerce.date(),
+});
+
+export const dateChangeCommitSchema = z.object({
+  quoteId: z.string().min(1),
+  version: z.number().int().min(1),
+});
+
+export type DateChangeQuoteInput = z.infer<typeof dateChangeQuoteSchema>;
+export type DateChangeCommitInput = z.infer<typeof dateChangeCommitSchema>;
+
 export const assignRoomSchema = z.object({
   roomId: z.string().min(1),
   rate: z.number().min(0).optional(),
@@ -949,6 +962,494 @@ export async function updateReservation(
   if (inventoryChanged) await refreshCacheAfterMutation(existing.propertyId);
 
   return full;
+}
+
+/* ─── F6-02: server date-change quote/commit ─── */
+type DateChangeNightly = { date: string; rateCents: number; source: string };
+type DateChangeRestriction = { type: string; message: string };
+
+function isoDate(d: Date): string {
+  return day(d).toISOString().slice(0, 10);
+}
+
+function toCents(value: number): number {
+  return Math.round(value * 100);
+}
+
+function normalizeDateChangeConflict(
+  err: unknown,
+  availability: { available: boolean; conflicts: unknown[]; restrictions: DateChangeRestriction[] }
+): never {
+  if (err instanceof AppError) {
+    throw new AppError(409, err.message, 'CONFLICT', err.details ?? { availability });
+  }
+  throw err;
+}
+
+async function listRoomConflicts(
+  tenantId: string,
+  roomId: string,
+  arrival: Date,
+  nights: number,
+  excludeReservationId: string,
+  client: Prisma.TransactionClient | PrismaClient = prisma
+) {
+  const rows = await client.reservationStay.findMany({
+    where: {
+      roomId,
+      date: { in: stayDates(arrival, nights) },
+      reservation: {
+        tenantId,
+        status: { in: ACTIVE_STATUSES },
+        id: { not: excludeReservationId },
+      },
+    },
+    include: { reservation: { select: { id: true, confirmationNumber: true } } },
+    orderBy: { date: 'asc' },
+  });
+  return rows.map((row) => ({
+    date: isoDate(row.date),
+    roomId,
+    reservationId: row.reservation.id,
+    confirmationNumber: row.reservation.confirmationNumber,
+  }));
+}
+
+function listPlanRestrictions(
+  plan: {
+    minStay?: number | null;
+    maxStay?: number | null;
+    startDate?: Date | null;
+    endDate?: Date | null;
+    closeToArrival?: boolean;
+    closeToDeparture?: boolean;
+  } | null,
+  arrival: Date,
+  departure: Date,
+  nights: number
+): DateChangeRestriction[] {
+  if (!plan) return [];
+  const restrictions: DateChangeRestriction[] = [];
+  if (plan.minStay != null && nights < plan.minStay) {
+    restrictions.push({ type: 'min_stay', message: `Minimum stay is ${plan.minStay} nights` });
+  }
+  if (plan.maxStay != null && nights > plan.maxStay) {
+    restrictions.push({ type: 'max_stay', message: `Maximum stay is ${plan.maxStay} nights` });
+  }
+  if (plan.startDate && isoDate(arrival) < isoDate(plan.startDate)) {
+    restrictions.push({
+      type: 'plan_window',
+      message: `Rate plan starts on ${isoDate(plan.startDate)}`,
+    });
+  }
+  if (
+    plan.endDate &&
+    isoDate(new Date(day(departure).getTime() - 86_400_000)) > isoDate(plan.endDate)
+  ) {
+    restrictions.push({
+      type: 'plan_window',
+      message: `Rate plan ended on ${isoDate(plan.endDate)}`,
+    });
+  }
+  if (plan.closeToArrival) {
+    restrictions.push({ type: 'close_to_arrival', message: 'Rate plan is closed to arrival' });
+  }
+  if (plan.closeToDeparture) {
+    restrictions.push({ type: 'close_to_departure', message: 'Rate plan is closed to departure' });
+  }
+  return restrictions;
+}
+
+async function listInventoryRestrictions(
+  propertyId: string,
+  roomTypeId: string,
+  arrival: Date,
+  departure: Date
+): Promise<DateChangeRestriction[]> {
+  const rows = await prisma.inventoryRestriction.findMany({
+    where: {
+      propertyId,
+      roomTypeId,
+      date: { gte: day(arrival), lt: day(departure) },
+      OR: [{ stopSell: true }, { closeToArrival: true }, { closeToDeparture: true }],
+    },
+    orderBy: { date: 'asc' },
+  });
+  const lastNight = isoDate(new Date(day(departure).getTime() - 86_400_000));
+  return rows.flatMap((row) => {
+    const date = isoDate(row.date);
+    const out: DateChangeRestriction[] = [];
+    if (row.stopSell) out.push({ type: 'stop_sell', message: `Stop-sell on ${date}` });
+    if (row.closeToArrival && date === isoDate(arrival)) {
+      out.push({ type: 'close_to_arrival', message: `Close-to-arrival on ${date}` });
+    }
+    if (row.closeToDeparture && date === lastNight) {
+      out.push({ type: 'close_to_departure', message: `Close-to-departure on ${date}` });
+    }
+    return out;
+  });
+}
+
+async function resolveDateChangeRatePlan(
+  tenantId: string,
+  propertyId: string,
+  roomTypeId: string,
+  reservationRatePlanId: string | null
+) {
+  if (reservationRatePlanId) {
+    return prisma.ratePlan.findFirst({
+      where: { id: reservationRatePlanId, tenantId, propertyId, status: 'active' },
+    });
+  }
+  return prisma.ratePlan.findFirst({
+    where: { tenantId, propertyId, roomTypeId, status: 'active' },
+    orderBy: { code: 'asc' },
+  });
+}
+
+function toDateChangeQuoteResponse(quote: {
+  id: string;
+  reservationId: string;
+  version: number;
+  status: string;
+  arrivalDate: Date;
+  departureDate: Date;
+  nightly: unknown;
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  folioImpactCents: number;
+  currency: string;
+  availability: unknown;
+  restrictions: unknown;
+  expiresAt: Date;
+}) {
+  return {
+    quoteId: quote.id,
+    reservationId: quote.reservationId,
+    version: quote.version,
+    status: quote.status,
+    arrivalDate: isoDate(quote.arrivalDate),
+    departureDate: isoDate(quote.departureDate),
+    nightly: quote.nightly,
+    subtotalCents: quote.subtotalCents,
+    taxCents: quote.taxCents,
+    totalCents: quote.totalCents,
+    folioImpactCents: quote.folioImpactCents,
+    currency: quote.currency,
+    availability: quote.availability,
+    restrictions: quote.restrictions,
+    expiresAt: quote.expiresAt.toISOString(),
+  };
+}
+
+export async function createDateChangeQuote(
+  tenantId: string,
+  reservationId: string,
+  input: DateChangeQuoteInput,
+  actor: AuditActor = SYSTEM_ACTOR
+) {
+  const existing = await getReservation(tenantId, reservationId);
+
+  if (!ACTIVE_STATUSES.includes(existing.status)) {
+    throw new AppError(
+      409,
+      `Cannot change dates on a reservation with status "${existing.status}"`,
+      'CONFLICT'
+    );
+  }
+
+  const newArrival = day(input.arrivalDate);
+  const newDeparture = day(input.departureDate);
+  if (newDeparture <= newArrival) {
+    throw new AppError(400, 'Departure date must be after arrival date', 'VALIDATION_ERROR');
+  }
+  const newNights = nightsBetween(newArrival, newDeparture);
+  const currentStay = existing.stays[0];
+  const room = currentStay?.room;
+  const roomTypeId = room?.roomType?.id ?? existing.roomTypeId;
+  if (!room || !roomTypeId) {
+    throw new AppError(409, 'Assign a room before requesting a date change', 'CONFLICT');
+  }
+
+  try {
+    await enforceTypeInventory(
+      tenantId,
+      existing.propertyId,
+      roomTypeId,
+      newArrival,
+      newDeparture,
+      reservationId
+    );
+  } catch (err) {
+    normalizeDateChangeConflict(err, { available: false, conflicts: [], restrictions: [] });
+  }
+
+  const conflicts = await listRoomConflicts(
+    tenantId,
+    room.id,
+    newArrival,
+    newNights,
+    reservationId
+  );
+  if (conflicts.length > 0) {
+    throw new AppError(409, 'Room is unavailable for the requested dates', 'CONFLICT', {
+      availability: { available: false, conflicts, restrictions: [] },
+    });
+  }
+
+  const plan = await resolveDateChangeRatePlan(
+    tenantId,
+    existing.propertyId,
+    roomTypeId,
+    existing.ratePlanId
+  );
+  const restrictions = [
+    ...listPlanRestrictions(plan, newArrival, newDeparture, newNights),
+    ...(await listInventoryRestrictions(existing.propertyId, roomTypeId, newArrival, newDeparture)),
+  ];
+  if (restrictions.length > 0) {
+    throw new AppError(409, 'Requested dates are restricted', 'CONFLICT', {
+      availability: { available: false, conflicts: [], restrictions },
+    });
+  }
+
+  let nightly: DateChangeNightly[];
+  if (plan) {
+    const priced = await getQuote(
+      tenantId,
+      existing.propertyId,
+      roomTypeId,
+      isoDate(newArrival),
+      isoDate(newDeparture),
+      plan.id
+    );
+    nightly = priced.nightly.map((night) => ({
+      date: night.date,
+      rateCents: toCents(night.rate),
+      source: night.source,
+    }));
+  } else {
+    const currentAverageRate =
+      existing.stays.length > 0
+        ? existing.stays.reduce((sum, stay) => sum + Number(stay.rate), 0) / existing.stays.length
+        : existing.nights > 0
+          ? Number(existing.totalAmount) / existing.nights
+          : 0;
+    nightly = stayDates(newArrival, newNights).map((date) => ({
+      date: isoDate(date),
+      rateCents: toCents(currentAverageRate),
+      source: 'current_rate',
+    }));
+  }
+
+  const subtotalCents = nightly.reduce((sum, night) => sum + night.rateCents, 0);
+  const taxCents = 0;
+  const totalCents = subtotalCents + taxCents;
+  const currentStayTotalCents = toCents(
+    existing.stays.reduce((sum, stay) => sum + Number(stay.rate), 0)
+  );
+  const folioImpactCents = totalCents - currentStayTotalCents;
+  const availability = { available: true, conflicts: [], restrictions: [] };
+
+  const latest = await prisma.reservationDateChangeQuote.aggregate({
+    where: { tenantId, reservationId },
+    _max: { version: true },
+  });
+  const version = (latest._max.version ?? 0) + 1;
+
+  const [, created] = await prisma.$transaction([
+    prisma.reservationDateChangeQuote.updateMany({
+      where: { tenantId, reservationId, status: 'open' },
+      data: { status: 'superseded' },
+    }),
+    prisma.reservationDateChangeQuote.create({
+      data: {
+        tenantId,
+        propertyId: existing.propertyId,
+        reservationId,
+        roomId: room.id,
+        ratePlanId: plan?.id ?? null,
+        version,
+        status: 'open',
+        arrivalDate: newArrival,
+        departureDate: newDeparture,
+        nightly: nightly as Prisma.InputJsonValue,
+        subtotalCents,
+        taxCents,
+        totalCents,
+        folioImpactCents,
+        currency: existing.property.currency,
+        availability: availability as Prisma.InputJsonObject,
+        restrictions: [] as Prisma.InputJsonArray,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        createdById: actor.id,
+      },
+    }),
+  ]);
+
+  return toDateChangeQuoteResponse(created);
+}
+
+async function staleQuoteError(
+  tenantId: string,
+  reservationId: string,
+  quote: { arrivalDate: Date; departureDate: Date } | null,
+  actor: AuditActor
+): Promise<AppError> {
+  const existing = await getReservation(tenantId, reservationId);
+  const freshQuote = await createDateChangeQuote(
+    tenantId,
+    reservationId,
+    {
+      arrivalDate: quote?.arrivalDate ?? existing.arrivalDate,
+      departureDate: quote?.departureDate ?? existing.departureDate,
+    },
+    actor
+  );
+  return new AppError(409, 'Quote is stale or was already used', 'QUOTE_STALE', { freshQuote });
+}
+
+export async function commitDateChangeQuote(
+  tenantId: string,
+  reservationId: string,
+  input: DateChangeCommitInput,
+  actor: AuditActor = SYSTEM_ACTOR
+) {
+  const existing = await getReservation(tenantId, reservationId);
+  const quote = await prisma.reservationDateChangeQuote.findFirst({
+    where: { id: input.quoteId, tenantId, reservationId },
+  });
+
+  if (
+    !quote ||
+    quote.version !== input.version ||
+    quote.status !== 'open' ||
+    quote.expiresAt <= new Date()
+  ) {
+    throw await staleQuoteError(tenantId, reservationId, quote, actor);
+  }
+
+  if (!ACTIVE_STATUSES.includes(existing.status)) {
+    throw new AppError(
+      409,
+      `Cannot change dates on a reservation with status "${existing.status}"`,
+      'CONFLICT'
+    );
+  }
+
+  const newArrival = day(quote.arrivalDate);
+  const newDeparture = day(quote.departureDate);
+  const newNights = nightsBetween(newArrival, newDeparture);
+  const roomId = quote.roomId ?? existing.stays[0]?.roomId;
+  if (!roomId) {
+    throw new AppError(409, 'Assign a room before committing a date change', 'CONFLICT');
+  }
+  const room = await prisma.room.findFirst({
+    where: { id: roomId, propertyId: existing.propertyId },
+  });
+  if (!room) {
+    throw new AppError(404, 'Room not found in this property', 'NOT_FOUND');
+  }
+
+  try {
+    await enforceTypeInventory(
+      tenantId,
+      existing.propertyId,
+      room.roomTypeId,
+      newArrival,
+      newDeparture,
+      reservationId
+    );
+  } catch (err) {
+    normalizeDateChangeConflict(err, { available: false, conflicts: [], restrictions: [] });
+  }
+
+  const nightly =
+    (quote.nightly as Array<{ date: string; rateCents: number; source: string }>) ?? [];
+  const fallbackRate = newNights > 0 ? Math.round(quote.subtotalCents / newNights) / 100 : 0;
+  const nightlyMajor = nightly.map((night) => ({
+    date: night.date,
+    rate: Math.round((night.rateCents / 100) * 100) / 100,
+  }));
+
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${inventoryLockKey(existing.propertyId, room.roomTypeId)}))`;
+
+        const fresh = await tx.reservation.findFirst({
+          where: { id: reservationId, tenantId },
+          select: { status: true },
+        });
+        if (!fresh || !ACTIVE_STATUSES.includes(fresh.status)) {
+          throw new AppError(409, 'Reservation state changed concurrently', 'CONFLICT');
+        }
+
+        try {
+          await assertRoomFree(tenantId, roomId, newArrival, newNights, reservationId, tx);
+        } catch (err) {
+          normalizeDateChangeConflict(err, { available: false, conflicts: [], restrictions: [] });
+        }
+
+        await rebuildStays(
+          reservationId,
+          roomId,
+          newArrival,
+          newNights,
+          fallbackRate,
+          tx,
+          nightlyMajor
+        );
+        await syncBridgeRoom(tenantId, existing.propertyId, reservationId, roomId, tx);
+        await tx.reservation.update({
+          where: { id: reservationId },
+          data: {
+            arrivalDate: newArrival,
+            departureDate: newDeparture,
+            nights: newNights,
+            ...(quote.ratePlanId ? { ratePlanId: quote.ratePlanId } : {}),
+          },
+        });
+
+        const quoteGuard = await tx.reservationDateChangeQuote.updateMany({
+          where: { id: quote.id, tenantId, reservationId, status: 'open' },
+          data: { status: 'committed', committedAt: new Date() },
+        });
+        if (quoteGuard.count === 0) {
+          throw new AppError(409, 'Quote is stale or was already used', 'QUOTE_STALE');
+        }
+
+        await syncReservationTotals(reservationId, tx);
+      },
+      { maxWait: 15000, timeout: 15000 }
+    );
+  } catch (err) {
+    if (err instanceof AppError && err.code === 'QUOTE_STALE') {
+      throw await staleQuoteError(tenantId, reservationId, quote, actor);
+    }
+    throw err;
+  }
+
+  const full = await getReservation(tenantId, reservationId);
+
+  await audit(
+    `audit-res-date-change-${quote.id}`,
+    'update',
+    'Date Change Committed',
+    `Date change quote v${quote.version} committed for ${full.confirmationNumber}`,
+    reservationId,
+    full.confirmationNumber,
+    tenantId,
+    'medium',
+    { quoteId: quote.id, version: quote.version, folioImpactCents: quote.folioImpactCents },
+    actor
+  );
+
+  broadcastReservationUpdated(toEventPayload(full));
+  await refreshCacheAfterMutation(existing.propertyId);
+
+  return { reservation: full, quoteId: quote.id, version: quote.version };
 }
 
 export async function checkInReservation(

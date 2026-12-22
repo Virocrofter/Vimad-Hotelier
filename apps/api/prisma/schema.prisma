@@ -105,6 +105,7 @@ model Tenant {
   // P67: enforce 2FA for all users of this tenant (forced-setup flow)
   require2fa                      Boolean                          @default(false)
 
+  dateChangeQuotes       ReservationDateChangeQuote[]
   @@map("tenants")
 }
 
@@ -587,6 +588,7 @@ model Reservation {
   agentAccountId       String?
   agentAccount         CorporateAccount?                @relation(fields: [agentAccountId], references: [id], onDelete: SetNull)
 
+  dateChangeQuotes      ReservationDateChangeQuote[]
   @@index([tenantId])
   @@index([propertyId])
   @@index([guestId])
@@ -597,6 +599,39 @@ model Reservation {
   @@index([ratePlanId])
   @@index([tenantId, arrivalDate])
   @@map("reservations")
+}
+
+model ReservationDateChangeQuote {
+  id               String       @id @default(cuid())
+  tenantId         String
+  tenant           Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  reservationId    String
+  reservation      Reservation  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  propertyId       String
+  roomId           String?
+  ratePlanId       String?
+  version          Int
+  status           String       @default("open")
+  arrivalDate      DateTime     @db.Date
+  departureDate    DateTime     @db.Date
+  nightly          Json
+  subtotalCents    Int
+  taxCents         Int
+  totalCents       Int
+  folioImpactCents Int
+  currency         String
+  availability     Json
+  restrictions     Json
+  expiresAt        DateTime
+  committedAt      DateTime?
+  createdById      String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@unique([tenantId, reservationId, version])
+  @@index([tenantId, reservationId, status])
+  @@index([expiresAt])
+  @@map("reservation_date_change_quotes")
 }
 
 model ReservationStay {
