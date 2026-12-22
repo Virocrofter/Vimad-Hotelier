@@ -206,6 +206,111 @@ D9 housekeeping/page.jsx schedule-cleaning + DND endpoints — are they service 
 that must fold into the unified model, or separate features that merely create through
 it?
 
+## 6A. Debt resolutions (2026-12-22, all verified against main @ 542e94a)
+
+D1 RESOLVED — requestService in guest-portal.service.ts: housekeeping/maintenance with an
+assigned room persist a HousekeepingTask (type cleaning/maintenance, status pending,
+notes 'Guest portal request: ...'). Concierge/amenity or unassigned-room requests
+DEGENERATE to appending a line onto reservation.notes with a fake id req-<suffix> — no
+durable record, no list possible. Fix in F8-01: ALL service-request types persist a
+canonical record. Decision: housekeeping/maintenance keep landing on HousekeepingTask
+(housekeeping board owns them); concierge/amenity land on ConciergeItem with
+source='guest_portal', type='special_request', linked reservationId/guestId/roomId —
+the notes-append fallback is deleted. Both are surfaced through the unified list by
+reservationId. The fake req- ID path is deleted.
+
+D2 RESOLVED — GuestOrder(+GuestOrderItem): status vocab received/preparing/ready/
+delivered/cancelled; cancel allowed only while received and reverses the folio charge
+(reverseCharge); idempotencyKey is unique and a replay for another reservation 403s.
+Each order already spawns a kitchen Task (source 'guest_portal', dedupeKey
+order-<id>).
+
+D3 RESOLVED — Tickets: guest list and single-ticket reads are scoped by (tenantId,
+guestId) only — same cross-stay leak as concierge; guest single read already projects
+messages with isInternal: false. Internal notes pattern EXISTS: TicketMessage.isInternal
+
+- staff addComment(isInternal) — public replies set firstResponseAt, flip status, mint a
+  guestId Notification, and email the guest. Ticket status vocab: open/in_progress/
+  waiting_guest/resolved/closed. createGuestTicket stamps source='guest_portal' and links
+  reservationId from the token claims when present.
+
+D4 RESOLVED — guest notifications route owner: guest-comms.routes.ts lines 402-443 —
+GET /notifications/:token, POST /notifications/:token/read {id}, POST
+/notifications/:token/read-all. Notification model has BOTH userId and guestId — the
+guest notification center is the same table as staff notifications. Completion
+notifications for F8-02 write Notification rows with guestId (pattern proven by ticket
+public replies).
+
+D6 RESOLVED — model fields: Task has entityType/entityId, source, dedupeKey
+(unique per tenant), metadata Json, guestId/reservationId/roomId, completedAt/completedBy,
+assigneeId, status open/in_progress/done/cancelled (UI select shows done/cancelled).
+HousekeepingTask status vocab: pending/in_progress(?)/completed/verified — housekeeping
+board owns it; its lifecycle stays on the housekeeping board (staff lens links to it but
+progress actions for housekeeping requests route through housekeeping board semantics,
+NOT the generic task endpoints). ConciergeItem status open/in_progress/done/cancelled.
+Notification: type, category, title, message, actionUrl, entityType/entityId, read/readAt,
+guestId?, userId?.
+
+D7 RESOLVED — requirePermission(resource, action) is a dynamic registry
+(auth.middleware.ts:154); owners carry '_'. Permission matrix for the F8-02 staff lens:
+list = task:read; assign/ack/progress/complete/cancel = task:update; internal notes =
+task:update (same gate — a finer task_note:_ split is noted as optional future work).
+Guest-portal tokens on staff endpoints 401 by scope check.
+
+D5 RESOLVED with one critical bridge constraint — lib/offline/queue.ts: enqueueMutation
+writes a MutationRecord (addMutation in db.js — storage layer to be read before code,
+D5b) and returns a synthetic 202 {queued:true}. flushQueue() replays oldest-first with
+Idempotency-Key + getAuthHeaders() — the STAFF token — and silently skips when no staff
+Authorization exists. A guest entry replayed with staff headers would 401 ('Invalid token
+scope' on concierge guest routes) and STALL THE WHOLE FLUSH (401 emits AUTH_EXPIRED and
+stops). BRIDGE DESIGN (locked): guest mutations enqueue records tagged for guest replay
+(record gains an auth marker — e.g. auth:'guest' or explicit headers — extending the
+MutationRecord shape in db.js, additive only) and flushQueue resolves headers per
+record: guest records carry Bearer gp_token (refreshed via the P6 flow), never the
+staff token. Hook reactivity rides offlineEvents (QUEUE_CHANGED, FLUSH_DONE) plus
+hasQueuedMutationFor(substring) for queued-state badges. 409/422 conflicts drop the
+guest write (server wins) — surfaced as a failed state, never silent success.
+
+D8 RESOLVED (lens location) — Operations → Tasks page structure: Tabs (Tasks | Rules),
+filters row, TaskRow table, TaskInspector Drawer, hooks from hooks/useTasks. The
+'Guest requests' lens lands as a third TabsTrigger + TabsContent reading the new staff
+aggregate endpoint, reusing Badge/Table/Drawer patterns. support/page.jsx stays as-is;
+it already deep-links tickets (?ticket=). A unified staff inbox is explicitly OUT of
+F8-02 scope.
+
+D9 RESOLVED (bounded) — housekeeping page DND toggle and schedule-cleaning slots are
+guest-portal features on the housekeeping page that create their own records; at
+implementation the page is re-read verbatim before patching and their creates are routed
+through useSubmitRequest with their own kinds (dnd, schedule_cleaning) so they inherit
+offline queue + durability. Their staff handling stays with the housekeeping module.
+
+LOCKED DECISIONS (do not relitigate without new evidence):
+
+- L1 Unified guest list endpoint: GET /v1/guest-portal/stay/:token/requests (mounted
+  BEFORE guestPortalRouter), public-only projection, scoped by the token's reservation.
+- L2 Unified submit: POST /v1/guest-portal/stay/:token/requests {kind, type, title,
+  message, scheduledAt?, clientMutationId} — one durable canonical record per kind:
+  service_request -> HousekeepingTask (hk/maint) or ConciergeItem (concierge/amenity);
+  concierge -> ConciergeItem; ticket -> Ticket; order -> GuestOrder. clientMutationId
+  replay returns the original record (duplicate-retry acceptance).
+- L3 The hook: apps/web/src/hooks/useGuestRequests.ts, key ['guest-requests', token],
+  every mutation invalidates that key; queued entries merged from the offline store
+  render status 'queued' + exact label 'Queued — not sent yet' until a server ID exists.
+- L4 Staff aggregate: GET /v1/guest-requests (task:read) + POST
+  /v1/guest-requests/:kind/:id/:action (task:update; actions assign/ack/progress/
+  complete/cancel/notes). Actions write the CANONICAL record via its own service and
+  audit; complete/cancel mint Notification(guestId) rows (D4 pattern).
+- L5 Internal notes land as TicketMessage(isInternal)-style rows ONLY on kinds that have
+  a message model (ticket today). For HousekeepingTask/ConciergeItem/GuestOrder the F8-02
+  notes action persists to a small new GuestRequestNote table (tenantId, propertyId,
+  kind, canonicalId, authorId, body, createdAt) — flagged additive schema change, never
+  prisma migrate dev against the dev DB; migration ships via the repo's normal
+  migration path.
+- L6 PR-A (F8-01): guest API aggregate + submit dedupe + hook + guestQueue bridge +
+  4 page refactors + HousekeepingTask/ConciergeItem canonical fix. PR-B (F8-02): staff
+  aggregate + permission-gated actions + notes + completion notifications + tasks-page
+  lens + browser evidence.
+
 ## 7. Standing constraints
 
 - Branch finish/f8-01-request-parity; explicit-path commits only; the alien files
