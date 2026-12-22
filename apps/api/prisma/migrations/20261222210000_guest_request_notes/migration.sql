@@ -10,4 +10,4 @@ CREATE TABLE IF NOT EXISTS "guest_request_notes" (
   CONSTRAINT "guest_request_notes_pkey" PRIMARY KEY ("id")
 );
 
-CREATE INDEX IF NOT EXISTS "guest_request_notes_tenant_kind_canonical_idx" ON "guest_request_notes"("tenantId", "kind", "canonicalId");
+CREATE INDEX IF NOT EXISTS "guest_request_notes_tenantId_kind_canonicalId_idx" ON "guest_request_notes"("tenantId", "kind", "canonicalId");
