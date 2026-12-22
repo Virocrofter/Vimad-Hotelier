@@ -42,6 +42,7 @@ import {
   resendConfirmation,
 } from '../../../../api/api-reservations';
 import { cn } from '../../../../lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 
 const STATUS = {
   confirmed: {
@@ -424,7 +425,11 @@ function AddItemPanel({ reservationId, currency, onDone }) {
   );
 }
 
-export default function ReservationWorkspace({ reservationId }) {
+export default function ReservationWorkspace({
+  reservationId,
+  activeTab: controlledTab,
+  onTabChange,
+}) {
   const q = useReservationWorkspace(reservationId);
   const qc = useQueryClient();
   const [busy, setBusy] = useState(null);
@@ -432,7 +437,13 @@ export default function ReservationWorkspace({ reservationId }) {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [addItemOpen, setAddItemOpen] = useState(false);
-  const [tab, setTab] = useState('ws-guests');
+  const [localTab, setLocalTab] = useState('overview');
+  const tab = controlledTab ?? localTab;
+  const selectTab = (nextTab) => {
+    setLocalTab(nextTab);
+    onTabChange?.(nextTab);
+  };
+  const setTab = selectTab;
   const [confirmAction, setConfirmAction] = useState(null);
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: ['reservations', 'workspace', reservationId] });
@@ -673,237 +684,218 @@ export default function ReservationWorkspace({ reservationId }) {
         </div>
       )}
 
-      <nav className="sticky top-14 z-10 flex flex-wrap gap-1 rounded-xl border border-border bg-surface px-2 py-1.5">
-        {[
-          ['Guests & stay', 'ws-guests'],
-          ['Folio & payments', 'ws-folio'],
-          ['Messages', 'ws-messages'],
-          ['Group', 'ws-group'],
-          ['Documents', 'ws-docs'],
-          ['Timeline', 'ws-history'],
-        ].map(([label, id]) => (
-          <button
-            key={id}
-            onClick={() => {
-              setTab(id);
-              document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-medium',
-              tab === id
-                ? 'bg-primary text-primary-foreground'
-                : 'text-text-secondary hover:bg-surface-elevated'
-            )}
+      <Tabs value={tab} onValueChange={selectTab}>
+        <TabsList aria-label="Reservation workspace sections">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="stay">Stay</TabsTrigger>
+          <TabsTrigger value="folio">Folio/Payments</TabsTrigger>
+          <TabsTrigger value="tasks">Tasks/Communication</TabsTrigger>
+          <TabsTrigger value="audit">Audit</TabsTrigger>
+        </TabsList>
+        <TabsContent forceMount value="overview">
+          <Section
+            id="ws-guests"
+            icon={User}
+            title="Guests"
+            right={<span className="text-xs text-text-muted">{1 + d.companions.length}</span>}
           >
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      <DateChangePreview d={d} onSaved={invalidate} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section
-          id="ws-guests"
-          icon={User}
-          title="Guests"
-          right={<span className="text-xs text-text-muted">{1 + d.companions.length}</span>}
-        >
-          <p className="text-sm font-medium text-text-primary">
-            {h.guest.firstName} {h.guest.lastName}
-          </p>
-          <p className="text-xs text-text-secondary">
-            {h.guest.email} {h.guest.phone ? `· ${h.guest.phone}` : ''}
-          </p>
-          {h.specialRequests && (
-            <p className="mt-2 text-xs text-warning">Requests: {h.specialRequests}</p>
-          )}
-          {d.companions.map((c) => (
-            <p key={c.id} className="mt-1 text-xs text-text-secondary">
-              ＋ {c.firstName} {c.lastName}
-              {c.sharesFolio ? ' · shares folio' : ''}
+            <p className="text-sm font-medium text-text-primary">
+              {h.guest.firstName} {h.guest.lastName}
             </p>
-          ))}
-        </Section>
-
-        <Section
-          icon={BedDouble}
-          title="Room & operations"
-          right={
-            <Link to="/app/room-plan" className="text-xs text-secondary hover:underline">
-              Room plan →
-            </Link>
-          }
-        >
-          <p className="text-sm text-text-primary">
-            {h.roomType?.name ?? 'No room type'}{' '}
-            {h.assignedRoom
-              ? `— Room ${h.assignedRoom.number} (${h.assignedRoom.housekeepingStatus})`
-              : '— not yet assigned'}
-          </p>
-          {h.guaranteed && <p className="mt-1 text-xs text-accent-foreground">Guaranteed</p>}
-          {d.tasks.length > 0 && (
-            <ul className="mt-2 space-y-1">
-              {d.tasks.slice(0, 5).map((t) => (
-                <li key={t.id} className="text-xs text-text-secondary">
-                  • {t.title}{' '}
-                  <span className="text-text-muted">
-                    ({t.department}, {t.status})
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section
-          id="ws-folio"
-          icon={CreditCard}
-          title="Folio & payments"
-          right={
-            <span className="flex items-center gap-2">
-              <button
-                onClick={() => setAddItemOpen((v) => !v)}
-                className="rounded border border-border px-2 py-0.5 text-[11px] text-text-secondary hover:bg-surface-elevated"
-              >
-                Add item
-              </button>
-              <a
-                href={'/app/split-bill?reservation=' + reservationId}
-                className="rounded border border-border px-2 py-0.5 text-[11px] text-text-secondary hover:bg-surface-elevated"
-              >
-                Split bills
-              </a>
-              <span className="text-xs text-text-muted">
-                {money(h.balance, d.preview.currency)}
-              </span>
-            </span>
-          }
-        >
-          {addItemOpen && (
-            <AddItemPanel
-              reservationId={reservationId}
-              currency={d.preview.currency}
-              onDone={() => {
-                setAddItemOpen(false);
-                invalidate();
-              }}
-            />
-          )}
-          {d.folio ? (
-            <>
-              <ul className="max-h-48 space-y-1 overflow-y-auto">
-                {d.folio.items.map((i) => (
-                  <li key={i.id} className="flex justify-between text-xs">
-                    <span className="text-text-secondary">
-                      {i.description} ×{i.quantity}
-                    </span>
-                    <span className="font-mono text-text-primary">
-                      {money(i.amount, d.preview.currency)}
+            <p className="text-xs text-text-secondary">
+              {h.guest.email} {h.guest.phone ? `· ${h.guest.phone}` : ''}
+            </p>
+            {h.specialRequests && (
+              <p className="mt-2 text-xs text-warning">Requests: {h.specialRequests}</p>
+            )}
+            {d.companions.map((c) => (
+              <p key={c.id} className="mt-1 text-xs text-text-secondary">
+                ＋ {c.firstName} {c.lastName}
+                {c.sharesFolio ? ' · shares folio' : ''}
+              </p>
+            ))}
+          </Section>
+          <GroupSection id="ws-group" groupId={h.groupId} currency={d.preview.currency} />
+          <DocumentsSection id="ws-docs" reservationId={reservationId} />
+        </TabsContent>
+        <TabsContent forceMount value="stay">
+          <DateChangePreview d={d} onSaved={invalidate} />
+          <Section
+            icon={BedDouble}
+            title="Room & operations"
+            right={
+              <Link to="/app/room-plan" className="text-xs text-secondary hover:underline">
+                Room plan →
+              </Link>
+            }
+          >
+            <p className="text-sm text-text-primary">
+              {h.roomType?.name ?? 'No room type'}{' '}
+              {h.assignedRoom
+                ? `— Room ${h.assignedRoom.number} (${h.assignedRoom.housekeepingStatus})`
+                : '— not yet assigned'}
+            </p>
+            {h.guaranteed && <p className="mt-1 text-xs text-accent-foreground">Guaranteed</p>}
+            {d.tasks.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {d.tasks.slice(0, 5).map((t) => (
+                  <li key={t.id} className="text-xs text-text-secondary">
+                    • {t.title}{' '}
+                    <span className="text-text-muted">
+                      ({t.department}, {t.status})
                     </span>
                   </li>
                 ))}
-                {d.folio.items.length === 0 && (
-                  <li className="text-xs text-text-muted">No charges posted yet.</li>
-                )}
               </ul>
-              <div className="mt-2 space-y-1 border-t border-border pt-2">
-                {d.payments.map((p) => (
-                  <p key={p.id} className="flex justify-between text-xs">
-                    <span className="text-text-secondary">
-                      {p.reference}{' '}
-                      <span
-                        className={cn(
-                          p.status === 'success' ? 'text-accent-foreground' : 'text-warning'
-                        )}
-                      >
-                        {p.status}
-                      </span>
-                    </span>
-                    <span className="font-mono text-text-primary">
-                      {formatMoneyMinor(p.amountMinor, p.currency ?? d.preview.currency)}
-                    </span>
-                  </p>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="text-xs text-text-muted">No folio yet.</p>
-          )}
-        </Section>
-
-        <Section
-          id="ws-messages"
-          icon={MessageSquare}
-          title="Messages"
-          right={
-            <span className="flex items-center gap-2">
-              <button
-                onClick={async () => {
-                  setActionErr(null);
-                  try {
-                    await resendConfirmation(reservationId);
-                  } catch (e) {
-                    setActionErr(e?.response?.data?.error?.message ?? 'Resend failed');
-                  }
-                }}
-                className="rounded border border-border px-2 py-0.5 text-[11px] text-text-secondary hover:bg-surface-elevated"
-              >
-                Resend confirmation
-              </button>
-              <span className="text-xs text-text-muted">
-                {d.messages.length} thread{d.messages.length === 1 ? '' : 's'}
-              </span>
-            </span>
-          }
-        >
-          {d.messages.length === 0 ? (
-            <p className="text-xs text-text-muted">No guest messages on this stay.</p>
-          ) : (
-            d.messages.map((t) => (
-              <p key={t.id} className="text-xs text-text-secondary">
-                {t.lastMessage ? t.lastMessage.body : '—'}{' '}
-                <span className="text-text-muted">
-                  ({t.status}
-                  {t.unreadForStaff ? ` · ${t.unreadForStaff} unread` : ''})
+            )}
+          </Section>
+          <Section id="ws-traces" icon={CalendarDays} title="Traces & flags">
+            {d.traces.length === 0 ? (
+              <p className="text-xs text-text-muted">No traces.</p>
+            ) : (
+              d.traces.map((t) => (
+                <p key={t.id} className="text-xs text-text-secondary">
+                  ⚑ {t.body} <span className="text-text-muted">({t.department})</span>
+                </p>
+              ))
+            )}
+          </Section>
+        </TabsContent>
+        <TabsContent forceMount value="folio">
+          <Section
+            id="ws-folio"
+            icon={CreditCard}
+            title="Folio & payments"
+            right={
+              <span className="flex items-center gap-2">
+                <button
+                  onClick={() => setAddItemOpen((v) => !v)}
+                  className="rounded border border-border px-2 py-0.5 text-[11px] text-text-secondary hover:bg-surface-elevated"
+                >
+                  Add item
+                </button>
+                <a
+                  href={'/app/split-bill?reservation=' + reservationId}
+                  className="rounded border border-border px-2 py-0.5 text-[11px] text-text-secondary hover:bg-surface-elevated"
+                >
+                  Split bills
+                </a>
+                <span className="text-xs text-text-muted">
+                  {money(h.balance, d.preview.currency)}
                 </span>
-              </p>
-            ))
-          )}
-        </Section>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section id="ws-traces" icon={CalendarDays} title="Traces & flags">
-          {d.traces.length === 0 ? (
-            <p className="text-xs text-text-muted">No traces.</p>
-          ) : (
-            d.traces.map((t) => (
-              <p key={t.id} className="text-xs text-text-secondary">
-                ⚑ {t.body} <span className="text-text-muted">({t.department})</span>
-              </p>
-            ))
-          )}
-        </Section>
-        <GroupSection id="ws-group" groupId={h.groupId} currency={d.preview.currency} />
-
-        <DocumentsSection id="ws-docs" reservationId={reservationId} />
-
-        <Section id="ws-history" icon={History} title="Timeline / audit">
-          {d.timeline.length === 0 ? (
-            <p className="text-xs text-text-muted">No recorded changes.</p>
-          ) : (
-            <ul className="max-h-56 space-y-1 overflow-y-auto">
-              {d.timeline.map((t, i) => (
-                <li key={i} className="flex gap-2 text-xs">
-                  <span className="shrink-0 text-text-muted">{day(t.at)}</span>
-                  <span className="font-medium text-text-primary">{t.action}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      </div>
+              </span>
+            }
+          >
+            {addItemOpen && (
+              <AddItemPanel
+                reservationId={reservationId}
+                currency={d.preview.currency}
+                onDone={() => {
+                  setAddItemOpen(false);
+                  invalidate();
+                }}
+              />
+            )}
+            {d.folio ? (
+              <>
+                <ul className="max-h-48 space-y-1 overflow-y-auto">
+                  {d.folio.items.map((i) => (
+                    <li key={i.id} className="flex justify-between text-xs">
+                      <span className="text-text-secondary">
+                        {i.description} ×{i.quantity}
+                      </span>
+                      <span className="font-mono text-text-primary">
+                        {money(i.amount, d.preview.currency)}
+                      </span>
+                    </li>
+                  ))}
+                  {d.folio.items.length === 0 && (
+                    <li className="text-xs text-text-muted">No charges posted yet.</li>
+                  )}
+                </ul>
+                <div className="mt-2 space-y-1 border-t border-border pt-2">
+                  {d.payments.map((p) => (
+                    <p key={p.id} className="flex justify-between text-xs">
+                      <span className="text-text-secondary">
+                        {p.reference}{' '}
+                        <span
+                          className={cn(
+                            p.status === 'success' ? 'text-accent-foreground' : 'text-warning'
+                          )}
+                        >
+                          {p.status}
+                        </span>
+                      </span>
+                      <span className="font-mono text-text-primary">
+                        {formatMoneyMinor(p.amountMinor, p.currency ?? d.preview.currency)}
+                      </span>
+                    </p>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-text-muted">No folio yet.</p>
+            )}
+          </Section>
+        </TabsContent>
+        <TabsContent forceMount value="tasks">
+          <Section
+            id="ws-messages"
+            icon={MessageSquare}
+            title="Messages"
+            right={
+              <span className="flex items-center gap-2">
+                <button
+                  onClick={async () => {
+                    setActionErr(null);
+                    try {
+                      await resendConfirmation(reservationId);
+                    } catch (e) {
+                      setActionErr(e?.response?.data?.error?.message ?? 'Resend failed');
+                    }
+                  }}
+                  className="rounded border border-border px-2 py-0.5 text-[11px] text-text-secondary hover:bg-surface-elevated"
+                >
+                  Resend confirmation
+                </button>
+                <span className="text-xs text-text-muted">
+                  {d.messages.length} thread{d.messages.length === 1 ? '' : 's'}
+                </span>
+              </span>
+            }
+          >
+            {d.messages.length === 0 ? (
+              <p className="text-xs text-text-muted">No guest messages on this stay.</p>
+            ) : (
+              d.messages.map((t) => (
+                <p key={t.id} className="text-xs text-text-secondary">
+                  {t.lastMessage ? t.lastMessage.body : '—'}{' '}
+                  <span className="text-text-muted">
+                    ({t.status}
+                    {t.unreadForStaff ? ` · ${t.unreadForStaff} unread` : ''})
+                  </span>
+                </p>
+              ))
+            )}
+          </Section>
+        </TabsContent>
+        <TabsContent forceMount value="audit">
+          <Section id="ws-history" icon={History} title="Timeline / audit">
+            {d.timeline.length === 0 ? (
+              <p className="text-xs text-text-muted">No recorded changes.</p>
+            ) : (
+              <ul className="max-h-56 space-y-1 overflow-y-auto">
+                {d.timeline.map((t, i) => (
+                  <li key={i} className="flex gap-2 text-xs">
+                    <span className="shrink-0 text-text-muted">{day(t.at)}</span>
+                    <span className="font-medium text-text-primary">{t.action}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

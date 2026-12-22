@@ -1,0 +1,7 @@
+F6-01 workspace tabs — final local proof and visual review PASS (2026-12-21)
+Manifest-before-code commit: 2ee6c074a77f722cab627e81eef2c536af3e9648. Red-first tests failed before implementation; now green.
+Primitive: existing custom tabs.tsx extended with forceMount and TabsList forwarding; TabsList overflow-x-auto and triggers shrink-0 whitespace-nowrap after mobile review. Legacy APIs preserved; no dependency added.
+Workspace: AST-partitioned one body instance into five forceMount panels with multiset leaf preservation. Typed wrapper handles ?tab and legacy hash canonicalization; detail imports wrapper. All sections/actions mounted once.
+Local green: tsc, workspace lint, full web tests, build, hygiene, manifest, route and money checks, diff --check.
+Browser: 13/13 checks PASS (five labels, ?tab direct link, five mounted panels/four hidden, switches, ArrowLeft keyboard, mobile no page overflow, unclipped labels, horizontal scroll to Audit, #folio mapping and zero page errors). All 8 screenshots visually reviewed PASS.
+Local aliens, RoomBoard changes and viewport captures are excluded.
