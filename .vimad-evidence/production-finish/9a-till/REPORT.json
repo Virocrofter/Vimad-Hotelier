@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-23T14:17:35.869Z",
+  "results": [
+    {
+      "id": "E0-staff-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E1-manager-pin-set",
+      "pass": true,
+      "detail": "pin set 200"
+    },
+    {
+      "id": "E2-by-seat-shares",
+      "pass": true,
+      "detail": "[5000,3000]"
+    },
+    {
+      "id": "E3-share-settlement-closes",
+      "pass": true,
+      "detail": "s1=200 s2=200 status=closed"
+    },
+    {
+      "id": "E4-discount-pin-audit",
+      "pass": true,
+      "detail": "wrong=403 right=200 audit=1"
+    },
+    {
+      "id": "E5-reopen-pin-audit",
+      "pass": true,
+      "detail": "reopen=200 audit=1"
+    },
+    {
+      "id": "E6-transfer-pin-audit",
+      "pass": true,
+      "detail": "moved=200 audit=1"
+    },
+    {
+      "id": "E7-guest-card",
+      "pass": true,
+      "detail": "card=200 amountMinor=8750 line=8750"
+    },
+    {
+      "id": "E8-phase-blocked-shape",
+      "pass": true,
+      "detail": "blocked=409"
+    }
+  ]
+}
