@@ -1,0 +1,65 @@
+{
+  "generatedAt": "2026-12-23T18:12:43.906Z",
+  "results": [
+    {
+      "id": "E0-staff-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E1-stations-seeded",
+      "pass": true,
+      "detail": "[\"grill\",\"cold\",\"hot\",\"pass\"]"
+    },
+    {
+      "id": "E2-board-grouped",
+      "pass": true,
+      "detail": "[\"grill\",\"cold\"]"
+    },
+    {
+      "id": "E3-web-board-renders",
+      "pass": true,
+      "detail": "operations ← housekeeping tasks room status food & beverage floor plan till kitchen display stock & recipes night audit logbook demo downtown hotel nov 28, 2026"
+    },
+    {
+      "id": "E4-age-warn",
+      "pass": true,
+      "detail": "flag=warn age=1"
+    },
+    {
+      "id": "E5-web-warn-colour",
+      "pass": true,
+      "detail": "operations ← housekeeping tasks room status food & beverage floor plan till kitchen display stock & recipes night audit logbook demo downtown hotel nov 28, 2026 operations food & beverage search… ⌘k 2"
+    },
+    {
+      "id": "E6-age-urgent",
+      "pass": true,
+      "detail": "flag=urgent"
+    },
+    {
+      "id": "E7-web-urgent-colour",
+      "pass": true,
+      "detail": "operations ← housekeeping tasks room status food & beverage floor plan till kitchen display stock & recipes night audit logbook demo downtown hotel nov 28, 2026 operations food & beverage search… ⌘k 2"
+    },
+    {
+      "id": "E8-fire-serve-bump",
+      "pass": true,
+      "detail": "fire=200 served=200 bump=200"
+    },
+    {
+      "id": "E9-bump-audited",
+      "pass": true,
+      "detail": "audit=1"
+    },
+    {
+      "id": "E10-recall-audited",
+      "pass": true,
+      "detail": "recall=200 audit=1"
+    },
+    {
+      "id": "E11-illegal-409-allowed",
+      "pass": true,
+      "detail": "illegal=409 allowed=[\"preparing\"]"
+    }
+  ]
+}

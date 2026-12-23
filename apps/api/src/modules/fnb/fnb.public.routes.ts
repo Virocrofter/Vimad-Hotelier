@@ -17,7 +17,7 @@ fnbPublicRouter.get('/menu/:code', async (req: Request, res: Response, next: Nex
 
 const orderSchema = z.object({
   items: z
-    .array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(20) }))
+    .array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(20), station: z.string().max(40).optional(), course: z.string().max(40).optional() }))
     .min(1),
   email: z.string().email().optional(),
   tableLabel: z.string().max(40).optional(),
