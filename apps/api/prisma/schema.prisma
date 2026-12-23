@@ -28,7 +28,7 @@ model Tenant {
 
   properties                      Property[]
   users                           User[]
-  staffPins     StaffPin[]
+  staffPins                       StaffPin[]
   guests                          Guest[]
   reservations                    Reservation[]
   roomTypes                       RoomType[]
@@ -108,7 +108,10 @@ model Tenant {
   // P67: enforce 2FA for all users of this tenant (forced-setup flow)
   require2fa                      Boolean                          @default(false)
 
-  dateChangeQuotes       ReservationDateChangeQuote[]
+  dateChangeQuotes   ReservationDateChangeQuote[]
+  StockCountSheet    StockCountSheet[]
+  StockPurchaseOrder StockPurchaseOrder[]
+
   @@map("tenants")
 }
 
@@ -216,8 +219,8 @@ model PasswordReset {
 model Property {
   autoDepositDays        Int                  @default(0) // A1-prime: auto-capture deposits N days before arrival (0 = off)
   keyIssuances           KeyIssuance[]
-  fnbReservations    FnBReservation[]
-  fnbWaitlistEntries FnBWaitlistEntry[]
+  fnbReservations        FnBReservation[]
+  fnbWaitlistEntries     FnBWaitlistEntry[]
   logbookEntries         LogbookEntry[]
   reservationRooms       ReservationRoom[]
   onboardingProgress     OnboardingProgress[]
@@ -283,6 +286,8 @@ model Property {
   // Bank details / footer text printed on invoices (EFT + POP flows)
   invoiceFooter                String?                @db.Text
   imageKey                     String?
+  StockCountSheet              StockCountSheet[]
+  StockPurchaseOrder           StockPurchaseOrder[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -600,7 +605,9 @@ model Reservation {
   agentAccountId       String?
   agentAccount         CorporateAccount?                @relation(fields: [agentAccountId], references: [id], onDelete: SetNull)
 
-  dateChangeQuotes      ReservationDateChangeQuote[]
+  dateChangeQuotes ReservationDateChangeQuote[]
+
+  @@unique([tenantId, clientMutationId])
   @@index([tenantId])
   @@index([propertyId])
   @@index([guestId])
@@ -610,23 +617,22 @@ model Reservation {
   @@index([tenantId, propertyId, status])
   @@index([ratePlanId])
   @@index([tenantId, arrivalDate])
-  @@unique([tenantId, clientMutationId])
   @@map("reservations")
 }
 
 model ReservationDateChangeQuote {
-  id               String       @id @default(cuid())
+  id               String      @id @default(cuid())
   tenantId         String
-  tenant           Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant           Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   reservationId    String
-  reservation      Reservation  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  reservation      Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   propertyId       String
   roomId           String?
   ratePlanId       String?
   version          Int
-  status           String       @default("open")
-  arrivalDate      DateTime     @db.Date
-  departureDate    DateTime     @db.Date
+  status           String      @default("open")
+  arrivalDate      DateTime    @db.Date
+  departureDate    DateTime    @db.Date
   nightly          Json
   subtotalCents    Int
   taxCents         Int
@@ -638,8 +644,8 @@ model ReservationDateChangeQuote {
   expiresAt        DateTime
   committedAt      DateTime?
   createdById      String?
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   @@unique([tenantId, reservationId, version])
   @@index([tenantId, reservationId, status])
@@ -962,18 +968,17 @@ model AuditLog {
   userAgent  String?
   createdAt  DateTime @default(now())
 
+  entry_hash String?
+  prev_hash  String?
+
   @@index([tenantId, createdAt])
   @@index([tenantId, propertyId, createdAt])
   @@map("audit_logs")
-
-  entry_hash String?
-  prev_hash  String?
 }
 
 // ─── Notifications ───
 
 model Notification {
-
   id       String  @id @default(cuid())
   tenantId String
   tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1005,7 +1010,6 @@ model Notification {
   @@index([read])
   @@index([tenantId])
   @@index([userId])
-
   @@map("notifications")
 }
 
@@ -3353,9 +3357,6 @@ model ProfilerQuerySnapshot {
   rows        Float    @default(0)
   capturedAt  DateTime @default(now())
 
-  @@index([fingerprint, capturedAt], map: "profiler_query_snapshots_fp_cap_idx")
-  @@map("profiler_query_snapshots")
-
   dbid         String?
   deallocCount Int?
   deltaCalls   Int?
@@ -3364,6 +3365,9 @@ model ProfilerQuerySnapshot {
   statsResetAt DateTime? @db.Timestamptz(6)
   toplevel     Boolean   @default(true)
   userid       String?
+
+  @@index([fingerprint, capturedAt], map: "profiler_query_snapshots_fp_cap_idx")
+  @@map("profiler_query_snapshots")
 }
 
 model ProfilerSlowQuery {
@@ -3375,10 +3379,6 @@ model ProfilerSlowQuery {
   rows       Int?
   createdAt  DateTime @default(now())
 
-  @@index([tenantId, createdAt], map: "profiler_slow_queries_tenant_created_idx")
-  @@index([createdAt])
-  @@map("profiler_slow_queries")
-
   dbid        String?
   environment String   @default("dev")
   instanceId  String?
@@ -3388,6 +3388,10 @@ model ProfilerSlowQuery {
   toplevel    Boolean?
   traceId     String?
   userid      String?
+
+  @@index([tenantId, createdAt], map: "profiler_slow_queries_tenant_created_idx")
+  @@index([createdAt])
+  @@map("profiler_slow_queries")
 }
 
 model ProfilerTenantCost {
@@ -4064,7 +4068,6 @@ model WebhookDispatch {
 }
 
 model IntegrationInstallation {
-
   id             String    @id @default(cuid())
   tenantId       String
   tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -4083,17 +4086,15 @@ model IntegrationInstallation {
   @@unique([tenantId, catalogKey], map: "integration_installation_tenant_provider")
   @@index([tenantId, catalogKey])
   @@index([tenantId, status])
-
   @@map("integration_installations")
 }
 
 model GiftVoucher {
-
   id              String    @id @default(cuid())
   tenantId        String
   tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   propertyId      String?
-  code            String @unique(map: "gift_vouchers_code_key")
+  code            String    @unique(map: "gift_vouchers_code_key")
   amount          Decimal   @db.Decimal(10, 2)
   currency        String    @default("ZAR")
   purchaserName   String
@@ -4112,7 +4113,6 @@ model GiftVoucher {
 
   @@unique([tenantId, code])
   @@index([tenantId, status])
-
   @@map("gift_vouchers")
 }
 
@@ -4163,14 +4163,14 @@ model SecurityIncident {
 }
 
 model FnBOrder {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   tenantId      String
   propertyId    String
   items         Json
-  amount        Decimal  @db.Decimal(10, 2)
-  currency      String   @default("ZAR")
-  status        String   @default("pending")
-  reference     String   @unique
+  amount        Decimal   @db.Decimal(10, 2)
+  currency      String    @default("ZAR")
+  status        String    @default("pending")
+  reference     String    @unique
   preparingAt   DateTime?
   firedAt       DateTime?
   servedAt      DateTime?
@@ -4180,27 +4180,27 @@ model FnBOrder {
   email         String?
   tableLabel    String?
   failureReason String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([tenantId, propertyId, status])
   @@map("fnb_orders")
 }
 
 model TillCheck {
-  id           String    @id @default(cuid())
-  tenantId     String
-  propertyId   String
-  label        String
-  status       String    @default("open")
-  discountMinor Int      @default(0)
-  openedById   String?
-  openedAt     DateTime  @default(now())
-  closedAt     DateTime?
-  totalCharges Decimal   @default(0) @db.Decimal(10, 2)
-  totalComps   Decimal   @default(0) @db.Decimal(10, 2)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id            String    @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  label         String
+  status        String    @default("open")
+  discountMinor Int       @default(0)
+  openedById    String?
+  openedAt      DateTime  @default(now())
+  closedAt      DateTime?
+  totalCharges  Decimal   @default(0) @db.Decimal(10, 2)
+  totalComps    Decimal   @default(0) @db.Decimal(10, 2)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([tenantId, propertyId, status])
   @@map("till_checks")
@@ -4283,15 +4283,17 @@ model FnBTable {
 }
 
 model StockItem {
-  id          String   @id @default(cuid())
-  tenantId    String
-  propertyId  String
-  name        String
-  unit        String   @default("ea")
-  parLevel    Decimal? @db.Decimal(10, 2)
-  costPerUnit Decimal? @db.Decimal(10, 2)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                     String                   @id @default(cuid())
+  tenantId               String
+  propertyId             String
+  name                   String
+  unit                   String                   @default("ea")
+  parLevel               Decimal?                 @db.Decimal(10, 2)
+  costPerUnit            Decimal?                 @db.Decimal(10, 2)
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  StockCountSheetLine    StockCountSheetLine[]
+  StockPurchaseOrderLine StockPurchaseOrderLine[]
 
   @@index([tenantId, propertyId])
   @@map("stock_items")
@@ -4312,6 +4314,78 @@ model StockMovement {
 
   @@index([tenantId, stockItemId, createdAt])
   @@map("stock_movements")
+}
+
+model StockCountSheet {
+  id                  String                @id @default(cuid())
+  tenantId            String
+  tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  propertyId          String
+  property            Property              @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  status              String                @default("draft")
+  note                String?
+  requestId           String?
+  createdById         String?
+  submittedById       String?
+  submittedAt         DateTime?
+  approvedById        String?
+  approvedAt          DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  StockCountSheetLine StockCountSheetLine[]
+
+  @@unique([tenantId, requestId])
+  @@index([tenantId, propertyId, status])
+  @@map("stock_count_sheets")
+}
+
+model StockCountSheetLine {
+  id          String          @id @default(cuid())
+  sheetId     String
+  sheet       StockCountSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  stockItemId String
+  stockItem   StockItem       @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  countedQty  Decimal         @db.Decimal(10, 3)
+  expectedQty Decimal         @db.Decimal(10, 3)
+  varianceQty Decimal         @db.Decimal(10, 3)
+  reason      String?
+
+  @@index([sheetId])
+  @@map("stock_count_sheet_lines")
+}
+
+model StockPurchaseOrder {
+  id                     String                   @id @default(cuid())
+  tenantId               String
+  tenant                 Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  propertyId             String
+  property               Property                 @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  supplierName           String?
+  status                 String                   @default("draft")
+  requestId              String?
+  createdById            String?
+  sentAt                 DateTime?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  StockPurchaseOrderLine StockPurchaseOrderLine[]
+
+  @@unique([tenantId, requestId])
+  @@index([tenantId, propertyId, status])
+  @@map("stock_purchase_orders")
+}
+
+model StockPurchaseOrderLine {
+  id          String             @id @default(cuid())
+  orderId     String
+  order       StockPurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  stockItemId String
+  stockItem   StockItem          @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  quantity    Decimal            @db.Decimal(10, 3)
+  unitCost    Decimal?           @db.Decimal(10, 2)
+  receivedQty Decimal            @default(0) @db.Decimal(10, 3)
+
+  @@index([orderId])
+  @@map("stock_purchase_order_lines")
 }
 
 model Recipe {
@@ -4484,15 +4558,15 @@ model Lead {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  @@index([status, createdAt])
-  @@index([email])
-  @@map("leads")
-
   convertedAt     DateTime? @db.Timestamptz(6)
   demoSessionId   String?
   lastContactedAt DateTime? @db.Timestamptz(6)
   walkInNotes     String?
   zone            String?
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@map("leads")
 }
 
 // [P0] Durable inbound provider events: persisted BEFORE the HTTP webhook
@@ -4839,7 +4913,6 @@ model GuestRequestNote {
   @@index([tenantId, kind, canonicalId])
   @@map("guest_request_notes")
 }
-
 
 model StaffPin {
   id        String   @id @default(cuid())
