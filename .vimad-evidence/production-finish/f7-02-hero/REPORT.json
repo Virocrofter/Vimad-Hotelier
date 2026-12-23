@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-23T08:53:35.627Z",
+  "results": [
+    {
+      "id": "E0-staff-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E1-pre-arrival-hero",
+      "pass": true,
+      "detail": "[[{},true],[{},true]] :: V Vimad Guest Home Stay Billing Messages My Bookings Loyalty Profile Documents Help Settings Sign out Collapse Demo Downtown Hotel Profile Welcome, Hero! Manage"
+    },
+    {
+      "id": "E2-checkin",
+      "pass": true,
+      "detail": "check-in 200"
+    },
+    {
+      "id": "E3-in-house-hero",
+      "pass": true,
+      "detail": "[[{},true],[{},true]]"
+    },
+    {
+      "id": "E4-checkin-b",
+      "pass": true,
+      "detail": "check-in B 200"
+    },
+    {
+      "id": "E5-charge",
+      "pass": true,
+      "detail": "charge 200"
+    },
+    {
+      "id": "E6-departure-balance-hero",
+      "pass": true,
+      "detail": "[[{},true],[{},true],[{},true]] expectedMajor=790 :: V Vimad Guest Home Stay Billing Messages My Bookings Loyalty Profile Documents Help Settings Digital Key Sign out Collapse Demo Downtown Hotel Profile Welcome, Hero! Manage your stay Past Stay Time to go — settle your folio Outstanding balance: R "
+    },
+    {
+      "id": "E7-departure-zero-hero",
+      "pass": true,
+      "detail": "[[{},true],[{},true]]"
+    },
+    {
+      "id": "E8-cancelled-honest",
+      "pass": true,
+      "detail": "v vimad guest home stay billing messages my bookings loyalty profile documents help settings sign out collapse demo downtown hotel profile welcome, hero! manage"
+    }
+  ]
+}

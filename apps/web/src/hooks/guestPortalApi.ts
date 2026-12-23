@@ -107,6 +107,31 @@ export interface VerifyResult {
 }
 
 export interface StayDetails {
+  // F7-01 phase block (stay-phase API contract)
+  phase: 'pre_arrival' | 'arrived_dirty' | 'in_house' | 'departure';
+  phaseAsOf: string;
+  businessDate: string;
+  propertyTimeZone: string;
+  primaryAction: { label: string; action: string };
+  digitalKey: {
+    ready: boolean;
+    roomNumber: string | null;
+    activeFrom: string;
+    activeUntil: string;
+  };
+  guest: { firstName: string; lastName: string; name: string };
+  property: {
+    id: string | null;
+    name: string | null;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    timezone: string;
+    checkInTime: string;
+    checkOutTime: string;
+  };
+  balanceMinor: number;
+  // legacy block (unchanged)
   token: string;
   guestName: string;
   roomNumber: string;
@@ -125,6 +150,28 @@ export interface StayDetails {
   totalAmount: number;
   balance: number;
   currency: string;
+}
+
+// F7-02: the banner endpoint is the offers carrier (stay-details has none).
+export interface StayBannerOffer {
+  id: string;
+  name: string;
+  category?: string | null;
+  price: number;
+}
+
+export interface StayBanner {
+  state: string;
+  headline: string;
+  cta: { label: string; action: string };
+  roomNumber: string | null;
+  roomReady: boolean;
+  balance: number;
+  offers: StayBannerOffer[];
+  arrivalDate: string;
+  departureDate: string;
+  businessDate: string;
+  propertyTimeZone: string;
 }
 
 export interface DigitalKey {
@@ -458,6 +505,8 @@ export const guestPortalApi = {
     }),
 
   stay: (token: string) => request<StayDetails>(`/stay/${encodeURIComponent(token)}`),
+
+  banner: (token: string) => request<StayBanner>(`/banner/${encodeURIComponent(token)}`),
 
   checkIn: (input: {
     token: string;

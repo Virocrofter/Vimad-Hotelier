@@ -57,13 +57,17 @@ export default function GuestPortalPage() {
     1,
     Math.round((departure.getTime() - arrival.getTime()) / (1000 * 60 * 60 * 24))
   );
-  const phase = stay.checkedIn ? 'during' : now < arrival ? 'pre' : 'post';
-  const phaseConfig = {
-    pre: { label: 'Upcoming Stay', color: 'bg-info/10 text-[var(--info-soft-fg)]' },
-    during: { label: 'Current Stay', color: 'bg-accent/10 text-[var(--accent-soft-fg)]' },
-    post: { label: 'Past Stay', color: 'bg-background-secondary text-text-secondary' },
-  };
-  const cfg = phaseConfig[phase];
+  // F7-02: the pill derives from the server phase (property business date
+  // authoritative) — never from the browser clock.
+  const pill =
+    stay.status === 'cancelled' || stay.status === 'no_show'
+      ? { label: 'Unavailable', color: 'bg-background-secondary text-text-secondary' }
+      : stay.phase === 'pre_arrival'
+        ? { label: 'Upcoming Stay', color: 'bg-info/10 text-[var(--info-soft-fg)]' }
+        : stay.phase === 'in_house' || stay.phase === 'arrived_dirty'
+          ? { label: 'Current Stay', color: 'bg-accent/10 text-[var(--accent-soft-fg)]' }
+          : { label: 'Past Stay', color: 'bg-background-secondary text-text-secondary' };
+  void now; // arrival/departure math only — stay state comes from stay.phase
 
   return (
     <div className="space-y-6">
@@ -75,12 +79,12 @@ export default function GuestPortalPage() {
           </h1>
           <p className="text-text-secondary mt-1">Manage your stay</p>
         </div>
-        <span className={`px-3 py-1 rounded-full text-sm font-medium ${cfg.color}`}>
-          {cfg.label}
+        <span className={`px-3 py-1 rounded-full text-sm font-medium ${pill.color}`}>
+          {pill.label}
         </span>
       </div>
 
-      <StayBanner />
+      <StayBanner stay={stay} />
 
       {/* Stay Summary */}
       <div className="rounded-lg border border-border p-6">
