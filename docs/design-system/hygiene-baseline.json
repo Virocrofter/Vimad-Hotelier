@@ -4,7 +4,7 @@
     "inlineStyle": 719,
     "orderStyle": 0,
     "framerMotion": 0,
-    "jsx": 329,
+    "jsx": 330,
     "moneyToFixed": 9
   },
   "perFile": {
@@ -1857,6 +1857,14 @@
       "moneyToFixed": 0
     },
     "apps/web/src/app/app/floor/page.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/fnb/kds/page.jsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -5129,5 +5137,5 @@
       "moneyToFixed": 0
     }
   },
-  "updatedAt": "2026-12-23T12:11:03.592Z"
+  "updatedAt": "2026-12-23T18:08:11.614Z"
 }

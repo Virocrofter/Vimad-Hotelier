@@ -344,6 +344,7 @@ export const router = createBrowserRouter([
       { path: 'comms', ...page(() => import('./app/app/comms/page')) },
       { path: 'shift-pack', ...page(() => import('./app/app/shift-pack/page')) },
       { path: 'fnb', ...page(() => import('./app/app/fnb/page')) },
+      { path: 'fnb/kds', ...page(() => import('./app/app/fnb/kds/page')) },
       { path: 'till', ...page(() => import('./app/app/till/page')) },
       { path: 'kds', ...page(() => import('./app/app/kds/page')) },
       { path: 'floor', ...page(() => import('./app/app/floor/page')) },
