@@ -79,7 +79,10 @@ export async function list(tenantId: string, q: { reservationId?: string; status
 }
 
 /* Verify: mark the proof verified AND post the payment to the folio through
- * the existing chokepoint — one action, one audit trail. */
+ * the existing chokepoint — F7-03 G2: both writes happen in ONE transaction
+ * (a crash mid-way can no longer double-charge or lose the proof). The
+ * status flip uses an atomic predicate, so a concurrent double-submit can
+ * verify at most once. */
 export async function verify(tenantId: string, actorId: string, id: string, folioId: string) {
   const proof = await prisma.paymentProof.findFirst({ where: { id, tenantId } });
   if (!proof) throw new AppError(404, 'Payment proof not found', 'NOT_FOUND');
@@ -89,21 +92,31 @@ export async function verify(tenantId: string, actorId: string, id: string, foli
   if (proof.status === 'rejected') {
     throw new AppError(409, 'Proof was rejected — create a new one', 'REJECTED');
   }
-  await postPayment(tenantId, folioId, {
-    type: 'payment',
-    description: `EFT payment${proof.reference ? ` — ref ${proof.reference}` : ''} (POP verified)`,
-    amount: Number(proof.amount),
-  } as never);
-  const updated = await prisma.paymentProof.update({
-    where: { id },
-    data: {
-      status: 'verified',
-      verifiedById: actorId,
-      verifiedAt: new Date(),
-      verifiedFolioId: folioId,
-    },
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.paymentProof.updateMany({
+      where: { id, tenantId, status: 'pending' },
+      data: {
+        status: 'verified',
+        verifiedById: actorId,
+        verifiedAt: new Date(),
+        verifiedFolioId: folioId,
+      },
+    });
+    if (claimed.count === 0) {
+      throw new AppError(409, 'Proof already verified', 'ALREADY_VERIFIED');
+    }
+    await postPayment(
+      tenantId,
+      folioId,
+      {
+        type: 'payment',
+        description: `EFT payment${proof.reference ? ` — ref ${proof.reference}` : ''} (POP verified)`,
+        amount: Number(proof.amount),
+      } as never,
+      tx
+    );
+    return toPublic(await tx.paymentProof.findUniqueOrThrow({ where: { id } }));
   });
-  return toPublic(updated);
 }
 
 export async function reject(tenantId: string, actorId: string, id: string, reason: string) {

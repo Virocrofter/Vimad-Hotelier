@@ -175,6 +175,25 @@ registry.registerPath({
   },
 });
 
+// ─── F7-03 G6: staff review inbox for guest split requests ───
+foliosRouter.get('/split-requests', requirePermission('folio', 'read'), async (req, res, next) => {
+  try {
+    const q = req.query as Record<string, string>;
+    const rows = await prisma.folioSplitRequest.findMany({
+      where: {
+        tenantId: req.tenantId,
+        ...(q.status ? { status: q.status } : {}),
+        ...(q.reservationId ? { reservationId: q.reservationId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    res.json({ data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
 foliosRouter.get(
   '/:id',
   requirePermission('folio', 'read'),
@@ -609,3 +628,4 @@ foliosRouter.post(
     }
   }
 );
+

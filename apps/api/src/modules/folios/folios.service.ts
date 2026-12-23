@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { paginate, paginationSchema, skipTake } from '../../common/pagination.js';
@@ -68,8 +69,12 @@ export async function listFolios(
   return paginate(items, total, pagination);
 }
 
-export async function getFolio(tenantId: string, id: string) {
-  const folio = await prisma.folio.findFirst({
+export async function getFolio(
+  tenantId: string,
+  id: string,
+  client: Prisma.TransactionClient | PrismaClient = prisma
+) {
+  const folio = await client.folio.findFirst({
     where: { id, tenantId },
     include: {
       reservation: {
@@ -265,18 +270,20 @@ export async function reverseCharge(
 export async function postPayment(
   tenantId: string,
   folioId: string,
-  input: z.infer<typeof paymentSchema>
+  input: z.infer<typeof paymentSchema>,
+  // F7-03 G2: an optional tx client lets callers (payment-proof verify)
+  // compose the folio posting into a wider transaction. Default unchanged.
+  client: Prisma.TransactionClient | PrismaClient = prisma
 ) {
-  const folio = await getFolio(tenantId, folioId);
+  const folio = await getFolio(tenantId, folioId, client);
 
   if (folio.status !== 'open') {
     throw new AppError(409, 'Cannot post payments to a closed folio', 'CONFLICT');
   }
 
   const amount = Math.abs(input.amount);
-
-  const [item] = await prisma.$transaction([
-    prisma.folioItem.create({
+  const run = async (c: Prisma.TransactionClient | PrismaClient) => {
+    const item = await c.folioItem.create({
       data: {
         consumedAt: new Date(), // P33: consumed_at stamped at posting
         folioId,
@@ -286,17 +293,21 @@ export async function postPayment(
         quantity: 1,
         postedAt: input.processedAt ?? new Date(),
       },
-    }),
-    prisma.folio.update({
+    });
+    await c.folio.update({
       where: { id: folioId },
       data: {
         totalPayments: input.type === 'refund' ? { decrement: amount } : { increment: amount },
         balance: input.type === 'refund' ? { increment: amount } : { decrement: amount },
       },
-    }),
-  ]);
+    });
+    return item;
+  };
 
-  return item;
+  // Interactive-transaction clients have no nested $transaction — when the
+  // caller hands us a tx, the two writes are already atomic with it.
+  if (client !== prisma) return run(client);
+  return prisma.$transaction(async (tx) => run(tx));
 }
 
 export async function transferToCityLedger(tenantId: string, folioId: string) {

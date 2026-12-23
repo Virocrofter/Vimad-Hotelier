@@ -161,10 +161,16 @@ describe('P79 split settlement', () => {
     expect(split.status).toBe('paid');
     expect(split.appliedAt).toBeTruthy();
 
-    const folio = await prisma.folio.findFirst({ where: { id: ctx.folio.id } });
-    expect(Number(folio.totalPayments)).toBe(150);
-    expect(Number(folio.balance)).toBe(350);
-    console.log('P79 S3 OK — settled, credited, marked paid');
+    // F7-03 G6: the verified payment settles the SPLIT folio (never the
+    // inviter's); the inviter's folio was debited at accept time.
+    const source = await prisma.folio.findFirst({ where: { id: ctx.folio.id } });
+    expect(Number(source.totalPayments)).toBe(0);
+    expect(Number(source.balance)).toBe(350);
+    const target = await prisma.folio.findFirst({ where: { id: split.targetFolioId } });
+    expect(target).toBeTruthy();
+    expect(Number(target.totalPayments)).toBe(150);
+    expect(Number(target.balance)).toBe(0);
+    console.log('P79 S3 OK — settled on the split folio, inviter debited, marked paid');
   }, 60000);
 });
 

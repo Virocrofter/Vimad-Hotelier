@@ -18,6 +18,27 @@ import { env } from '../../common/env.js';
 
 const toMajor = (minor: number) => Math.round(minor) / 100;
 
+async function auditPreauth(
+  tenantId: string,
+  propertyId: string,
+  action: 'preauth_capture' | 'preauth_void',
+  holdId: string,
+  metadata: Record<string, unknown>
+) {
+  await prisma.auditLog.create({
+    data: {
+      tenantId,
+      userId: null,
+      action,
+      entity: 'preauth',
+      entityId: holdId,
+      propertyId,
+      metadata: metadata as Prisma.InputJsonObject,
+      ipAddress: '0.0.0.0',
+    },
+  });
+}
+
 export async function createHold(
   tenantId: string,
   input: {
@@ -36,6 +57,11 @@ export async function createHold(
     select: { id: true, propertyId: true },
   });
   if (!reservation) throw new AppError(404, 'Reservation not found', 'NOT_FOUND');
+  // F7-03 G3 (SECURITY/MONEY): the caller's propertyId must BE the
+  // reservation's property — never trust a caller-supplied property scope.
+  if (reservation.propertyId !== input.propertyId) {
+    throw new AppError(403, 'propertyId does not match the reservation property', 'PROPERTY_MISMATCH');
+  }
 
   return prisma.preauth.create({
     data: {
@@ -122,60 +148,99 @@ async function recomputeFolio(folioId: string) {
 
 /* The single capture settle: claim once, post the folio capture, recompute.
  * Idempotent — repeated calls return the captured hold unchanged. */
-export async function claimCaptured(preauthId: string, captureTransactionId?: number) {
+export async function claimCaptured(
+  preauthId: string,
+  captureTransactionId?: number,
+  opts?: { amountMinor?: number; folioId?: string; reason?: string }
+) {
   const hold = await prisma.preauth.findUnique({ where: { id: preauthId } });
   if (!hold) throw new AppError(404, 'Preauth not found', 'NOT_FOUND');
   if (hold.status === 'captured') return hold;
+  if (hold.status !== 'open') throw new AppError(409, `Hold is ${hold.status}`, 'CONFLICT');
 
+  // Bounded capture: partial amounts up to the remaining hold are allowed.
+  const remaining = hold.amountMinor - hold.capturedMinor;
+  const amountMinor = opts?.amountMinor ?? remaining;
+  if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
+    throw new AppError(400, 'amountMinor must be a positive integer', 'VALIDATION_ERROR');
+  }
+  if (amountMinor > remaining) {
+    throw new AppError(409, `Capture ${amountMinor} exceeds the remaining hold (${remaining})`, 'CAPTURE_EXCEEDS_HOLD');
+  }
+
+  // Explicit folio (validated tenant + reservation), defaulting to the
+  // reservation's first folio for back-compat.
+  const folio = opts?.folioId
+    ? await prisma.folio.findFirst({
+        where: { id: opts.folioId, tenantId: hold.tenantId, reservationId: hold.reservationId },
+      })
+    : await prisma.folio.findFirst({ where: { reservationId: hold.reservationId } });
+  if (!folio) throw new AppError(404, 'Reservation has no folio', 'NOT_FOUND');
+
+  const fullyCaptured = amountMinor === remaining;
   const claim = await prisma.preauth.updateMany({
     where: { id: hold.id, status: 'open' },
     data: {
-      status: 'captured',
-      capturedAt: new Date(),
+      capturedMinor: { increment: amountMinor },
+      ...(fullyCaptured ? { status: 'captured', capturedAt: new Date() } : {}),
       ...(captureTransactionId ? { captureReference: String(captureTransactionId) } : {}),
     } as never,
   });
   if (claim.count > 0) {
-    const folio = await prisma.folio.findFirst({ where: { reservationId: hold.reservationId } });
-    if (!folio) throw new AppError(404, 'Reservation has no folio', 'NOT_FOUND');
     await prisma.folioItem.create({
       data: {
         folioId: folio.id,
         type: 'preauth_capture',
-        description: `Card capture (hold ${hold.reference})`,
-        amount: new Prisma.Decimal(toMajor(hold.amountMinor).toFixed(2)),
+        description: `Card capture (hold ${hold.reference})${opts?.reason ? ` — ${opts.reason}` : ''}`,
+        amount: new Prisma.Decimal(toMajor(amountMinor).toFixed(2)),
         consumedAt: new Date(),
       },
     });
     await recomputeFolio(folio.id);
+    await auditPreauth(hold.tenantId, hold.propertyId, 'preauth_capture', hold.id, {
+      reference: hold.reference,
+      amountMinor,
+      reason: opts?.reason ?? null,
+      folioId: folio.id,
+      fullyCaptured,
+    });
   }
   return prisma.preauth.findUnique({ where: { id: hold.id } });
 }
 
 /* Full capture: gateway charge of the stored authorization, then claim.
  * Gateway leg is live-key-gated; the suite stubs the module boundary. */
-export async function capture(tenantId: string, id: string) {
+export async function capture(
+  tenantId: string,
+  id: string,
+  opts?: { amountMinor?: number; folioId?: string; reason?: string }
+) {
   const hold = await getHold(tenantId, id);
   if (hold.status !== 'open') throw new AppError(409, `Hold is ${hold.status}`, 'CONFLICT');
   if (!hold.authorizationCode) {
     throw new AppError(409, 'Hold has no card authorization yet', 'HOLD_NOT_AUTHORIZED');
   }
+  const remaining = hold.amountMinor - hold.capturedMinor;
+  const amountMinor = opts?.amountMinor ?? remaining;
+  if (amountMinor > remaining) {
+    throw new AppError(409, `Capture ${amountMinor} exceeds the remaining hold (${remaining})`, 'CAPTURE_EXCEEDS_HOLD');
+  }
   const captureReference = newReference('PAC');
   const tx = await chargeAuthorization({
     authorizationCode: hold.authorizationCode,
     email: hold.email,
-    amountMinor: hold.amountMinor,
+    amountMinor,
     currency: hold.currency,
     reference: captureReference,
   });
   if (tx.status !== 'success') {
     throw new AppError(502, tx.gateway_response ?? 'Capture failed', 'CAPTURE_FAILED');
   }
-  return claimCaptured(hold.id, tx.id);
+  return claimCaptured(hold.id, tx.id, opts);
 }
 
 /* Void: refund the authorization charge, then claim voided. */
-export async function claimVoided(preauthId: string) {
+export async function claimVoided(preauthId: string, reason?: string) {
   const hold = await prisma.preauth.findUnique({ where: { id: preauthId } });
   if (!hold) throw new AppError(404, 'Preauth not found', 'NOT_FOUND');
   if (hold.status !== 'open') return hold;
@@ -183,17 +248,22 @@ export async function claimVoided(preauthId: string) {
     where: { id: hold.id, status: 'open' },
     data: { status: 'voided', voidedAt: new Date() },
   });
+  await auditPreauth(hold.tenantId, hold.propertyId, 'preauth_void', hold.id, {
+    reference: hold.reference,
+    capturedMinor: hold.capturedMinor,
+    reason: reason ?? null,
+  });
   return prisma.preauth.findUnique({ where: { id: hold.id } });
 }
 
-export async function voidHold(tenantId: string, id: string) {
+export async function voidHold(tenantId: string, id: string, reason?: string) {
   const hold = await getHold(tenantId, id);
   if (hold.status !== 'open') throw new AppError(409, `Hold is ${hold.status}`, 'CONFLICT');
   if (!hold.authorizationTransactionId) {
     throw new AppError(409, 'Nothing authorized to refund', 'NOT_VOIDABLE');
   }
   await createRefund({ transactionId: Number(hold.authorizationTransactionId) });
-  return claimVoided(hold.id);
+  return claimVoided(hold.id, reason);
 }
 
 export async function listHolds(tenantId: string, reservationId?: string) {

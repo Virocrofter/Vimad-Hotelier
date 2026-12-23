@@ -71,7 +71,16 @@ preauthRouter.post(
   requirePermission('folio', 'update'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await capture(req.tenantId, String(req.params.id));
+      // F7-03 G3: bounded partial capture against an explicit folio, with reason.
+      const parsed = z
+        .object({
+          amountMinor: z.number().int().positive().optional(),
+          folioId: z.string().min(1).optional(),
+          reason: z.string().max(300).optional(),
+        })
+        .safeParse(req.body ?? {});
+      const opts = parsed.success ? parsed.data : undefined;
+      const data = await capture(req.tenantId, String(req.params.id), opts);
       res.json({ data });
     } catch (err) {
       next(err);
@@ -84,7 +93,9 @@ preauthRouter.post(
   requirePermission('folio', 'update'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await voidHold(req.tenantId, String(req.params.id));
+      const reason =
+        (req.body as { reason?: string } | undefined)?.reason?.slice(0, 300) ?? undefined;
+      const data = await voidHold(req.tenantId, String(req.params.id), reason);
       res.json({ data });
     } catch (err) {
       next(err);
