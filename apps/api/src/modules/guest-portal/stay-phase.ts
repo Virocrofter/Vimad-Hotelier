@@ -23,6 +23,8 @@ export interface StayPhaseResult {
   primaryAction: { label: string; action: string };
 }
 
+import { formatMoney } from '@unified-pms/shared';
+
 const READY_STATES = ['ready', 'inspected', 'clean'];
 
 export function isRoomReady(housekeepingStatus: unknown): boolean {
@@ -49,7 +51,6 @@ export function deriveStayPhase(input: StayPhaseInput): StayPhaseResult {
     phase = 'pre_arrival';
   }
 
-  const balanceMajor = balanceMinor / 100;
   const primaryAction =
     phase === 'pre_arrival'
       ? { label: 'Complete check-in', action: 'start_checkin' }
@@ -58,7 +59,9 @@ export function deriveStayPhase(input: StayPhaseInput): StayPhaseResult {
         : phase === 'in_house'
           ? { label: 'Your key is ready', action: 'digital_key' }
           : balanceMinor > 0
-            ? { label: `Pay R ${balanceMajor.toFixed(2)} & check out`, action: 'express_checkout' }
+            ? // F9-01: the label formats from balanceMinor (shared money
+              // formatter) — no toFixed on a major-unit balance.
+              { label: `Pay ${formatMoney(balanceMinor)} & check out`, action: 'express_checkout' }
             : { label: 'Check out', action: 'express_checkout' };
 
   return { phase, primaryAction };

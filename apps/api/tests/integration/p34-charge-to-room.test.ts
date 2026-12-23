@@ -63,7 +63,8 @@ describe('P34 charge-to-room', () => {
       .set(ctx.H())
       .send({ reservationId: ctx.inHouse.id, description: 'Spa — late arrival', amount: 750 });
     expect([200, 201]).toContain(r.status);
-    expect(Number(r.body.data.amount)).toBe(750);
+    // F9-01: minor units cross the boundary — legacy major amount converts once.
+    expect(r.body.data.amountMinor).toBe(75000);
     expect(r.body.data.consumedAt).toBeTruthy();
     const folio = await prisma.folio.findFirst({ where: { reservationId: ctx.inHouse.id } });
     expect(Number(folio.totalCharges)).toBe(750);

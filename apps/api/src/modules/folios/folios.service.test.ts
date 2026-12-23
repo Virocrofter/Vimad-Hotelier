@@ -1,6 +1,11 @@
 /* apps/api/src/modules/folios/folios.service.test.ts */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+// F9-01: tenders delegate to the Payment chokepoint — mock it and assert
+// the delegation contract (minor in, chokepoint called).
+const postTenderToFolio = vi.hoisted(() => vi.fn(async () => ({ paymentId: 'pay-f9' })));
+vi.mock('../payments/payments.service.js', () => ({ postTenderToFolio }));
+
 vi.mock('../../common/prisma.js', () => ({
   prisma: {
     $transaction: vi.fn(),
@@ -117,10 +122,11 @@ describe('postCharge', () => {
       quantity: 2,
     });
 
-    expect(mockFolioItem.create.mock.calls[0][0].data.amount).toBe(50);
+    // F9-01: 25 minor × 2 = 50 minor; the Decimal column stores major (0.5).
+    expect(mockFolioItem.create.mock.calls[0][0].data.amount).toBe(0.5);
     expect(mockFolio.update.mock.calls[0][0].data).toEqual({
-      totalCharges: { increment: 50 },
-      balance: { increment: 50 },
+      totalCharges: { increment: 0.5 },
+      balance: { increment: 0.5 },
     });
   });
 
@@ -191,39 +197,32 @@ describe('reverseCharge', () => {
 });
 
 describe('postPayment', () => {
-  it('decrements the balance for a normal payment', async () => {
-    mockFolio.findFirst.mockResolvedValue(openFolio());
-    mockFolioItem.create.mockResolvedValue({ id: 'p1' });
-    mockFolio.update.mockResolvedValue({});
-    mockArrayTransaction();
+  beforeEach(() => postTenderToFolio.mockClear());
 
-    await postPayment('t1', 'f1', { type: 'card', amount: 100 });
-
-    expect(mockFolio.update.mock.calls[0][0].data).toEqual({
-      totalPayments: { increment: 100 },
-      balance: { decrement: 100 },
-    });
+  it('delegates card tenders to the chokepoint with minor units', async () => {
+    const result = await postPayment('t1', 'f1', { type: 'card', amount: 100 });
+    expect(postTenderToFolio).toHaveBeenCalledWith(
+      't1',
+      expect.objectContaining({ folioId: 'f1', tender: 'card', amountMinor: 100 })
+    );
+    expect(result).toEqual({ id: 'pay-f9', type: 'card', amountMinor: 100 });
   });
 
-  it('treats refunds as negative payments (balance goes back up)', async () => {
-    mockFolio.findFirst.mockResolvedValue(openFolio());
-    mockFolioItem.create.mockResolvedValue({ id: 'p2' });
-    mockFolio.update.mockResolvedValue({});
-    mockArrayTransaction();
-
+  it('delegates refunds as the refund tender', async () => {
     await postPayment('t1', 'f1', { type: 'refund', amount: 40 });
-
-    expect(mockFolio.update.mock.calls[0][0].data).toEqual({
-      totalPayments: { decrement: 40 },
-      balance: { increment: 40 },
-    });
+    expect(postTenderToFolio).toHaveBeenCalledWith(
+      't1',
+      expect.objectContaining({ tender: 'refund', amountMinor: 40 })
+    );
   });
 
-  it('refuses payments on a closed folio', async () => {
-    mockFolio.findFirst.mockResolvedValue(openFolio({ status: 'closed' }));
-    await expect(postPayment('t1', 'f1', { type: 'cash', amount: 10 })).rejects.toMatchObject({
-      statusCode: 409,
-    });
+  it('passes an outer transaction through to the chokepoint', async () => {
+    const tx = { folio: mockFolio } as never;
+    await postPayment('t1', 'f1', { type: 'cash', amount: 10 }, tx);
+    expect(postTenderToFolio).toHaveBeenCalledWith(
+      't1',
+      expect.objectContaining({ client: tx })
+    );
   });
 });
 

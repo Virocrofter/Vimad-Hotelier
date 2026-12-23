@@ -3,8 +3,8 @@
  * payment posts to the folio through the folios chokepoint in the same action. */
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
-import { postPayment } from '../folios/folios.service.js';
 
+// F9-01: minor units cross the API boundary — proofs expose amountMinor.
 const toPublic = (p: {
   id: string;
   reservationId: string;
@@ -20,7 +20,7 @@ const toPublic = (p: {
 }) => ({
   id: p.id,
   reservationId: p.reservationId,
-  amount: Number(p.amount),
+  amountMinor: Math.round(Number(p.amount) * 100),
   currency: p.currency,
   reference: p.reference,
   note: p.note,
@@ -105,15 +105,19 @@ export async function verify(tenantId: string, actorId: string, id: string, foli
     if (claimed.count === 0) {
       throw new AppError(409, 'Proof already verified', 'ALREADY_VERIFIED');
     }
-    await postPayment(
+    // F9-01: the approval posts through the Payment chokepoint (EFT is a
+    // bank-transfer tender), still inside G2's single transaction.
+    const { postTenderToFolio } = await import('../payments/payments.service.js');
+    await postTenderToFolio(
       tenantId,
-      folioId,
       {
-        type: 'payment',
+        folioId,
+        tender: 'bank_transfer',
+        amountMinor: Math.round(Number(proof.amount) * 100),
         description: `EFT payment${proof.reference ? ` — ref ${proof.reference}` : ''} (POP verified)`,
-        amount: Number(proof.amount),
-      } as never,
-      tx
+        reference: proof.reference ?? undefined,
+        client: tx,
+      }
     );
     return toPublic(await tx.paymentProof.findUniqueOrThrow({ where: { id } }));
   });

@@ -581,19 +581,21 @@ foliosRouter.post(
           .status(409)
           .json({ error: { code: 'NO_FOLIO', message: 'Reservation has no matching folio' } });
       }
-      const majorAmount = body.amountMinor !== undefined ? body.amountMinor / 100 : body.amount!;
+      // F9-01: postCharge speaks integer minor units end to end; the legacy
+      // major `amount` field converts once here.
+      const amountMinor =
+        body.amountMinor !== undefined ? body.amountMinor : Math.round(body.amount! * 100);
       const description = body.note ? `${body.description} — ${body.note}` : body.description;
       const data = await postCharge(req.tenantId, folio.id, {
         type: 'incidental',
         description,
-        amount: majorAmount,
+        amount: amountMinor,
         quantity: body.quantity,
         postedAt: new Date(),
       });
       return res.json({
         data: {
           ...data,
-          amountMinor: Math.round(Number(data.amount) * 100),
           currency: body.currency,
           note: body.note ?? null,
           folioId: folio.id,

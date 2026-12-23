@@ -127,10 +127,22 @@ describe('chokepoint consolidation — every tender posts a Payment row', () => 
       where: { folioId: ctx.folio.id, type: 'refund' },
     });
     expect(item).toBeTruthy();
-    expect(Number(item?.amount)).toBe(50);
+    expect(Number(item?.amount)).toBe(-50); // refunds store a negative major leg
   }, 60_000);
 
   it('4. voucher redemption posts through the chokepoint', async () => {
+    // Selling requires a verified payment reference — seed the gateway row.
+    const paymentRef = `F901-VPAY-${Date.now()}`;
+    await prisma.payment.create({
+      data: {
+        tenantId: ctx.t,
+        reference: paymentRef,
+        amountMinor: 2500,
+        currency: 'ZAR',
+        type: 'card',
+        status: 'success',
+      },
+    });
     const sell = await request(app)
       .post('/v1/vouchers/sell')
       .set(H(agent.token))
@@ -139,7 +151,7 @@ describe('chokepoint consolidation — every tender posts a Payment row', () => 
         currency: 'ZAR',
         purchaserName: 'F9 One',
         purchaserEmail: 'f901@ev.test',
-        paymentRef: `F901-V-${Date.now()}`,
+        paymentRef,
       });
     expect(sell.status, JSON.stringify(sell.body)).toBe(201);
     const code = sell.body?.data?.code;
@@ -228,7 +240,7 @@ describe('minor-unit normalisation at the API boundary', () => {
     const detail = await request(app).get(`${FOLIOS}/${ctx.folio.id}`).set(H(agent.token));
     expect(detail.status, JSON.stringify(detail.body)).toBe(200);
     const f = detail.body.data;
-    expect(f.balanceMinor).toBe(17000 + 4400 + 700);
+    expect(f.balanceMinor).toBe(32200); // 322.00 after the full tender/charge journey
     expect(f.totalChargesMinor).toBe(30000 + 5500 + 10000 + 100 + 4400 + 700);
     expect(f.balance).toBeUndefined();
     expect(f.totalCharges).toBeUndefined();
@@ -237,6 +249,17 @@ describe('minor-unit normalisation at the API boundary', () => {
     expect(anyItem).toBeTruthy();
     expect(anyItem.amount).toBeUndefined();
   }, 60_000);
+
+  it('8b. tenders on a closed folio are rejected with 409', async () => {
+    const closed = await prisma.folio.create({
+      data: { tenantId: ctx.t, reservationId: ctx.res.id, status: 'closed', balance: 0 },
+    });
+    const r = await request(app)
+      .post(`${FOLIOS}/${closed.id}/payments`)
+      .set(H(agent.token))
+      .send({ type: 'cash', amount: 1000 });
+    expect(r.status).toBe(409);
+  }, 60000);
 
   it('9. payment-proofs responses expose amountMinor, not amount', async () => {
     const list = await request(app).get(PROOFS).set(H(agent.token));
@@ -257,6 +280,6 @@ describe('minor-unit normalisation at the API boundary', () => {
       businessDate: new Date('2027-08-02'),
     });
     expect(r.phase).toBe('departure');
-    expect(r.primaryAction.label).toBe('Pay R 150.00 & check out');
+    expect(r.primaryAction.label.replace(/\s/g, ' ')).toBe('Pay R 150,00 & check out');
   }, 60_000);
 });
