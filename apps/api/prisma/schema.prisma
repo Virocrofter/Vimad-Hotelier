@@ -26,6 +26,7 @@ model Tenant {
 
   properties                      Property[]
   users                           User[]
+  staffPins     StaffPin[]
   guests                          Guest[]
   reservations                    Reservation[]
   roomTypes                       RoomType[]
@@ -130,6 +131,7 @@ model User {
   housekeepingTasks    HousekeepingTask[] @relation("AssignedTasks")
   inspectedTasks       HousekeepingTask[] @relation("InspectedTasks")
   refreshTokens        RefreshToken[]
+  staffPins            StaffPin[]
   passwordResets       PasswordReset[]
   guestNotes           GuestNote[]
   minibarChecks        MinibarCheck[]
@@ -4180,6 +4182,7 @@ model TillCheck {
   propertyId   String
   label        String
   status       String    @default("open")
+  discountMinor Int      @default(0)
   openedById   String?
   openedAt     DateTime  @default(now())
   closedAt     DateTime?
@@ -4201,6 +4204,7 @@ model TillCheckItem {
   unitPrice  Decimal  @db.Decimal(10, 2)
   quantity   Int      @default(1)
   comped     Boolean  @default(false)
+  seat       Int      @default(1)
   compReason String?
   reversed   Boolean  @default(false)
   createdAt  DateTime @default(now())
@@ -4215,6 +4219,7 @@ model TillPayment {
   checkId     String
   method      String
   amountMinor Int
+  share       Int?
   folioItemId String?
   createdAt   DateTime @default(now())
 
@@ -4815,3 +4820,17 @@ model GuestRequestNote {
   @@map("guest_request_notes")
 }
 
+
+model StaffPin {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pinHash   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, userId])
+  @@map("staff_pins")
+}
