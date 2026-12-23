@@ -673,9 +673,11 @@ model KeyIssuance {
   guestName     String?
   issuedBy      String
   issuerName    String
-  status        String       @default("active") // active | returned | lost
+  status        String       @default("active") // active | returned | lost | voided
   issuedAt      DateTime     @default(now())
   returnedAt    DateTime?
+  voidedAt      DateTime?
+  expiresAt     DateTime?
   notes         String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -3063,6 +3065,8 @@ model FolioSplitRequest {
   currency      String      @default("ZAR")
   status        String      @default("pending") // pending | accepted | declined | applied | cancelled
   note          String?
+  declineReason String?
+  targetFolioId String?
   respondedAt   DateTime?
   appliedAt     DateTime?
   createdAt     DateTime    @default(now())
@@ -3923,6 +3927,7 @@ model ReservationDocument {
   category        String      @default("other")
   signatureStatus String      @default("n_a")
   signedAt        DateTime?
+  signedKey       String?
   deadline        DateTime?
   uploadedBy      String?
   createdAt       DateTime    @default(now())
@@ -4392,6 +4397,7 @@ model Preauth {
   currency                   String    @default("ZAR")
   status                     String    @default("open")
   reference                  String    @unique
+  capturedMinor              Int       @default(0)
   authorizationCode          String?
   authorizationTransactionId BigInt?
   captureReference           String?

@@ -141,6 +141,17 @@ filesRouter.post(
           error: { code: 'VALIDATION_ERROR', message: 'File must be non-empty and under 5MB' },
         });
       }
+      // F7-03 G5: the named reservation must belong to this tenant — the id
+      // is caller-supplied and was never checked.
+      const reservation = await prisma.reservation.findFirst({
+        where: { id: String(body.reservationId), tenantId: req.tenantId },
+        select: { id: true },
+      });
+      if (!reservation) {
+        return res.status(404).json({
+          error: { code: 'NOT_FOUND', message: 'Reservation not found in this tenant' },
+        });
+      }
       const ext = String(body.name).split('.').pop()?.toLowerCase() ?? 'bin';
       const key = `documents/${body.reservationId}/${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
       await putFile(key, buf, MIME[ext] ?? 'application/octet-stream');

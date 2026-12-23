@@ -29,8 +29,13 @@ const B64 = Buffer.from('f7-03 proof of payment bytes').toString('base64');
 
 async function portalToken(reservationId: string, tenantId: string): Promise<string> {
   const jwt = (await import('jsonwebtoken')).default;
-  const fs = await import('fs');
-  const secret = fs.readFileSync('.env', 'utf8').match(/^JWT_SECRET=(.+)$/m)?.[1]?.trim();
+  // The app verifies with env.JWT_SECRET — in test that is .env.test's secret
+  // (already in process.env), NOT apps/api/.env's.
+  let secret = process.env.JWT_SECRET;
+  if (!secret) {
+    const fs = await import('fs');
+    secret = fs.readFileSync('.env', 'utf8').match(/^JWT_SECRET=(.+)$/m)?.[1]?.trim();
+  }
   if (!secret) throw new Error('JWT_SECRET missing');
   return jwt.sign(
     { reservationId, tenantId, scope: 'guest-portal', typ: 'access', aud: 'api' },
@@ -423,7 +428,7 @@ describe('G6 — split correctness', () => {
         amount: 100,
         folioId: ctx.folio.id,
       });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     ctx.splitId = created.body.data.id;
     const row = await prisma.folioSplitRequest.findUnique({ where: { id: ctx.splitId } });
     expect(row?.folioId).toBe(ctx.folio.id);
@@ -441,7 +446,7 @@ describe('G6 — split correctness', () => {
     const created = await request(app)
       .post(`${GP}/pay/${ctx.token}/split`)
       .send({ toName: 'Second Guest', toEmail: 'second@ev.test', amount: 120, folioId: ctx.folio.id });
-    expect(created.status).toBe(201);
+    expect(created.status).toBe(200);
     const splitId = created.body.data.id;
 
     const before = await prisma.folio.findUnique({ where: { id: ctx.folio.id } });

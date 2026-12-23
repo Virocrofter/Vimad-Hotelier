@@ -62,6 +62,8 @@ const splitSchema = z
     toPhone: z.string().min(7).max(30).optional(),
     amount: z.number().positive().max(1_000_000),
     note: z.string().max(500).optional(),
+    // F7-03 G6: explicit source folio (validated below against tenant+reservation).
+    folioId: z.string().min(1).optional(),
   })
   .refine((v) => Boolean(v.toEmail || v.toPhone), {
     message: 'An email or phone number is required so the front desk can send the pay link',
@@ -334,7 +336,14 @@ guestPayRouter.post(
     const reservation = await resolveToken(String(req.params.token));
     const input = splitSchema.parse(req.body ?? {});
 
-    const folio = await prisma.folio.findFirst({ where: { reservationId: reservation.id } });
+    const folio = input.folioId
+      ? await prisma.folio.findFirst({
+          where: { id: input.folioId, tenantId: reservation.tenantId, reservationId: reservation.id },
+        })
+      : await prisma.folio.findFirst({ where: { reservationId: reservation.id } });
+    if (input.folioId && !folio) {
+      throw new AppError(404, 'Folio not found on this reservation', 'NOT_FOUND');
+    }
 
     const split = await prisma.folioSplitRequest.create({
       data: {
@@ -439,25 +448,89 @@ guestPayRouter.post(
 
     const updated = await prisma.folioSplitRequest.update({
       where: { id: split.id },
-      data: { status, respondedAt: new Date() },
+      data: {
+        status,
+        respondedAt: new Date(),
+        // F7-03 G6: a decline carries its reason, persisted on the row.
+        ...(input.action === 'decline' && input.note ? { declineReason: input.note } : {}),
+      },
     });
 
     let payUrl: string | null = null;
     if (input.action === 'accept') {
-      // §8.8: acceptance creates a CONSTRAINED payment intent for the
-      // allocation; verified success credits the inviter's folio and marks
-      // the split paid. A front-desk task is the FALLBACK when automatic
-      // setup is impossible — never the default successful path.
-      const folio = split.folioId
+      // F7-03 G6: settle a TRUE second-folio split — the agreed amount moves
+      // off the source folio onto a dedicated split folio, atomically. The
+      // payer's hosted intent then targets the SPLIT folio, never the
+      // inviter's.
+      const amount = Number(split.amount);
+      const sourceFolio = split.folioId
         ? await prisma.folio.findFirst({
             where: { id: split.folioId, tenantId: reservation.tenantId },
           })
         : await prisma.folio.findFirst({ where: { reservationId: reservation.id } });
-      const balanceMajor = folio ? Number(folio.balance) : 0;
+
+      // The split can only move what the source folio actually bears — an
+      // over-balance accept stays a front-desk fallback (P79 S2 semantics).
+      if (sourceFolio && amount > 0 && amount <= Number(sourceFolio.balance) + 0.005) {
+        const secondFolio = await prisma.$transaction(async (tx) => {
+          const second = await tx.folio.create({
+            data: {
+              tenantId: reservation.tenantId,
+              reservationId: reservation.id,
+              status: 'open',
+              totalCharges: amount,
+              totalPayments: 0,
+              balance: amount,
+            },
+          });
+          await tx.folioItem.create({
+            data: {
+              folioId: second.id,
+              type: 'service',
+              description: `Split accepted — ${split.toName} (${reservation.confirmationNumber})`,
+              amount,
+              quantity: 1,
+              postedAt: new Date(),
+              consumedAt: new Date(),
+            },
+          });
+          await tx.folioItem.create({
+            data: {
+              folioId: sourceFolio.id,
+              type: 'adjustment',
+              description: `Split transferred to folio ${second.id} — ${split.toName}`,
+              amount: -amount,
+              quantity: 1,
+              postedAt: new Date(),
+              consumedAt: new Date(),
+            },
+          });
+          await tx.folio.update({
+            where: { id: sourceFolio.id },
+            data: { balance: { decrement: amount } },
+          });
+          await tx.folioSplitRequest.update({
+            where: { id: split.id },
+            data: { appliedAt: new Date(), targetFolioId: second.id },
+          });
+          return second;
+        });
+        split.targetFolioId = secondFolio.id;
+      }
+
+      // §8.8 (F7-03 G6): the intent targets the SPLIT folio created above —
+      // the payer settles the second folio, never the inviter's. A front-desk
+      // task is the FALLBACK when automatic setup is impossible.
+      const targetFolio = split.targetFolioId
+        ? await prisma.folio.findFirst({
+            where: { id: split.targetFolioId, tenantId: reservation.tenantId },
+          })
+        : null;
+      const balanceMajor = targetFolio ? Number(targetFolio.balance) : 0;
       const amountMinor = Math.round(Number(split.amount) * 100);
 
       let automatic = Boolean(
-        folio && amountMinor > 0 && Number(split.amount) <= balanceMajor + 0.005
+        targetFolio && amountMinor > 0 && Number(split.amount) <= balanceMajor + 0.005
       );
       if (automatic) {
         try {
@@ -484,7 +557,7 @@ guestPayRouter.post(
                 type: 'balance_charge',
                 source: 'split_settlement',
                 reservationId: reservation.id,
-                folioId: folio!.id,
+                folioId: targetFolio!.id,
                 splitRequestId: split.id,
               },
             });
@@ -494,7 +567,7 @@ guestPayRouter.post(
                 propertyId: reservation.propertyId,
                 reservationId: reservation.id,
                 guestId: reservation.guestId,
-                folioId: folio!.id,
+                folioId: targetFolio!.id,
                 reference,
                 amountMinor,
                 currency: env.PAYSTACK_CURRENCY,

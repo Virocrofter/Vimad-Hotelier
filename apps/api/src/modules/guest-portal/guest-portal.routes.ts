@@ -18,6 +18,7 @@ import {
   checkInSchema,
   serviceRequestSchema,
 } from './guest-portal.service.js';
+import { listStayHolds, signDocument, uploadPaymentProof } from './guest-stay-actions.js';
 
 extendZodWithOpenApi(z);
 
@@ -427,6 +428,66 @@ guestPortalRouter.patch(
         (req.validatedBody as { preferences: Record<string, string> }).preferences
       );
       res.json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/* ─── F7-03 G1: guest proof-of-payment upload (token-is-capability) ─── */
+guestPortalRouter.post(
+  '/stay/:token/payment-proofs',
+  validateBody(
+    z.object({
+      contentBase64: z.string().min(1),
+      fileName: z.string().max(200).optional(),
+      amount: z.number().positive(),
+      reference: z.string().max(120).optional(),
+    })
+  ),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await uploadPaymentProof(
+        String(req.params.token),
+        req.validatedBody as {
+          contentBase64: string;
+          fileName?: string;
+          amount: number;
+          reference?: string;
+        }
+      );
+      res.status(201).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/* ─── F7-03 G3: the stay's preauth holds projection ─── */
+guestPortalRouter.get(
+  '/stay/:token/holds',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await listStayHolds(String(req.params.token));
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/* ─── F7-03 G5: scoped ReservationDocument signature ─── */
+guestPortalRouter.post(
+  '/stay/:token/documents/:documentId/sign',
+  validateBody(z.object({ contentBase64: z.string().min(1) })),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await signDocument(
+        String(req.params.token),
+        String(req.params.documentId),
+        req.validatedBody as { contentBase64: string }
+      );
+      res.json({ data });
     } catch (err) {
       next(err);
     }
