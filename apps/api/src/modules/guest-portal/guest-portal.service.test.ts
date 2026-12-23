@@ -21,6 +21,10 @@ vi.mock('../../common/prisma.js', () => ({
       findFirst: vi.fn(),
       update: vi.fn(),
     },
+    property: { findFirst: vi.fn() },
+    reservationRoom: { findFirst: vi.fn() },
+    room: { findFirst: vi.fn() },
+    folio: { findFirst: vi.fn() },
     guestDocument: { create: vi.fn() },
     guestPreference: { upsert: vi.fn() },
     housekeepingTask: { create: vi.fn() },
@@ -47,6 +51,12 @@ import {
 } from './guest-portal.service.js';
 
 const mockReservation = prisma.reservation as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const mockProperty = prisma.property as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const mockFolio = prisma.folio as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const mockReservationRoom = prisma.reservationRoom as unknown as Record<
+  string,
+  ReturnType<typeof vi.fn>
+>;
 const mockPreference = prisma.guestPreference as unknown as Record<
   string,
   ReturnType<typeof vi.fn>
@@ -98,6 +108,19 @@ function reservationRecord(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+// F7-01: getStayDetails reads the property business date/timezone via a
+// dedicated property row; default stubs keep the phase machine deterministic.
+function stubPhaseInputs() {
+  mockProperty.findFirst.mockResolvedValue({
+    currentBusinessDate: new Date('2026-09-11T00:00:00Z'),
+    timezone: 'Africa/Johannesburg',
+    checkInTime: '14:00',
+    checkOutTime: '10:00',
+  });
+  mockFolio.findFirst.mockResolvedValue({ balance: 0 });
+  mockReservationRoom.findFirst.mockResolvedValue(null);
+}
 
 describe('lookupReservation', () => {
   it('returns found:false with an empty payload for unknown confirmation numbers', async () => {
@@ -278,6 +301,7 @@ describe('getStayDetails', () => {
   });
 
   it('returns stay details with the assigned room', async () => {
+    stubPhaseInputs();
     mockReservation.findFirst.mockResolvedValue(reservationRecord({ status: 'checked_in' }));
 
     const details = await getStayDetails(portalToken());
@@ -293,6 +317,7 @@ describe('getStayDetails', () => {
   });
 
   it('reports Unassigned and no digital key when no room is assigned', async () => {
+    stubPhaseInputs();
     mockReservation.findFirst.mockResolvedValue(
       reservationRecord({ status: 'confirmed', stays: [] })
     );

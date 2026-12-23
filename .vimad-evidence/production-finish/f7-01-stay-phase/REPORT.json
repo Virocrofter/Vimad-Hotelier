@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-23T08:26:00.429Z",
+  "businessDate": null,
+  "results": [
+    {
+      "id": "E0-staff-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E1-phase-block",
+      "pass": true,
+      "detail": "phase=pre_arrival bd=2026-11-27 tz=Africa/Johannesburg balanceMinor=56700 (base 56700) room=104 legacy-ok=true"
+    },
+    {
+      "id": "E2-checkin-id-capture",
+      "pass": true,
+      "detail": "check-in 200"
+    },
+    {
+      "id": "E3-business-date-authority",
+      "pass": true,
+      "detail": "phase=in_house on bd=2026-11-27 while server date=2026-12-23 (departure 2026-11-28)"
+    },
+    {
+      "id": "E4-charge-to-room",
+      "pass": true,
+      "detail": "charge 200"
+    },
+    {
+      "id": "E5-balance-and-banner-agreement",
+      "pass": true,
+      "detail": "balanceMinor=71700 (base 56700 + 15000) banner.state=in_house agree=true"
+    },
+    {
+      "id": "E6-checkin-b",
+      "pass": true,
+      "detail": "check-in B 200"
+    },
+    {
+      "id": "E7-departure-zero-balance",
+      "pass": true,
+      "detail": "phase=departure balanceMinor=0 label=\"Check out\""
+    },
+    {
+      "id": "E8-cancelled-d2",
+      "pass": true,
+      "detail": "status=cancelled phase=pre_arrival"
+    }
+  ]
+}
