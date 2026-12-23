@@ -91,6 +91,20 @@ export default function StockPage() {
         >
           <RefreshCw className="mr-1 inline h-3.5 w-3.5" /> Refresh
         </button>
+        <div className="flex gap-2">
+          <a
+            href="/app/stock/counts"
+            className="rounded-md border border-border px-3 py-1.5 text-xs text-text-secondary hover:text-text-primary"
+          >
+            Count sheets
+          </a>
+          <a
+            href="/app/stock/purchasing"
+            className="rounded-md border border-border px-3 py-1.5 text-xs text-text-secondary hover:text-text-primary"
+          >
+            Purchasing
+          </a>
+        </div>
       </div>
 
       <div className="flex gap-1 rounded-lg border border-border p-0.5 w-fit">

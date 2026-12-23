@@ -4,7 +4,7 @@
     "inlineStyle": 719,
     "orderStyle": 0,
     "framerMotion": 0,
-    "jsx": 331,
+    "jsx": 333,
     "moneyToFixed": 9
   },
   "perFile": {
@@ -2480,7 +2480,23 @@
       "jsx": 1,
       "moneyToFixed": 0
     },
+    "apps/web/src/app/app/stock/counts/page.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
     "apps/web/src/app/app/stock/page.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
+    "apps/web/src/app/app/stock/purchasing/page.jsx": {
       "hex": 0,
       "inlineStyle": 0,
       "orderStyle": 0,
@@ -5145,5 +5161,5 @@
       "moneyToFixed": 0
     }
   },
-  "updatedAt": "2026-12-23T18:33:18.636Z"
+  "updatedAt": "2026-12-23T22:48:07.719Z"
 }
