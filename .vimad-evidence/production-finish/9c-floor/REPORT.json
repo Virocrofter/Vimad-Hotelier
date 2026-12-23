@@ -1,0 +1,45 @@
+{
+  "generatedAt": "2026-12-23T18:37:52.758Z",
+  "results": [
+    {
+      "id": "E0-staff-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E1-grid-backfill",
+      "pass": true,
+      "detail": "tables=2 firstX=0"
+    },
+    {
+      "id": "E2-web-floor-renders",
+      "pass": true,
+      "detail": "operations ← housekeeping tasks room status food & beverage floor plan till kitchen display stock & recipes night audit logbook demo downtown hotel nov 28, 2026"
+    },
+    {
+      "id": "E3-seat-walkin-atomic",
+      "pass": true,
+      "detail": "seat=200 replay=409"
+    },
+    {
+      "id": "E4-web-shows-seated",
+      "pass": true,
+      "detail": "recipes night audit logbook demo downtown hotel nov 28, 2026 operations food & beverage search… ⌘k 2 v staff platform degradation in progress — slo breach: stan"
+    },
+    {
+      "id": "E5-booking-seated",
+      "pass": true,
+      "detail": "booking=201 seat=200"
+    },
+    {
+      "id": "E6-waitlist-promote",
+      "pass": true,
+      "detail": "entry=201 promote=200"
+    },
+    {
+      "id": "E7-no-show",
+      "pass": true,
+      "detail": "ns=200"
+    }
+  ]
+}
