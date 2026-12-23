@@ -179,7 +179,7 @@ export default function BillingPage() {
     () =>
       items.map((it) => {
         const payment = isPaymentItem(it.type);
-        const amt = Math.abs(Number(it.amount) || 0);
+        const amt = Math.abs(Number(it.amountMinor ?? 0) / 100);
         return {
           id: it.id,
           date: (it.postedAt || '').slice(0, 10),
@@ -212,7 +212,7 @@ export default function BillingPage() {
   const totalPayments = currentTransactions.reduce((s, t) => s + t.payment, 0);
   const currentBalance = runningBalance.length
     ? runningBalance[runningBalance.length - 1].balance
-    : Number(folio?.balance) || 0;
+    : Number(folio?.balanceMinor ?? 0) / 100; // F9-01: minor crosses the boundary
 
   const reloadDetail = async () => {
     if (!activeFolio) return;
@@ -1191,10 +1191,10 @@ function ShiftCloseModal({ onClose, items, folios }) {
   const todayItems = (items || []).filter((it) => (it.postedAt || '').slice(0, 10) === today);
   const systemCash = todayItems
     .filter((it) => String(it.type).toLowerCase() === 'cash')
-    .reduce((s, it) => s + Math.abs(Number(it.amount) || 0), 0);
+    .reduce((s, it) => s + Math.abs(Number(it.amountMinor ?? 0) / 100), 0);
   const systemCard = todayItems
     .filter((it) => ['card', 'bank_transfer'].includes(String(it.type).toLowerCase()))
-    .reduce((s, it) => s + Math.abs(Number(it.amount) || 0), 0);
+    .reduce((s, it) => s + Math.abs(Number(it.amountMinor ?? 0) / 100), 0);
   const systemTotal = systemCash + systemCard;
 
   const cashDiff = (parseFloat(cashCount) || 0) - systemCash;

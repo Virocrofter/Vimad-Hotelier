@@ -51,8 +51,8 @@ export default function FolioOverview() {
   }, [load]);
 
   const currency = stats?.property?.currency || 'ZAR';
-  const outstanding = folios.reduce((s, f) => s + (Number(f.balance) || 0), 0);
-  const overdue = folios.filter((f) => Number(f.balance) > 0).length;
+  const outstanding = folios.reduce((s, f) => s + (Number(f.balanceMinor ?? 0) / 100 || 0), 0); // F9-01
+  const overdue = folios.filter((f) => Number(f.balanceMinor ?? 0) > 0).length;
 
   return (
     <div className="space-y-4">
@@ -163,18 +163,18 @@ export default function FolioOverview() {
                         : '—'}
                     </td>
                     <td className="px-4 py-2 text-right font-mono text-text-primary">
-                      {fmt(f.totalCharges, currency)}
+                      {fmt(Number(f.totalChargesMinor ?? 0) / 100, currency)}
                     </td>
                     <td className="px-4 py-2 text-right font-mono text-accent">
-                      {fmt(f.totalPayments, currency)}
+                      {fmt(Number(f.totalPaymentsMinor ?? 0) / 100, currency)}
                     </td>
                     <td
                       className={cn(
                         'px-4 py-2 text-right font-mono font-medium',
-                        Number(f.balance) > 0 ? 'text-danger' : 'text-text-primary'
+                        Number(f.balanceMinor ?? 0) > 0 ? 'text-danger' : 'text-text-primary'
                       )}
                     >
-                      {fmt(f.balance, currency)}
+                      {fmt(Number(f.balanceMinor ?? 0) / 100, currency)}
                     </td>
                   </tr>
                 ))
