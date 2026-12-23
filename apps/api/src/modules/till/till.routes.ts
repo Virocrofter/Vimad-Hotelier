@@ -15,6 +15,13 @@ import {
   closeSession,
   listSessions,
   frontDeskSummary,
+  computeShares,
+  settleShare,
+  setMyPin,
+  discountCheck,
+  reopenCheck,
+  transferCheck,
+  guestCard,
 } from './till.service.js';
 
 export const tillRouter = Router();
@@ -73,6 +80,7 @@ tillRouter.post(
           name: z.string().max(80).optional(),
           unitPrice: z.number().min(0).optional(),
           quantity: z.number().int().min(1).max(50).optional(),
+          seat: z.number().int().min(1).max(99).optional(),
         })
         .safeParse(req.body);
       if (!parsed.success) {
@@ -265,3 +273,155 @@ tillRouter.get('/front-desk/summary', requirePermission('ticket', 'read'), async
     next(err);
   }
 });
+
+/* ─── 9A: shares, PIN approvals, guest card ─── */
+tillRouter.get('/checks/:id/shares', requirePermission('ticket', 'read'), async (req, res, next) => {
+  try {
+    const q = req.query as Record<string, string>;
+    const type = q.type === 'equal' ? 'equal' : 'by_seat';
+    const data = await computeShares(
+      req.tenantId,
+      String(req.params.id),
+      type,
+      q.ways ? Number(q.ways) : undefined
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+tillRouter.post(
+  '/checks/:id/shares/:index/settle',
+  requirePermission('ticket', 'update'),
+  async (req, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          payments: z
+            .array(
+              z.object({
+                method: z.enum(['cash', 'card', 'voucher', 'room']),
+                amountMinor: z.number().int().positive(),
+              })
+            )
+            .min(1),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid payments' } });
+        return;
+      }
+      const data = await settleShare(
+        req.tenantId,
+        String(req.params.id),
+        Number(req.params.index),
+        parsed.data.payments,
+        { id: (req as any).auth.user.id, role: (req as any).auth.user.role }
+      );
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+tillRouter.put('/pins/mine', requirePermission('ticket', 'update'), async (req, res, next) => {
+  try {
+    const parsed = z.object({ pin: z.string().min(4).max(64) }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'pin is required' } });
+      return;
+    }
+    await setMyPin(req.tenantId, (req as any).auth.user.id, parsed.data.pin);
+    res.json({ data: { set: true } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const approvalBody = z.object({
+  pin: z.string().min(1).max(64),
+  reason: z.string().min(1).max(300),
+});
+
+tillRouter.post(
+  '/checks/:id/discount',
+  requirePermission('ticket', 'update'),
+  async (req, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          amountMinor: z.number().int().positive(),
+          pin: z.string().min(1).max(64),
+          reason: z.string().min(1).max(300),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: { code: 'VALIDATION_ERROR', message: 'amountMinor + pin + reason' } });
+        return;
+      }
+      const data = await discountCheck(req.tenantId, String(req.params.id), parsed.data, (req as any).auth.user.id);
+      res.json({ data: { ...data, totalCharges: Number(data?.totalCharges), totalComps: Number(data?.totalComps) } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+tillRouter.post('/checks/:id/reopen', requirePermission('ticket', 'update'), async (req, res, next) => {
+  try {
+    const parsed = approvalBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'pin + reason required' } });
+      return;
+    }
+    const data = await reopenCheck(req.tenantId, String(req.params.id), parsed.data, (req as any).auth.user.id);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+tillRouter.post('/checks/:id/transfer', requirePermission('ticket', 'update'), async (req, res, next) => {
+  try {
+    const parsed = approvalBody
+      .extend({ toTableId: z.string().min(1) })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: { code: 'VALIDATION_ERROR', message: 'toTableId + pin + reason required' } });
+      return;
+    }
+    const data = await transferCheck(req.tenantId, String(req.params.id), parsed.data, (req as any).auth.user.id);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+tillRouter.post(
+  '/checks/:id/guest-card',
+  requirePermission('ticket', 'update'),
+  async (req, res, next) => {
+    try {
+      const parsed = z.object({ folioId: z.string().min(1) }).safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: { code: 'VALIDATION_ERROR', message: 'folioId is required' } });
+        return;
+      }
+      const data = await guestCard(req.tenantId, String(req.params.id), parsed.data, {
+        id: (req as any).auth.user.id,
+        role: (req as any).auth.user.role,
+      });
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);

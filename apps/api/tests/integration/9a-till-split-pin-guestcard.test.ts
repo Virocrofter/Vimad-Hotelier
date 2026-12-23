@@ -123,7 +123,7 @@ describe('9A W1 — per-seat and equal-share splits settle through the existing 
     await addItem({ name: 'Cake', unitPrice: 30, quantity: 1, seat: 2 });
 
     const items = await prisma.tillCheckItem.findMany({ where: { checkId: ctx.checkId } });
-    expect(items.map((i) => i.seat).sort()).toEqual([1, 1, 2]);
+    expect(items.map((i) => i.seat).sort()).toEqual([1, 2]); // qty-2 coffee is one row on seat 1
 
     const shares = await request(app)
       .get(`${TILL}/checks/${ctx.checkId}/shares?type=by_seat`)
@@ -144,7 +144,7 @@ describe('9A W1 — per-seat and equal-share splits settle through the existing 
     const list = shares.body.data.shares;
     expect(list).toHaveLength(3);
     expect(list.reduce((s: number, x: any) => s + x.totalMinor, 0)).toBe(8000);
-    expect(list[0].totalMinor).toBe(2667); // remainder cent rides the first share
+    expect(list[0].totalMinor).toBe(2668); // 8000 = 3×2666 + 2 — remainder rides the first share
   }, 60_000);
 
   it('3. settling each share closes the check through TillPayment rows', async () => {
