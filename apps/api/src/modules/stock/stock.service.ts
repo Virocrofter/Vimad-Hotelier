@@ -4,6 +4,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
+import { verifyManagerPin } from '../till/till.service.js';
 
 export async function createItem(
   tenantId: string,
@@ -36,9 +37,10 @@ export async function adjust(
     unitCost?: number;
     note?: string;
     actorId?: string;
-  }
+  },
+  db: Prisma.TransactionClient | typeof prisma = prisma
 ) {
-  const item = await prisma.stockItem.findFirst({ where: { id: itemId, tenantId } });
+  const item = await db.stockItem.findFirst({ where: { id: itemId, tenantId } });
   if (!item) throw new AppError(404, 'Stock item not found', 'NOT_FOUND');
   if (!Number.isFinite(input.quantityDelta) || input.quantityDelta === 0) {
     throw new AppError(400, 'quantityDelta must be a non-zero number', 'VALIDATION_ERROR');
@@ -46,7 +48,7 @@ export async function adjust(
   if (input.kind === 'purchase' && input.quantityDelta < 0) {
     throw new AppError(400, 'Purchases increase stock', 'VALIDATION_ERROR');
   }
-  return prisma.stockMovement.create({
+  return db.stockMovement.create({
     data: {
       tenantId,
       stockItemId: itemId,
@@ -385,4 +387,355 @@ export async function listTransfers(tenantId: string) {
     fromName: byId.get(r.fromItemId) ?? r.fromItemId,
     toName: byId.get(r.toItemId) ?? r.toItemId,
   }));
+}
+
+/* ─── 9D: count sheets + purchasing ───
+ * No second ledger: every quantity change still flows through adjust() as a
+ * stock_movement row. Count sheets freeze an expected on-hand snapshot at
+ * submit and convert variances to adjustment movements at approve (manager
+ * PIN). Purchase orders track supplier orders and post purchase movements on
+ * receive, with a claim-first guard so a line can never be double-received. */
+/* A variance line needs a written reason when it exceeds the larger of
+ * 5 units or 10% of the expected quantity (see docs/amendment-2 manifest). */
+export const VARIANCE_REASON_THRESHOLD_UNITS = 5;
+export const VARIANCE_REASON_THRESHOLD_RATIO = 0.1;
+
+async function assertProperty(tenantId: string, propertyId: string) {
+  const p = await prisma.property.findFirst({ where: { id: propertyId, tenantId } });
+  if (!p) throw new AppError(404, 'Property not found', 'NOT_FOUND');
+  return p;
+}
+
+async function assertItems(tenantId: string, stockItemIds: string[]) {
+  const items = await prisma.stockItem.findMany({
+    where: { id: { in: stockItemIds }, tenantId },
+  });
+  if (items.length !== new Set(stockItemIds).size) {
+    throw new AppError(400, 'Unknown stock item', 'VALIDATION_ERROR');
+  }
+}
+
+function isUniqueViolation(err: unknown) {
+  return typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002';
+}
+
+/* ─── count sheets ─── */
+export async function createCountSheet(
+  tenantId: string,
+  input: {
+    propertyId: string;
+    note?: string;
+    requestId?: string;
+    lines: Array<{ stockItemId: string; countedQty: number }>;
+  },
+  actorId?: string
+) {
+  await assertProperty(tenantId, input.propertyId);
+  if (!input.lines?.length) {
+    throw new AppError(400, 'A count sheet needs at least one line', 'VALIDATION_ERROR');
+  }
+  await assertItems(
+    tenantId,
+    input.lines.map((l) => l.stockItemId)
+  );
+  try {
+    return await prisma.stockCountSheet.create({
+      data: {
+        tenantId,
+        propertyId: input.propertyId,
+        note: input.note ?? null,
+        requestId: input.requestId ?? null,
+        createdById: actorId ?? null,
+        StockCountSheetLine: {
+          create: input.lines.map((l) => ({
+            stockItemId: l.stockItemId,
+            countedQty: new Prisma.Decimal(l.countedQty),
+            expectedQty: new Prisma.Decimal(0),
+            varianceQty: new Prisma.Decimal(0),
+          })),
+        },
+      },
+      include: { StockCountSheetLine: true },
+    });
+  } catch (err) {
+    // Idempotent replay: same client requestId → return the original sheet.
+    if (input.requestId && isUniqueViolation(err)) {
+      const existing = await prisma.stockCountSheet.findFirst({
+        where: { tenantId, requestId: input.requestId },
+        include: { StockCountSheetLine: true },
+      });
+      if (existing) return existing;
+    }
+    throw err;
+  }
+}
+
+export async function listCountSheets(tenantId: string, propertyId?: string) {
+  return prisma.stockCountSheet.findMany({
+    where: { tenantId, ...(propertyId ? { propertyId } : {}) },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+    include: { StockCountSheetLine: true },
+  });
+}
+
+export async function getCountSheet(tenantId: string, id: string) {
+  const sheet = await prisma.stockCountSheet.findFirst({
+    where: { id, tenantId },
+    include: { StockCountSheetLine: true },
+  });
+  if (!sheet) throw new AppError(404, 'Count sheet not found', 'NOT_FOUND');
+  return sheet;
+}
+
+export async function submitCountSheet(tenantId: string, id: string, actorId?: string) {
+  const sheet = await getCountSheet(tenantId, id);
+  if (sheet.status !== 'draft') {
+    throw new AppError(409, 'Only draft count sheets can be submitted', 'INVALID_STATE');
+  }
+  // Freeze expected on-hand from the movement ledger and compute variance.
+  const lines = await Promise.all(
+    sheet.StockCountSheetLine.map(async (l) => {
+      const agg = await prisma.stockMovement.aggregate({
+        where: { stockItemId: l.stockItemId },
+        _sum: { quantityDelta: true },
+      });
+      const expected = Number(agg._sum.quantityDelta ?? 0);
+      const counted = Number(l.countedQty);
+      return { id: l.id, expected, variance: counted - expected };
+    })
+  );
+  return prisma.$transaction(async (tx) => {
+    for (const l of lines) {
+      await tx.stockCountSheetLine.update({
+        where: { id: l.id },
+        data: {
+          expectedQty: new Prisma.Decimal(l.expected),
+          varianceQty: new Prisma.Decimal(l.variance),
+        },
+      });
+    }
+    return tx.stockCountSheet.update({
+      where: { id: sheet.id },
+      data: { status: 'submitted', submittedById: actorId ?? null, submittedAt: new Date() },
+      include: { StockCountSheetLine: true },
+    });
+  });
+}
+
+export async function approveCountSheet(
+  tenantId: string,
+  id: string,
+  input: { pin: string; reason?: string },
+  actorId?: string
+) {
+  const approver = await verifyManagerPin(tenantId, input.pin);
+  const sheet = await getCountSheet(tenantId, id);
+  if (sheet.status !== 'submitted') {
+    throw new AppError(409, 'Only submitted count sheets can be approved', 'INVALID_STATE');
+  }
+  const reasonNeeded = (variance: number, expected: number) =>
+    Math.abs(variance) >
+    Math.max(VARIANCE_REASON_THRESHOLD_UNITS, VARIANCE_REASON_THRESHOLD_RATIO * Math.abs(expected));
+
+  const approved = await prisma.$transaction(async (tx) => {
+    for (const l of sheet.StockCountSheetLine) {
+      const variance = Number(l.varianceQty);
+      if (variance === 0) continue;
+      await adjust(
+        tenantId,
+        l.stockItemId,
+        {
+          kind: 'adjustment',
+          quantityDelta: variance,
+          note: `Count sheet ${sheet.id} variance`,
+          actorId: approver.id,
+        },
+        tx
+      );
+      if (input.reason && reasonNeeded(variance, Number(l.expectedQty))) {
+        await tx.stockCountSheetLine.update({
+          where: { id: l.id },
+          data: { reason: input.reason },
+        });
+      }
+    }
+    return tx.stockCountSheet.update({
+      where: { id: sheet.id },
+      data: { status: 'approved', approvedById: approver.id, approvedAt: new Date() },
+      include: { StockCountSheetLine: true },
+    });
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      tenantId,
+      userId: actorId ?? approver.id,
+      action: 'stock_count_approved',
+      entity: 'stock_count_sheet',
+      entityId: sheet.id,
+      propertyId: sheet.propertyId,
+      metadata: {
+        lines: sheet.StockCountSheetLine.map((l) => ({
+          stockItemId: l.stockItemId,
+          countedQty: Number(l.countedQty),
+          expectedQty: Number(l.expectedQty),
+          varianceQty: Number(l.varianceQty),
+        })),
+        approver: approver.id,
+      },
+    },
+  });
+  return approved;
+}
+
+/* ─── purchase orders ─── */
+export async function createPurchaseOrder(
+  tenantId: string,
+  input: {
+    propertyId: string;
+    supplierName?: string;
+    requestId?: string;
+    lines: Array<{ stockItemId: string; quantity: number; unitCost?: number }>;
+  },
+  actorId?: string
+) {
+  await assertProperty(tenantId, input.propertyId);
+  if (!input.lines?.length) {
+    throw new AppError(400, 'A purchase order needs at least one line', 'VALIDATION_ERROR');
+  }
+  await assertItems(
+    tenantId,
+    input.lines.map((l) => l.stockItemId)
+  );
+  try {
+    return await prisma.stockPurchaseOrder.create({
+      data: {
+        tenantId,
+        propertyId: input.propertyId,
+        supplierName: input.supplierName ?? null,
+        requestId: input.requestId ?? null,
+        createdById: actorId ?? null,
+        StockPurchaseOrderLine: {
+          create: input.lines.map((l) => ({
+            stockItemId: l.stockItemId,
+            quantity: new Prisma.Decimal(l.quantity),
+            unitCost: l.unitCost != null ? new Prisma.Decimal(l.unitCost) : null,
+          })),
+        },
+      },
+      include: { StockPurchaseOrderLine: true },
+    });
+  } catch (err) {
+    if (input.requestId && isUniqueViolation(err)) {
+      const existing = await prisma.stockPurchaseOrder.findFirst({
+        where: { tenantId, requestId: input.requestId },
+        include: { StockPurchaseOrderLine: true },
+      });
+      if (existing) return existing;
+    }
+    throw err;
+  }
+}
+
+export async function listPurchaseOrders(tenantId: string, propertyId?: string) {
+  return prisma.stockPurchaseOrder.findMany({
+    where: { tenantId, ...(propertyId ? { propertyId } : {}) },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+    include: { StockPurchaseOrderLine: true },
+  });
+}
+
+export async function getPurchaseOrder(tenantId: string, id: string) {
+  const order = await prisma.stockPurchaseOrder.findFirst({
+    where: { id, tenantId },
+    include: { StockPurchaseOrderLine: true },
+  });
+  if (!order) throw new AppError(404, 'Purchase order not found', 'NOT_FOUND');
+  return order;
+}
+
+export async function sendPurchaseOrder(tenantId: string, id: string) {
+  const order = await getPurchaseOrder(tenantId, id);
+  if (order.status !== 'draft') {
+    throw new AppError(409, 'Only draft purchase orders can be sent', 'INVALID_STATE');
+  }
+  return prisma.stockPurchaseOrder.update({
+    where: { id: order.id },
+    data: { status: 'sent', sentAt: new Date() },
+    include: { StockPurchaseOrderLine: true },
+  });
+}
+
+export async function receivePurchaseOrder(
+  tenantId: string,
+  id: string,
+  input: { lines: Array<{ lineId: string; quantity: number }> },
+  actorId?: string
+) {
+  const order = await getPurchaseOrder(tenantId, id);
+  if (order.status !== 'sent' && order.status !== 'partially_received') {
+    throw new AppError(409, 'Order is not in a receivable state', 'INVALID_STATE');
+  }
+  const byId = new Map(order.StockPurchaseOrderLine.map((l) => [l.id, l]));
+  for (const l of input.lines) {
+    const line = byId.get(l.lineId);
+    if (!line) throw new AppError(400, 'Unknown order line', 'VALIDATION_ERROR');
+    if (!(l.quantity > 0)) throw new AppError(400, 'quantity must be positive', 'VALIDATION_ERROR');
+  }
+  return prisma.$transaction(async (tx) => {
+    for (const l of input.lines) {
+      const line = byId.get(l.lineId)!;
+      const remaining = Number(line.quantity) - Number(line.receivedQty);
+      if (l.quantity > remaining) {
+        throw new AppError(409, 'Receive exceeds the outstanding order quantity', 'OVER_RECEIVE');
+      }
+      // Claim-first guard: the update only lands when enough is outstanding,
+      // so a concurrent retry can never double-receive the same units.
+      const claimed = await tx.stockPurchaseOrderLine.updateMany({
+        where: {
+          id: line.id,
+          receivedQty: { lte: new Prisma.Decimal(Number(line.quantity) - l.quantity) },
+        },
+        data: { receivedQty: { increment: new Prisma.Decimal(l.quantity) } },
+      });
+      if (claimed.count === 0) {
+        throw new AppError(409, 'Receive exceeds the outstanding order quantity', 'OVER_RECEIVE');
+      }
+      await adjust(
+        tenantId,
+        line.stockItemId,
+        {
+          kind: 'purchase',
+          quantityDelta: l.quantity,
+          unitCost: line.unitCost != null ? Number(line.unitCost) : undefined,
+          note: `Purchase order ${order.id}`,
+          actorId: actorId ?? undefined,
+        },
+        tx
+      );
+    }
+    const fresh = await tx.stockPurchaseOrderLine.findMany({ where: { orderId: order.id } });
+    const all = fresh.every((l) => Number(l.receivedQty) >= Number(l.quantity));
+    const any = fresh.some((l) => Number(l.receivedQty) > 0);
+    const status = all ? 'fully_received' : any ? 'partially_received' : order.status;
+    return tx.stockPurchaseOrder.update({
+      where: { id: order.id },
+      data: { status },
+      include: { StockPurchaseOrderLine: true },
+    });
+  });
+}
+
+export async function cancelPurchaseOrder(tenantId: string, id: string) {
+  const order = await getPurchaseOrder(tenantId, id);
+  if (order.status !== 'draft' && order.status !== 'sent') {
+    throw new AppError(409, 'Only draft or sent orders can be cancelled', 'INVALID_STATE');
+  }
+  return prisma.stockPurchaseOrder.update({
+    where: { id: order.id },
+    data: { status: 'cancelled' },
+    include: { StockPurchaseOrderLine: true },
+  });
 }

@@ -1,0 +1,102 @@
+{
+  "generatedAt": "2026-12-23T22:53:26.173Z",
+  "passed": 19,
+  "total": 19,
+  "results": [
+    {
+      "id": "E0-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E0b-pin-set",
+      "pass": true,
+      "detail": "pins/mine 200"
+    },
+    {
+      "id": "E1-fixtures",
+      "pass": true,
+      "detail": "property+items resolved"
+    },
+    {
+      "id": "E1b-fresh-items",
+      "pass": true,
+      "detail": "fresh items for ledger math"
+    },
+    {
+      "id": "E2-opening-stock",
+      "pass": true,
+      "detail": "adjust 201"
+    },
+    {
+      "id": "E3-count-draft",
+      "pass": true,
+      "detail": "draft 200"
+    },
+    {
+      "id": "E4-count-replay",
+      "pass": true,
+      "detail": "replay returns original 200"
+    },
+    {
+      "id": "E5-submit-freeze",
+      "pass": true,
+      "detail": "expected 50 variance -3"
+    },
+    {
+      "id": "E6-wrong-pin-403",
+      "pass": true,
+      "detail": "wrong pin 403"
+    },
+    {
+      "id": "E7-approve",
+      "pass": true,
+      "detail": "approve 200"
+    },
+    {
+      "id": "E8-variance-posted",
+      "pass": true,
+      "detail": "onHand 50 -> 47"
+    },
+    {
+      "id": "E9-po-draft",
+      "pass": true,
+      "detail": "po draft 200"
+    },
+    {
+      "id": "E10-po-replay",
+      "pass": true,
+      "detail": "po replay returns original 200"
+    },
+    {
+      "id": "E11-po-sent",
+      "pass": true,
+      "detail": "send 200"
+    },
+    {
+      "id": "E12-over-receive-409",
+      "pass": true,
+      "detail": "over-receive 409"
+    },
+    {
+      "id": "E13-partial-receive",
+      "pass": true,
+      "detail": "partial partially_received"
+    },
+    {
+      "id": "E14-fully-received",
+      "pass": true,
+      "detail": "full fully_received"
+    },
+    {
+      "id": "E15-cancel-blocked",
+      "pass": true,
+      "detail": "cancel after full receive 409"
+    },
+    {
+      "id": "E16-ui-pages",
+      "pass": true,
+      "detail": "counts + purchasing pages rendered"
+    }
+  ]
+}
