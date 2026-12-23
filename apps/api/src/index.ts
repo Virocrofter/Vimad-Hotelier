@@ -170,6 +170,7 @@ import { stayBannerRouter } from './modules/guest-portal/stay-banner.routes.js';
 import { fnbPublicRouter } from './modules/fnb/fnb.public.routes.js';
 import { fnbStaffRouter } from './modules/fnb/fnb.staff.routes.js';
 import { fnbTablesRouter } from './modules/fnb/fnb.tables.routes.js';
+import { fnbFloorRouter } from './modules/fnb/fnb.floor.routes.js';
 import { stockRouter } from './modules/stock/stock.routes.js';
 import { automationsRouter } from './modules/automations/automations.routes.js';
 import { contentRouter } from './modules/content/content.routes.js';
@@ -463,6 +464,7 @@ async function bootstrap() {
 
   app.use('/v1/fnb/staff', fnbStaffRouter);
   app.use('/v1/fnb/tables', fnbTablesRouter);
+  app.use('/v1/fnb', fnbFloorRouter);
   app.use('/v1/stock', stockRouter);
   app.use('/v1/automations', automationsRouter);
   app.use('/v1/content', contentRouter);
