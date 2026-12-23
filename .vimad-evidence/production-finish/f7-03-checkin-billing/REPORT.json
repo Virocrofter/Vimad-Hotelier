@@ -1,0 +1,95 @@
+{
+  "generatedAt": "2026-12-23T11:39:36.857Z",
+  "results": [
+    {
+      "id": "E0-staff-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E1-guest-proof-upload",
+      "pass": true,
+      "detail": "upload 201"
+    },
+    {
+      "id": "E2-staff-inbox-sees-proof",
+      "pass": true,
+      "detail": "inbox 200 seen=true"
+    },
+    {
+      "id": "E3-verify-moves-folio-once",
+      "pass": true,
+      "detail": "verify 200 moved=150.00 payments=1"
+    },
+    {
+      "id": "E4-verify-replay-409-no-double-post",
+      "pass": true,
+      "detail": "replay 409 payments=1"
+    },
+    {
+      "id": "E5-createhold-property-proof",
+      "pass": true,
+      "detail": "mismatch 403"
+    },
+    {
+      "id": "E6-createhold-ok",
+      "pass": true,
+      "detail": "hold 201"
+    },
+    {
+      "id": "E7-guest-holds-projection",
+      "pass": true,
+      "detail": "holds 200"
+    },
+    {
+      "id": "E8-bounded-partial-capture",
+      "pass": true,
+      "detail": "CAPTURED_MINOR=20000 STATUS=open status=open audit=1"
+    },
+    {
+      "id": "E9-key-issue-audited",
+      "pass": true,
+      "detail": "issue 201 audit=1"
+    },
+    {
+      "id": "E10-key-return-audited",
+      "pass": true,
+      "detail": "return 200"
+    },
+    {
+      "id": "E11-key-void-audited",
+      "pass": true,
+      "detail": "void 200"
+    },
+    {
+      "id": "E12-document-tenancy-proof",
+      "pass": true,
+      "detail": "foreign 404"
+    },
+    {
+      "id": "E13-scoped-document-sign",
+      "pass": true,
+      "detail": "doc 200 sign 200 audit=1"
+    },
+    {
+      "id": "E14-split-explicit-folio",
+      "pass": true,
+      "detail": "split 200"
+    },
+    {
+      "id": "E15-decline-reason-persisted",
+      "pass": true,
+      "detail": "dec 200"
+    },
+    {
+      "id": "E16-true-second-folio-split",
+      "pass": true,
+      "detail": "accept 200 folios=2"
+    },
+    {
+      "id": "E17-staff-split-inbox",
+      "pass": true,
+      "detail": "inbox 200"
+    }
+  ]
+}
