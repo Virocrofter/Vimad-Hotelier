@@ -14,7 +14,10 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => navMock,
 }));
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StayBanner from './StayBanner';
+
+const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function makeStay(overrides = {}) {
   return {
@@ -61,7 +64,11 @@ function makeStay(overrides = {}) {
 
 function renderHero(stay, offers = []) {
   navMock.mockClear();
-  return render(<StayBanner stay={stay} offers={offers} />);
+  return render(
+    <QueryClientProvider client={qc}>
+      <StayBanner stay={stay} offers={offers} />
+    </QueryClientProvider>
+  );
 }
 
 describe('F7-02 hero on the stay-phase API', () => {
@@ -83,7 +90,8 @@ describe('F7-02 hero on the stay-phase API', () => {
       })
     );
     expect(screen.getByText('Welcome — your room is being prepared')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Your room is being prepared' })).toBeDisabled();
+    const waitBtn = screen.getByRole('button', { name: 'Your room is being prepared' });
+    expect(waitBtn.disabled).toBe(true);
     expect(navMock).not.toHaveBeenCalled();
   });
 
