@@ -12,6 +12,8 @@ datasource db {
 
 model Tenant {
   keyIssuances       KeyIssuance[]
+  fnbReservations    FnBReservation[]
+  fnbWaitlistEntries FnBWaitlistEntry[]
   logbookEntries     LogbookEntry[]
   reservationRooms   ReservationRoom[]
   onboardingProgress OnboardingProgress[]
@@ -214,6 +216,8 @@ model PasswordReset {
 model Property {
   autoDepositDays        Int                  @default(0) // A1-prime: auto-capture deposits N days before arrival (0 = off)
   keyIssuances           KeyIssuance[]
+  fnbReservations    FnBReservation[]
+  fnbWaitlistEntries FnBWaitlistEntry[]
   logbookEntries         LogbookEntry[]
   reservationRooms       ReservationRoom[]
   onboardingProgress     OnboardingProgress[]
@@ -4262,8 +4266,17 @@ model FnBTable {
   seats      Int?
   status     String   @default("free")
   checkId    String?
+  // 9C floor layout metadata (backfilled with a deterministic grid).
+  posX       Int?
+  posY       Int?
+  width      Int?
+  height     Int?
+  rotation   Int      @default(0)
+  zone       String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  fnbReservations FnBReservation[]
 
   @@index([tenantId, propertyId, status])
   @@map("fnb_tables")
@@ -4852,4 +4865,47 @@ model FnBStation {
 
   @@unique([tenantId, propertyId, name])
   @@map("fnb_stations")
+}
+
+model FnBReservation {
+  id         String    @id @default(cuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name       String
+  partySize  Int
+  phone      String?
+  tableId    String?
+  table      FnBTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  startsAt   DateTime
+  endsAt     DateTime?
+  status     String    @default("booked")
+  notes      String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([tenantId, propertyId, status])
+  @@index([tenantId, propertyId, startsAt])
+  @@map("fnb_reservations")
+}
+
+model FnBWaitlistEntry {
+  id            String    @id @default(cuid())
+  tenantId      String
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  propertyId    String
+  property      Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name          String
+  partySize     Int
+  phone         String?
+  quotedMinutes Int?
+  status        String    @default("waiting")
+  bookedAt      DateTime  @default(now())
+  seatedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([tenantId, propertyId, status])
+  @@map("fnb_waitlist_entries")
 }
