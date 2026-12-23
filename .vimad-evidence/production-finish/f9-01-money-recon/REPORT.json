@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-23T13:26:59.131Z",
+  "results": [
+    {
+      "id": "E0-staff-login",
+      "pass": true,
+      "detail": "login 200"
+    },
+    {
+      "id": "E1-charge-minor-boundary",
+      "pass": true,
+      "detail": "charge 200 amountMinor=5500"
+    },
+    {
+      "id": "E2-guest-proof-upload",
+      "pass": true,
+      "detail": "upload 201"
+    },
+    {
+      "id": "E3-proof-inbox-amountMinor",
+      "pass": true,
+      "detail": "proof amountMinor=10550"
+    },
+    {
+      "id": "E4-proof-approval-chokepoint",
+      "pass": true,
+      "detail": "verify 200"
+    },
+    {
+      "id": "E5-approval-created-payment-row",
+      "pass": true,
+      "detail": "{\"amountMinor\":10550,\"postedToFolio\":true,\"type\":\"bank_transfer\"}"
+    },
+    {
+      "id": "E6-tenders-post",
+      "pass": true,
+      "detail": "cash 201 refund 201"
+    },
+    {
+      "id": "E7-folio-boundary-normalised",
+      "pass": true,
+      "detail": "balanceMinor=89450 expected=89450"
+    },
+    {
+      "id": "E8-pay-label-from-balanceMinor",
+      "pass": true,
+      "detail": "Pay R 150,00 & check out"
+    }
+  ]
+}

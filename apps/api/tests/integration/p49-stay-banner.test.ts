@@ -155,7 +155,7 @@ describe('P49 stay banner', () => {
     expect(r.body.data.state).toBe('departure');
     expect(r.body.data.balance).toBe(500);
     expect(r.body.data.cta.action).toBe('express_checkout');
-    expect(r.body.data.cta.label).toContain('500.00');
+    expect(r.body.data.cta.label).toContain('500,00'); // F9-01 shared money format
 
     const bad = await request(app).get('/v1/guest-portal/banner/not-a-token');
     expect(bad.status).toBe(401);

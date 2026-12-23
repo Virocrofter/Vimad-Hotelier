@@ -98,10 +98,10 @@ describe('P43 TOMSA levy', () => {
     const item = await ctx.svc.postCharge(ctx.tenantId, ctx.folioIn.id, {
       type: 'room_charge',
       description: 'Room night',
-      amount: 1000,
+      amount: 100000, // F9-01: R1000.00 in minor units
       quantity: 1,
     });
-    expect(Number(item.amount)).toBe(1000);
+    expect(Number(item.amountMinor)).toBe(100000); // F9-01 minor boundary
     const levy = await prisma.folioItem.findFirst({
       where: { folioId: ctx.folioIn.id, type: 'tomsa_levy' },
     });
@@ -117,13 +117,13 @@ describe('P43 TOMSA levy', () => {
     await ctx.svc.postCharge(ctx.tenantId, ctx.folioIn.id, {
       type: 'service',
       description: 'Spa',
-      amount: 500,
+      amount: 50000,
       quantity: 1,
     });
     await ctx.svc.postCharge(ctx.tenantId, ctx.folioOut.id, {
       type: 'room_charge',
       description: 'Room night',
-      amount: 800,
+      amount: 80000,
       quantity: 1,
     });
     const leviesIn = await prisma.folioItem.count({

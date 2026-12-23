@@ -5,7 +5,6 @@
 import { randomBytes } from 'node:crypto';
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
-import { postPayment } from '../folios/folios.service.js';
 import { logAuditEvent } from '../audit/audit.service.js';
 
 const genCode = () => 'VIM-' + randomBytes(5).toString('hex').toUpperCase();
@@ -132,11 +131,15 @@ export async function redeem(tenantId: string, code: string, folioId: string) {
   }
 
   try {
-    await postPayment(tenantId, folioId, {
-      type: 'payment',
+    // F9-01: voucher redemption is a tender — post through the chokepoint.
+    const { postTenderToFolio } = await import('../payments/payments.service.js');
+    await postTenderToFolio(tenantId, {
+      folioId,
+      tender: 'voucher',
+      amountMinor: Math.round(Number(voucher.amount) * 100),
       description: `Gift voucher ${voucher.code}`,
-      amount: Number(voucher.amount),
-    } as never);
+      reference: voucher.code,
+    });
   } catch (err) {
     await prisma.giftVoucher
       .update({

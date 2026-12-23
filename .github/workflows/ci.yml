@@ -164,6 +164,9 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate --schema apps/api/prisma/schema.prisma
 
+      - name: Build shared package
+        run: npm run build --workspace=@unified-pms/shared
+
       - name: Build API
         run: npm run build --workspace=apps/api
 
@@ -213,6 +216,8 @@ jobs:
         run: cd apps/api && npx prisma db seed
         env:
           DATABASE_URL: postgresql://vimad:vimad_dev_password@localhost:5432/unified_pms
+      - name: Build shared package
+        run: npm run build --workspace=@unified-pms/shared
       - name: Start API
         run: |
           cd apps/api

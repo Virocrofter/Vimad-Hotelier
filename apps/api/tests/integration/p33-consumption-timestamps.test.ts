@@ -54,7 +54,8 @@ describe('P33 consumption-timestamp accounting', () => {
     const item = await svc.postCharge(ctx.t, ctx.folioId, {
       type: 'service',
       description: 'Spa treatment',
-      amount: 500,
+      // F9-01: chargeSchema.amount is integer MINOR units — R500.00 × 2.
+      amount: 50000,
       quantity: 2,
     });
     expect(item.consumedAt).toBeTruthy();

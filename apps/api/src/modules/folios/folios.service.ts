@@ -34,6 +34,29 @@ export const paymentSchema = z.object({
 
 export type FolioCreateInput = z.infer<typeof folioCreateSchema>;
 
+// F9-01: minor units cross the API boundary; major Decimals stay in the
+// ledger. Folio rows and their item lines expose amountMinor fields only.
+function toFolioPublic(folio: any) {
+  if (!folio) return folio;
+  const { balance, totalCharges, totalPayments, items, ...rest } = folio;
+  void balance;
+  void totalCharges;
+  void totalPayments;
+  return {
+    ...rest,
+    balanceMinor: Math.round(Number(folio.balance ?? 0) * 100),
+    totalChargesMinor: Math.round(Number(folio.totalCharges ?? 0) * 100),
+    totalPaymentsMinor: Math.round(Number(folio.totalPayments ?? 0) * 100),
+    items: Array.isArray(items)
+      ? items.map((i: any) => {
+          const { amount, ...irest } = i;
+          void amount;
+          return { ...irest, amountMinor: Math.round(Number(i.amount ?? 0) * 100) };
+        })
+      : items,
+  };
+}
+
 export async function listFolios(
   tenantId: string,
   query: { page: number; pageSize: number; reservationId?: string; status?: string },
@@ -66,7 +89,7 @@ export async function listFolios(
     }),
   ]);
 
-  return paginate(items, total, pagination);
+  return paginate(items.map(toFolioPublic), total, pagination);
 }
 
 export async function getFolio(
@@ -90,7 +113,7 @@ export async function getFolio(
   if (!folio) {
     throw new AppError(404, 'Folio not found', 'NOT_FOUND');
   }
-  return folio;
+  return toFolioPublic(folio);
 }
 
 export async function createFolio(tenantId: string, input: FolioCreateInput) {
@@ -129,7 +152,10 @@ export async function postCharge(
     throw new AppError(409, 'Cannot post charges to a closed folio', 'CONFLICT');
   }
 
-  const amount = input.amount * input.quantity;
+  // F9-01: chargeSchema.amount is INTEGER MINOR UNITS (p88). Convert once,
+  // here, at the Decimal ledger boundary.
+  const amountMinor = input.amount * input.quantity;
+  const amount = amountMinor / 100;
 
   // P43 TOMSA: 1% levy auto-appended to accommodation charges when the
   // property opts in (a levy, not a tax - no VAT interaction).
@@ -146,7 +172,7 @@ export async function postCharge(
         })
       : null;
     const pct = prop?.tomsaLevyPct ? Number(prop.tomsaLevyPct) : 1;
-    if (prop?.tomsaLevyEnabled) levyAmount = Math.round(amount * (pct / 100) * 100) / 100;
+    if (prop?.tomsaLevyEnabled) levyAmount = Math.round(amountMinor * (pct / 100)) / 100;
   }
 
   const ops = [
@@ -210,7 +236,8 @@ export async function postCharge(
       })
     )
     .catch(() => {});
-  return item;
+  // F9-01: minor units cross the API boundary; major stays in the ledger.
+  return { ...item, amountMinor, amount: undefined };
 }
 
 export async function reverseCharge(
@@ -220,7 +247,7 @@ export async function reverseCharge(
   reason: string
 ) {
   const folio = await getFolio(tenantId, folioId);
-  const charge = folio.items.find((i) => i.id === chargeId);
+  const charge = folio.items.find((i: { id: string }) => i.id === chargeId);
 
   if (!charge) {
     throw new AppError(404, 'Charge not found', 'NOT_FOUND');
@@ -250,7 +277,9 @@ export async function reverseCharge(
         folioId,
         type: 'adjustment',
         description: `Reversal: ${charge.description} — ${reason}`,
-        amount: -charge.amount,
+        // getFolio is boundary-normalised (amountMinor); the Decimal column
+        // still stores major.
+        amount: -(charge.amountMinor / 100),
         quantity: 1,
         postedAt: new Date(),
         rebateOfId: chargeId, // P33: corrections are rebates, linked to the immutable original
@@ -259,8 +288,8 @@ export async function reverseCharge(
     await tx.folio.update({
       where: { id: folioId },
       data: {
-        totalCharges: { decrement: charge.amount },
-        balance: { decrement: charge.amount },
+        totalCharges: { decrement: charge.amountMinor / 100 },
+        balance: { decrement: charge.amountMinor / 100 },
       },
     });
     return reversal;
@@ -271,43 +300,29 @@ export async function postPayment(
   tenantId: string,
   folioId: string,
   input: z.infer<typeof paymentSchema>,
-  // F7-03 G2: an optional tx client lets callers (payment-proof verify)
-  // compose the folio posting into a wider transaction. Default unchanged.
+  // F7-03 G2 composed this into a wider transaction; F9-01 keeps that shape
+  // while the posting itself routes through the Payment chokepoint.
   client: Prisma.TransactionClient | PrismaClient = prisma
 ) {
-  const folio = await getFolio(tenantId, folioId, client);
-
-  if (folio.status !== 'open') {
-    throw new AppError(409, 'Cannot post payments to a closed folio', 'CONFLICT');
-  }
-
-  const amount = Math.abs(input.amount);
-  const run = async (c: Prisma.TransactionClient | PrismaClient) => {
-    const item = await c.folioItem.create({
-      data: {
-        consumedAt: new Date(), // P33: consumed_at stamped at posting
-        folioId,
-        type: input.type === 'refund' ? 'refund' : 'payment',
-        description: input.description ?? `${input.type} payment`,
-        amount: input.type === 'refund' ? amount : -amount,
-        quantity: 1,
-        postedAt: input.processedAt ?? new Date(),
-      },
-    });
-    await c.folio.update({
-      where: { id: folioId },
-      data: {
-        totalPayments: input.type === 'refund' ? { decrement: amount } : { increment: amount },
-        balance: input.type === 'refund' ? { increment: amount } : { decrement: amount },
-      },
-    });
-    return item;
-  };
-
-  // Interactive-transaction clients have no nested $transaction — when the
-  // caller hands us a tx, the two writes are already atomic with it.
-  if (client !== prisma) return run(client);
-  return prisma.$transaction(async (tx) => run(tx));
+  // paymentSchema.amount is INTEGER MINOR UNITS (p88 contract). The old raw
+  // Decimal write parked minor numbers in major columns — the 100× bug.
+  const { postTenderToFolio } = await import('../payments/payments.service.js');
+  const tender = (input.type === 'refund' ? 'refund' : input.type) as
+    | 'cash'
+    | 'card'
+    | 'bank_transfer'
+    | 'check'
+    | 'voucher'
+    | 'refund';
+  const { paymentId } = await postTenderToFolio(tenantId, {
+    folioId,
+    tender,
+    amountMinor: input.amount,
+    description: input.description ?? `${input.type} payment`,
+    reference: input.reference,
+    client: client !== prisma ? client : undefined,
+  });
+  return { id: paymentId, type: tender, amountMinor: input.amount };
 }
 
 export async function transferToCityLedger(tenantId: string, folioId: string) {

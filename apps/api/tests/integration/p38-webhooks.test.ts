@@ -221,7 +221,7 @@ describe('P38 developer webhooks (D1+)', () => {
     await folioSvc.postCharge(ctx.folio.tenantId, ctx.folio.id, {
       type: 'service',
       description: 'Webhook leg charge',
-      amount: 250,
+      amount: 25000, // F9-01: integer minor units
       quantity: 1,
     });
     const got = await waitFor(async () => {

@@ -51,15 +51,16 @@ describe.runIf(dbAvailable)('P85 refund sign (D5)', () => {
   }, 90000);
 
   it('S1: refund posts a positive reversal and moves totals the right way', async () => {
+    // F9-01: amounts are integer MINOR units (p88) — R100.00 and R40.00.
     await postPayment(ctx.tenantId, ctx.folioId, {
       type: 'cash',
-      amount: 100,
+      amount: 10000,
       description: 'P85 payment',
       reference: 'P85-PAY-1',
     });
     await postPayment(ctx.tenantId, ctx.folioId, {
       type: 'refund',
-      amount: 40,
+      amount: 4000,
       description: 'P85 refund',
       reference: 'P85-REF-1',
     });
@@ -70,6 +71,8 @@ describe.runIf(dbAvailable)('P85 refund sign (D5)', () => {
       where: { folioId: ctx.folioId, type: 'refund' },
     });
     expect(items).toHaveLength(1);
-    expect(Number(items[0].amount)).toBe(40);
+    // F9-01: the refund sign convention consolidates on the payment-kernel
+    // leg (postRefundToFolio / p3 W2): a negative item, totals decrement.
+    expect(Number(items[0].amount)).toBe(-40);
   }, 60000);
 });

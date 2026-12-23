@@ -2,7 +2,7 @@ import { isDemoTenantId } from '../../common/demo-guard.js';
 /* apps/api/src/modules/payments/payments.service.ts */
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { logger } from '../../common/logger.js';
@@ -78,11 +78,17 @@ const minorToMajor = (minor: number) => Math.round(minor) / 100;
 
 // ─── Folio posting (single writer — service + job both call this) ───
 
-export async function postPaymentToFolio(paymentId: string): Promise<void> {
-  const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+export async function postPaymentToFolio(
+  paymentId: string,
+  // F9-01: an optional tx client lets tenders/proof approvals compose the
+  // posting into a wider transaction (interactive clients have no nested
+  // $transaction — the body runs directly on them).
+  client: Prisma.TransactionClient | PrismaClient = prisma
+): Promise<void> {
+  const payment = await client.payment.findUnique({ where: { id: paymentId } });
   if (!payment || payment.status !== 'success' || payment.postedToFolio) return;
 
-  const folio = await resolveFolio(payment.tenantId, payment.reservationId, payment.folioId);
+  const folio = await resolveFolio(payment.tenantId, payment.reservationId, payment.folioId, client);
   if (!folio) {
     logger.warn({ paymentId }, 'payment success but no folio to post to — skipping');
     return;
@@ -90,7 +96,7 @@ export async function postPaymentToFolio(paymentId: string): Promise<void> {
 
   const amountMajor = new Prisma.Decimal(minorToMajor(payment.amountMinor));
 
-  await prisma.$transaction(async (tx) => {
+  const post = async (tx: Prisma.TransactionClient) => {
     // Atomic idempotency claim: a duplicate/late webhook processed by a
     // concurrent worker can only lose this flip — the loser returns without
     // touching the folio. Same-transaction, so a later failure rolls the
@@ -101,17 +107,21 @@ export async function postPaymentToFolio(paymentId: string): Promise<void> {
     });
     if (claim.count === 0) return;
 
+    // F9-01: desk tenders carry their caller's description (e.g. EFT proof
+    // approvals, voucher redemptions) in metadata.
+    const tenderDescription = (payment.metadata as { description?: string } | null)?.description;
     await tx.folioItem.create({
       data: {
         consumedAt: new Date(), // P33: consumed_at stamped at posting
         folioId: folio.id,
         type: 'payment',
         description:
-          payment.type === 'deposit'
+          tenderDescription ??
+          (payment.type === 'deposit'
             ? `Deposit via Paystack •••• ${payment.cardLast4 ?? ''} (${payment.reference})`
             : payment.type === 'no_show_fee'
               ? `No-show fee via Paystack (${payment.reference})`
-              : `Card payment via Paystack •••• ${payment.cardLast4 ?? ''} (${payment.reference})`,
+              : `Card payment via Paystack •••• ${payment.cardLast4 ?? ''} (${payment.reference})`),
         amount: amountMajor,
         quantity: 1,
       },
@@ -143,7 +153,10 @@ export async function postPaymentToFolio(paymentId: string): Promise<void> {
       { paymentId, folioId: folio.id, balance: updated.balance.toString() },
       'payment posted to folio'
     );
-  });
+  };
+
+  if (client !== prisma) await post(client);
+  else await prisma.$transaction(post);
 
   // [A3] guest receipt — one trigger point for every flow that posts a
   // successful payment (desk card payments, saved-card charges, VCC captures,
@@ -195,14 +208,15 @@ export async function postRefundToFolio(paymentId: string, refundMinor: number):
 async function resolveFolio(
   tenantId: string,
   reservationId: string | null,
-  folioId: string | null
+  folioId: string | null,
+  client: Prisma.TransactionClient | PrismaClient = prisma
 ) {
   if (folioId) {
-    return prisma.folio.findFirst({ where: { id: folioId, tenantId } });
+    return client.folio.findFirst({ where: { id: folioId, tenantId } });
   }
   if (!reservationId) return null;
 
-  const existing = await prisma.folio.findFirst({
+  const existing = await client.folio.findFirst({
     where: { reservationId },
     orderBy: { createdAt: 'asc' },
   });
@@ -814,4 +828,91 @@ export async function deactivatePaymentMethod(tenantId: string, methodId: string
     where: { id: methodId },
     data: { isActive: false },
   });
+}
+
+/* ─── F9-01: the tender chokepoint ───
+ * Every non-gateway tender (cash/card/bank_transfer/check/voucher) and desk
+ * refund posts to the folio EXACTLY here: a Payment row plus the single
+ * posting path (postPaymentToFolio). No caller writes folio payment items
+ * directly anymore. amountMinor is integer minor units end to end; the only
+ * major-unit values live in the Decimal ledger columns. */
+export const DESK_TENDERS = ['cash', 'card', 'bank_transfer', 'check', 'voucher', 'refund'] as const;
+export type DeskTender = (typeof DESK_TENDERS)[number];
+
+export async function postTenderToFolio(
+  tenantId: string,
+  opts: {
+    folioId: string;
+    tender: DeskTender;
+    amountMinor: number;
+    description: string;
+    reference?: string;
+    reservationId?: string | null;
+    // Compose into a caller's transaction (payment-proof verify, vouchers).
+    client?: Prisma.TransactionClient;
+  }
+): Promise<{ paymentId: string }> {
+  if (!Number.isInteger(opts.amountMinor) || opts.amountMinor <= 0) {
+    throw new AppError(400, 'amountMinor must be a positive integer', 'VALIDATION_ERROR');
+  }
+  const run = async (tx: Prisma.TransactionClient): Promise<string> => {
+    const folio = await tx.folio.findFirst({ where: { id: opts.folioId, tenantId } });
+    if (!folio) throw new AppError(404, 'Folio not found', 'NOT_FOUND');
+    if (folio.status !== 'open') {
+      throw new AppError(409, 'Cannot post payments to a closed folio', 'CONFLICT');
+    }
+
+    // The Payment.reference is OUR internal unique; a payer reference (EFT
+    // ref, voucher code) is metadata — payer strings are not globally unique.
+    const reference = `TND-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+    const payment = await tx.payment.create({
+      data: {
+        tenantId,
+        folioId: folio.id,
+        reservationId: opts.reservationId ?? folio.reservationId,
+        reference,
+        amountMinor: opts.amountMinor,
+        currency: 'ZAR',
+        type: opts.tender,
+        status: 'success',
+        postedToFolio: false,
+        metadata: {
+          source: 'desk_tender',
+          description: opts.description,
+          ...(opts.reference ? { payerReference: opts.reference } : {}),
+        },
+      } as never,
+    });
+
+    if (opts.tender === 'refund') {
+      // Mirror postRefundToFolio's sign convention: negative item, balance up.
+      const amountMajor = new Prisma.Decimal(minorToMajor(opts.amountMinor));
+      await tx.folioItem.create({
+        data: {
+          consumedAt: new Date(),
+          folioId: folio.id,
+          type: 'refund',
+          description: opts.description,
+          amount: amountMajor.negated(),
+          quantity: 1,
+        },
+      });
+      await tx.folio.update({
+        where: { id: folio.id },
+        data: {
+          totalPayments: { decrement: amountMajor },
+          balance: { increment: amountMajor },
+        },
+      });
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: { postedToFolio: true, postedAt: new Date() },
+      });
+    } else {
+      await postPaymentToFolio(payment.id, tx);
+    }
+    return payment.id;
+  };
+  if (opts.client) return { paymentId: await run(opts.client) };
+  return { paymentId: await prisma.$transaction(run) };
 }
