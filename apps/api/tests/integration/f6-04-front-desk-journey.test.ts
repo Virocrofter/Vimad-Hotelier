@@ -284,7 +284,7 @@ describe('F6-04 acceptance journey — one canonical reservation', () => {
     const pay = await request(app)
       .post(`${FOLIOS}/${ctx.folio.id}/payments`)
       .set(H(agent.token))
-      .send({ type: 'cash', amount: 3550 });
+      .send({ type: 'cash', amount: 355000 }); // F9-01: integer minor units
     expect(pay.status, JSON.stringify(pay.body)).toBe(201);
 
     folio = await prisma.folio.findUnique({ where: { id: ctx.folio.id } });
@@ -308,18 +308,20 @@ describe('F6-04 acceptance journey — one canonical reservation', () => {
     const r = await request(app).get(`${FOLIOS}/${ctx.folio.id}`).set(H(agent.token));
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const folio = r.body.data;
-    expect(Number(folio.balance)).toBe(0);
+    expect(folio.balanceMinor).toBe(0); // F9-01: minor-only boundary
     const items = folio.items ?? [];
     const charge = items.find((i: any) => i.description?.includes('Spa — F6-04'));
     expect(charge).toBeTruthy();
-    expect(Number(charge.amount)).toBe(550);
+    expect(charge.amountMinor).toBe(55000);
     // Default tender description keeps the payment attributable for the
     // cash-and-card summary.
     const payment = items.find(
       (i: any) => i.type === 'payment' && i.description === 'cash payment'
     );
     expect(payment).toBeTruthy();
-    expect(Number(payment.amount)).toBe(-3550);
+    // F9-01 kernel convention: payment items are positive lines (totals
+    // increment, balance decrements) — refunds are the negative lines.
+    expect(payment.amountMinor).toBe(355000);
   }, 60_000);
 
   it('9. modify on a terminal status is rejected (M04 lifecycle guard)', async () => {
@@ -501,7 +503,7 @@ describe('F6-04 double-submit safety', () => {
 
     const folio = await prisma.folio.findFirst({ where: { reservationId: resId } });
     const pKey = `f604-pay-${Date.now()}`;
-    const pBody = { type: 'cash', amount: 1000 };
+    const pBody = { type: 'cash', amount: 100000 }; // F9-01: minor units
     const p1 = await request(app).post(`${FOLIOS}/${folio.id}/payments`).set(H(agent.token)).set('Idempotency-Key', pKey).send(pBody);
     expect(p1.status, JSON.stringify(p1.body)).toBe(201);
     const p2 = await request(app).post(`${FOLIOS}/${folio.id}/payments`).set(H(agent.token)).set('Idempotency-Key', pKey).send(pBody);

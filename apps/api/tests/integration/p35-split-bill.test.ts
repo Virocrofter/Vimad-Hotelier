@@ -79,13 +79,13 @@ beforeAll(async () => {
   ctx.charge1 = await svc.postCharge(t, ctx.folioA.id, {
     type: 'service',
     description: 'Spa',
-    amount: 500,
+    amount: 50000, // F9-01: integer minor units
     quantity: 1,
   });
   ctx.charge2 = await svc.postCharge(t, ctx.folioA.id, {
     type: 'incidental',
     description: 'Bar',
-    amount: 300,
+    amount: 30000,
     quantity: 1,
   });
   ctx.t = t;

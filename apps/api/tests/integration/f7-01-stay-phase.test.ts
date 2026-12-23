@@ -184,7 +184,7 @@ describe('F7-01 stay phase API', () => {
     const r = await stay(ctx.resDue);
     expect(r.body.data.phase).toBe('departure');
     expect(r.body.data.balanceMinor).toBe(50055);
-    expect(r.body.data.primaryAction.label).toContain('500.55');
+    expect(r.body.data.primaryAction.label).toContain('500,55'); // F9-01 shared money format
     expect(r.body.data.primaryAction.action).toBe('express_checkout');
     console.log('T5 OK');
   }, 60000);

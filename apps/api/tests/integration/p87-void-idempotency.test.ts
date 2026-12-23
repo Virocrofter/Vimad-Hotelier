@@ -56,7 +56,7 @@ describe.runIf(dbAvailable)('P87 void idempotency (D6)', () => {
     const charge = await postCharge(ctx.tenantId, ctx.folioId, {
       type: 'incidental',
       description: 'P87 minibar',
-      amount: 100,
+      amount: 10000, // F9-01: integer minor units
       quantity: 1,
     });
     const reversal = await reverseCharge(ctx.tenantId, ctx.folioId, charge.id, 'guest dispute');

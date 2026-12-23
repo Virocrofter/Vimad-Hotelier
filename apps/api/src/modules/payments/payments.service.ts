@@ -862,8 +862,9 @@ export async function postTenderToFolio(
       throw new AppError(409, 'Cannot post payments to a closed folio', 'CONFLICT');
     }
 
-    const reference =
-      opts.reference ?? `TND-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+    // The Payment.reference is OUR internal unique; a payer reference (EFT
+    // ref, voucher code) is metadata — payer strings are not globally unique.
+    const reference = `TND-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     const payment = await tx.payment.create({
       data: {
         tenantId,
@@ -875,7 +876,11 @@ export async function postTenderToFolio(
         type: opts.tender,
         status: 'success',
         postedToFolio: false,
-        metadata: { source: 'desk_tender', description: opts.description },
+        metadata: {
+          source: 'desk_tender',
+          description: opts.description,
+          ...(opts.reference ? { payerReference: opts.reference } : {}),
+        },
       } as never,
     });
 

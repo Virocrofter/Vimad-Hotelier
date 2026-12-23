@@ -315,7 +315,8 @@ describe('P94 Global Create contracts', () => {
       note: 'Two sparkling waters',
     });
     expect(r.status).toBe(200);
-    expect(Number(r.body.data.amount)).toBe(246.9);
+    // F9-01: major never crosses the boundary; amountMinor is canonical.
+    expect(r.body.data.amount).toBeUndefined();
     expect(r.body.data.amountMinor).toBe(24690);
     expect(r.body.data.currency).toBe('ZAR');
     expect(r.body.data.quantity).toBe(2);
