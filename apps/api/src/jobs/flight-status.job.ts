@@ -22,7 +22,7 @@ export async function scanFlightStatuses(): Promise<void> {
         lte: new Date(Date.now() + 36 * 3600_000),
       },
     },
-    select: { id: true, flightNumber: true, metadata: true },
+    select: { id: true, tenantId: true, flightNumber: true, metadata: true },
     take: 200,
   });
 
@@ -37,7 +37,7 @@ export async function scanFlightStatuses(): Promise<void> {
         result.status === 'delayed' &&
         result.delayMinutes >= env.FLIGHT_DELAY_THRESHOLD_MINUTES
       ) {
-        await applyFlightAdjustment(item.id, result.delayMinutes, result.status, result.source);
+        await applyFlightAdjustment(item.tenantId, item.id, result.delayMinutes, result.status, result.source);
       } else {
         const m = (item.metadata ?? {}) as Record<string, unknown>;
         await prisma.conciergeItem.update({

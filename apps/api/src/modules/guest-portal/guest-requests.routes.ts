@@ -13,6 +13,7 @@ import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { validateBody } from '../../common/validate.js';
 import { resolveToken } from './guest-portal.service.js';
+import { assertStayRequestsOpen } from './guest-stay-actions.js';
 import { createGuestTicket } from '../tickets/tickets.service.js';
 
 export const guestRequestsRouter = Router();
@@ -23,6 +24,8 @@ const CONCIERGE_REQUEST_TYPES = [
   'restaurant_booking',
   'activity_booking',
   'special_request',
+  // F7-04: arrival pickups are the one request creatable pre-arrival.
+  'airport_pickup',
 ];
 
 const submitSchema = z.object({
@@ -152,9 +155,33 @@ guestRequestsRouter.get(
             ? null
             : await prisma.conciergeItem.findFirst({
                 where: { id: c.canonicalId, tenantId: c.tenantId },
-                select: { status: true, type: true },
+                select: {
+                  status: true,
+                  type: true,
+                  scheduledAt: true,
+                  tripStatus: true,
+                  flightNumber: true,
+                  metadata: true,
+                },
               });
           status = hk?.status ?? ci?.status ?? 'unknown';
+          if (ci) {
+            // F7-04 C-2: scoped trip/flight metadata for the guest UI.
+            const flight = (ci.metadata ?? {}) as { flight?: Record<string, unknown> };
+            items.push({
+              id: c.canonicalId,
+              kind: c.kind,
+              type: c.type ?? undefined,
+              title: c.title,
+              status,
+              scheduledAt: ci.scheduledAt,
+              tripStatus: ci.tripStatus,
+              flightNumber: ci.flightNumber,
+              flight: flight.flight ?? null,
+              createdAt: c.createdAt,
+            });
+            continue;
+          }
         }
         items.push({
           id: c.canonicalId,
@@ -173,16 +200,31 @@ guestRequestsRouter.get(
         where: { tenantId: reservation.tenantId, reservationId: reservation.id },
         orderBy: { createdAt: 'desc' },
         take: 50,
-        select: { id: true, type: true, title: true, status: true, createdAt: true },
+        select: {
+          id: true,
+          type: true,
+          title: true,
+          status: true,
+          scheduledAt: true,
+          tripStatus: true,
+          flightNumber: true,
+          metadata: true,
+          createdAt: true,
+        },
       });
       for (const li of legacyItems) {
         if (claimed.has(li.id)) continue;
+        const flight = (li.metadata ?? {}) as { flight?: Record<string, unknown> };
         items.push({
           id: li.id,
           kind: 'concierge',
           type: li.type,
           title: li.title,
           status: li.status,
+          scheduledAt: li.scheduledAt,
+          tripStatus: li.tripStatus,
+          flightNumber: li.flightNumber,
+          flight: flight.flight ?? null,
           createdAt: li.createdAt,
         });
       }
@@ -197,12 +239,14 @@ guestRequestsRouter.get(
       });
       for (const o of orders) {
         if (claimed.has(o.id)) continue;
+        const lines = await prisma.guestOrderItem.findMany({ where: { orderId: o.id } });
         items.push({
           id: o.id,
           kind: 'order',
           title: 'Room service order',
           status: o.status,
           total: Number(o.total),
+          items: lines.map((i) => ({ ...i, unitPrice: Number(i.unitPrice) })),
           createdAt: o.createdAt,
         });
       }
@@ -222,6 +266,8 @@ guestRequestsRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const reservation = await resolveToken(String(req.params.token));
+      // F7-04 C-3: one phase rule for in-stay request creation.
+      await assertStayRequestsOpen(reservation, req.validatedBody as { kind: string; type?: string });
       const input = req.validatedBody as z.infer<typeof submitSchema>;
 
       if (input.clientMutationId) {

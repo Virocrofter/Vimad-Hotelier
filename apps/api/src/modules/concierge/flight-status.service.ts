@@ -68,13 +68,15 @@ export async function checkFlightStatus(flightNumber: string): Promise<FlightChe
 
 /* ─── Adjustment (shared by job + simulation route) ─── */
 export async function applyFlightAdjustment(
+  tenantId: string,
   itemId: string,
   delayMinutes: number,
   status: FlightStatus,
   source: string
 ): Promise<FlightAdjustmentResult> {
-  const item = await prisma.conciergeItem.findUnique({
-    where: { id: itemId },
+  // F7-04 C-1: tenant-scoped load — a bare itemId must never cross tenants.
+  const item = await prisma.conciergeItem.findFirst({
+    where: { id: itemId, tenantId },
     include: {
       guest: { select: { firstName: true, lastName: true, phone: true } },
       property: { select: { name: true } },
@@ -202,9 +204,9 @@ export async function applyFlightAdjustment(
 }
 
 /* ─── Read-back for the status route + gate ─── */
-export async function getFlightInfo(itemId: string) {
-  const item = await prisma.conciergeItem.findUnique({
-    where: { id: itemId },
+export async function getFlightInfo(tenantId: string, itemId: string) {
+  const item = await prisma.conciergeItem.findFirst({
+    where: { id: itemId, tenantId },
     select: { id: true, scheduledAt: true, flightNumber: true, metadata: true },
   });
   if (!item) return null;
