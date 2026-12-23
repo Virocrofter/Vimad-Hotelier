@@ -6,6 +6,7 @@ import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { logger } from '../../common/logger.js';
 import { env } from '../../common/env.js';
+import { deriveStayPhase, isRoomReady } from './stay-phase.js';
 
 export const verifyIdentitySchema = z.object({
   confirmationNumber: z.string(),
@@ -292,28 +293,97 @@ export async function getStayDetails(token: string) {
   const reservation = await resolveToken(token);
   const room = reservation.stays[0]?.room;
 
+  // F7-01: shared phase machine on the property business date (D1).
+  // resolveToken's property include is a narrow select — the phase fields
+  // come from a dedicated property read (same pattern as getStayBanner).
+  const propertyRow = await prisma.property.findFirst({
+    where: { id: reservation.propertyId },
+    select: { currentBusinessDate: true, timezone: true, checkInTime: true, checkOutTime: true },
+  });
+  const property = reservation.property;
+
+  const bridge = await (prisma as any).reservationRoom?.findFirst({
+    where: { reservationId: reservation.id },
+  });
+  const bridgeRoom = bridge?.roomId
+    ? await prisma.room.findFirst({
+        where: { id: bridge.roomId },
+        select: { number: true, housekeepingStatus: true },
+      })
+    : null;
+  const displayRoom = room ?? bridgeRoom;
+  const roomReady = bridgeRoom ? isRoomReady(bridgeRoom.housekeepingStatus) : false;
+
+  const folio = await prisma.folio.findFirst({
+    where: { reservationId: reservation.id },
+    select: { balance: true },
+  });
+  const balance = folio ? Number(folio.balance) : Number(reservation.balance ?? 0);
+  const balanceMinor = Math.round(balance * 100);
+
+  const businessDate = propertyRow?.currentBusinessDate ?? new Date();
+  const { phase, primaryAction } = deriveStayPhase({
+    status: reservation.status,
+    departureDate: reservation.departureDate,
+    roomReady,
+    balanceMinor,
+    businessDate,
+  });
+
+  const arrival = dateOnly(reservation.arrivalDate);
+  const departure = dateOnly(reservation.departureDate);
+
   return {
+    // F7-01 phase block
+    phase,
+    phaseAsOf: new Date().toISOString(),
+    businessDate: dateOnly(businessDate),
+    propertyTimeZone: propertyRow?.timezone ?? 'UTC',
+    primaryAction,
+    digitalKey: {
+      ready: reservation.status === 'checked_in' && Boolean(displayRoom),
+      roomNumber: displayRoom?.number ?? null,
+      activeFrom: arrival,
+      activeUntil: departure,
+    },
+    guest: {
+      firstName: reservation.guest.firstName,
+      lastName: reservation.guest.lastName,
+      name: `${reservation.guest.firstName} ${reservation.guest.lastName}`,
+    },
+    property: {
+      id: property?.id ?? null,
+      name: property?.name ?? null,
+      phone: (property as { phone?: string | null } | null)?.phone ?? null,
+      email: (property as { email?: string | null } | null)?.email ?? null,
+      address: (property as { address?: string | null } | null)?.address ?? null,
+      timezone: propertyRow?.timezone ?? 'UTC',
+      checkInTime: propertyRow?.checkInTime ?? '14:00',
+      checkOutTime: propertyRow?.checkOutTime ?? '10:00',
+    },
+    balanceMinor,
+    // legacy block (unchanged)
     token,
     guestName: `${reservation.guest.lastName}, ${reservation.guest.firstName}`,
-    roomNumber: room?.number ?? 'Unassigned',
-    arrivalDate: dateOnly(reservation.arrivalDate),
-    departureDate: dateOnly(reservation.departureDate),
+    roomNumber: displayRoom?.number ?? 'Unassigned',
+    arrivalDate: arrival,
+    departureDate: departure,
     checkedIn: reservation.status === 'checked_in',
-    digitalKeyReady: reservation.status === 'checked_in' && Boolean(room),
+    digitalKeyReady: reservation.status === 'checked_in' && Boolean(displayRoom),
     status: reservation.status,
     confirmationNumber: reservation.confirmationNumber,
-    propertyName: reservation.property.name,
+    propertyName: property?.name,
     propertyContact: {
-      phone: (reservation.property as { phone?: string | null }).phone ?? null,
-      email: (reservation.property as { email?: string | null }).email ?? null,
-      address: (reservation.property as { address?: string | null }).address ?? null,
+      phone: (property as { phone?: string | null })?.phone ?? null,
+      email: (property as { email?: string | null })?.email ?? null,
+      address: (property as { address?: string | null })?.address ?? null,
     },
     roomTypeName: reservation.roomType?.name ?? null,
     nights: reservation.nights,
     adults: reservation.adults,
     children: reservation.children,
     totalAmount: Number(reservation.totalAmount),
-    balance: Number(reservation.balance),
+    balance,
     currency: 'ZAR',
   };
 }

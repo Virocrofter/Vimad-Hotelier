@@ -73,6 +73,30 @@ const StayDetailsResponseSchema = z
       departureDate: z.string(),
       checkedIn: z.boolean(),
       digitalKeyReady: z.boolean(),
+      // F7-01 phase block
+      phase: z.enum(['pre_arrival', 'arrived_dirty', 'in_house', 'departure']),
+      phaseAsOf: z.string(),
+      businessDate: z.string(),
+      propertyTimeZone: z.string(),
+      primaryAction: z.object({ label: z.string(), action: z.string() }),
+      digitalKey: z.object({
+        ready: z.boolean(),
+        roomNumber: z.string().nullable(),
+        activeFrom: z.string(),
+        activeUntil: z.string(),
+      }),
+      guest: z.object({ firstName: z.string(), lastName: z.string(), name: z.string() }),
+      property: z.object({
+        id: z.string().nullable(),
+        name: z.string().nullable(),
+        phone: z.string().nullable(),
+        email: z.string().nullable(),
+        address: z.string().nullable(),
+        timezone: z.string(),
+        checkInTime: z.string(),
+        checkOutTime: z.string(),
+      }),
+      balanceMinor: z.number().int(),
     }),
   })
   .openapi('StayDetailsResponse');
