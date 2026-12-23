@@ -144,9 +144,12 @@ export async function createFolio(tenantId: string, input: FolioCreateInput) {
 export async function postCharge(
   tenantId: string,
   folioId: string,
-  input: z.infer<typeof chargeSchema>
+  input: z.infer<typeof chargeSchema>,
+  // 9A: the till guest-card composes the charge into its close transaction
+  // (interactive clients have no nested $transaction — ops run on them).
+  client: Prisma.TransactionClient | PrismaClient = prisma
 ) {
-  const folio = await getFolio(tenantId, folioId);
+  const folio = await getFolio(tenantId, folioId, client);
 
   if (folio.status !== 'open') {
     throw new AppError(409, 'Cannot post charges to a closed folio', 'CONFLICT');
@@ -159,24 +162,24 @@ export async function postCharge(
 
   // P43 TOMSA: 1% levy auto-appended to accommodation charges when the
   // property opts in (a levy, not a tax - no VAT interaction).
-  let levyAmount = 0;
+  let levyMinor = 0;
   if (input.type === 'room_charge' && folio.reservationId) {
-    const stayProp = await prisma.reservation.findFirst({
+    const stayProp = await client.reservation.findFirst({
       where: { id: folio.reservationId },
       select: { propertyId: true },
     });
     const prop = stayProp
-      ? await prisma.property.findFirst({
+      ? await client.property.findFirst({
           where: { id: stayProp.propertyId },
           select: { tomsaLevyEnabled: true, tomsaLevyPct: true },
         })
       : null;
     const pct = prop?.tomsaLevyPct ? Number(prop.tomsaLevyPct) : 1;
-    if (prop?.tomsaLevyEnabled) levyAmount = Math.round(amountMinor * (pct / 100)) / 100;
+    if (prop?.tomsaLevyEnabled) levyMinor = Math.round(amountMinor * (pct / 100));
   }
 
-  const ops = [
-    prisma.folioItem.create({
+  const run = async (c: Prisma.TransactionClient | PrismaClient) => {
+    const item = await c.folioItem.create({
       data: {
         consumedAt: new Date(), // P33: consumed_at stamped at posting
         folioId,
@@ -186,44 +189,41 @@ export async function postCharge(
         quantity: input.quantity,
         postedAt: input.postedAt ?? new Date(),
       },
-    }),
-    prisma.folio.update({
+    });
+    await c.folio.update({
       where: { id: folioId },
       data: {
         totalCharges: { increment: amount },
         balance: { increment: amount },
       },
-    }),
-  ];
-  if (levyAmount > 0) {
-    ops.push(
-      prisma.folioItem.create({
+    });
+    if (levyMinor > 0) {
+      const levyMajor = levyMinor / 100;
+      await c.folioItem.create({
         data: {
           consumedAt: new Date(),
           folioId,
           type: 'tomsa_levy',
           description: 'TOMSA 1% Tourism Levy',
-          amount: levyAmount,
+          amount: levyMajor,
           quantity: 1,
           postedAt: input.postedAt ?? new Date(),
         },
-      }),
-      prisma.folio.update({
+      });
+      await c.folio.update({
         where: { id: folioId },
         data: {
-          totalCharges: { increment: levyAmount },
-          balance: { increment: levyAmount },
+          totalCharges: { increment: levyMajor },
+          balance: { increment: levyMajor },
         },
-      })
-    );
-  }
-  const results = await prisma.$transaction(ops);
-  const item = results[0] as {
-    id: string;
-    type: string;
-    amount: unknown;
-    description: string;
+      });
+    }
+    return item;
   };
+
+  let item: { id: string; type: string; amount: unknown; description: string };
+  if (client !== prisma) item = await run(client);
+  else item = await prisma.$transaction(async (tx) => run(tx));
 
   void import('../webhooks/webhooks.service.js')
     .then((m) =>
