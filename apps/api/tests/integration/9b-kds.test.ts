@@ -64,7 +64,7 @@ const status = (id: string, next: string) =>
 
 describe('9B stations + courses on the existing FnBOrder', () => {
   it('1. the default station set seeds lazily and is never hardcoded in flows', async () => {
-    const board = await request(app).get(`${STAFF}/kds/board`).set(H(ctx.staffToken));
+    const board = await request(app).get(`${STAFF}/kds/board?propertyId=${ctx.prop.id}`).set(H(ctx.staffToken));
     expect(board.status, JSON.stringify(board.body)).toBe(200);
     const names = (board.body.data.stations ?? []).map((s: any) => s.name);
     for (const d of ['grill', 'cold', 'hot', 'pass']) expect(names).toContain(d);
@@ -129,14 +129,16 @@ describe('9B stations + courses on the existing FnBOrder', () => {
 
   it('4. illegal jumps are 409 with the allowed set', async () => {
     const o = await orderWith([{ productId: ctx.salad.id, quantity: 1 }]);
-    await status(o, 'preparing');
 
-    const back = await status(o, 'pending');
+    // Fire from a paid order is an enum-valid but illegal jump: the guard
+    // (not the schema) must 409 with the allowed set.
+    const back = await status(o, 'fired');
     expect(back.status).toBe(409);
     expect(back.body?.error?.code).toBe('INVALID_TRANSITION');
     expect(back.body?.error?.details?.allowed).toEqual(
-      expect.arrayContaining(['fired', 'served', 'cancelled'])
+      expect.arrayContaining(['preparing', 'refunded'])
     );
+    await status(o, 'preparing');
 
     await status(o, 'fired');
     const reFire = await request(app).post(`${STAFF}/orders/${o}/fire`).set(H(ctx.staffToken)).send({});
@@ -146,9 +148,15 @@ describe('9B stations + courses on the existing FnBOrder', () => {
     const reServedFire = await status(o, 'fired');
     expect(reServedFire.status).toBe(409);
 
-    const cancelled = await orderWith([{ productId: ctx.salad.id, quantity: 1 }]);
-    await status(cancelled, 'cancelled');
-    const dead = await status(cancelled, 'served');
+    // Cancelled keeps its EXISTING semantics: only pending orders cancel
+    // (a paid order's money is captured — see FLOW).
+    const pendingOrder = await request(app)
+      .post(`${PUBLIC}/orders/${ctx.propCode}`)
+      .send({ items: [{ productId: ctx.salad.id, quantity: 1 }], email: 'k9b@ev.test' });
+    const pendingId = pendingOrder.body.data.orderId;
+    const cancel = await status(pendingId, 'cancelled');
+    expect(cancel.status).toBe(200);
+    const dead = await status(pendingId, 'served');
     expect(dead.status).toBe(409);
     expect(dead.body?.error?.details?.allowed).toEqual([]);
   }, 60_000);
@@ -159,7 +167,7 @@ describe('9B stations + courses on the existing FnBOrder', () => {
     ]);
     await status(o, 'preparing');
 
-    const fresh = await request(app).get(`${STAFF}/kds/board`).set(H(ctx.staffToken));
+    const fresh = await request(app).get(`${STAFF}/kds/board?propertyId=${ctx.prop.id}`).set(H(ctx.staffToken));
     const freshOrder = fresh.body.data.orders.find((x: any) => x.id === o);
     expect(freshOrder.flag).toBe('ok');
     expect(freshOrder.stations).toContain('grill');
@@ -167,23 +175,23 @@ describe('9B stations + courses on the existing FnBOrder', () => {
     // Age the order past the warn (1m) then urgent (2m) thresholds.
     const aged = new Date(Date.now() - 90_000);
     await prisma.fnBOrder.update({ where: { id: o }, data: { preparingAt: aged } });
-    const warn = await request(app).get(`${STAFF}/kds/board`).set(H(ctx.staffToken));
+    const warn = await request(app).get(`${STAFF}/kds/board?propertyId=${ctx.prop.id}`).set(H(ctx.staffToken));
     expect(warn.body.data.orders.find((x: any) => x.id === o).flag).toBe('warn');
 
     await prisma.fnBOrder.update({ where: { id: o }, data: { preparingAt: new Date(Date.now() - 150_000) } });
-    const urgent = await request(app).get(`${STAFF}/kds/board`).set(H(ctx.staffToken));
+    const urgent = await request(app).get(`${STAFF}/kds/board?propertyId=${ctx.prop.id}`).set(H(ctx.staffToken));
     const urgentOrder = urgent.body.data.orders.find((x: any) => x.id === o);
     expect(urgentOrder.flag).toBe('urgent');
     expect(urgentOrder.ageMinutes).toBeGreaterThanOrEqual(2);
 
-    const filtered = await request(app).get(`${STAFF}/kds/board?station=cold`).set(H(ctx.staffToken));
+    const filtered = await request(app).get(`${STAFF}/kds/board?propertyId=${ctx.prop.id}&station=cold`).set(H(ctx.staffToken));
     expect(filtered.body.data.orders.some((x: any) => x.id === o)).toBe(false);
 
     // Bumped/served orders leave the kitchen queue.
     await status(o, 'fired');
     await status(o, 'served');
     await request(app).post(`${STAFF}/orders/${o}/bump`).set(H(ctx.staffToken)).send({});
-    const after = await request(app).get(`${STAFF}/kds/board`).set(H(ctx.staffToken));
+    const after = await request(app).get(`${STAFF}/kds/board?propertyId=${ctx.prop.id}`).set(H(ctx.staffToken));
     expect(after.body.data.orders.some((x: any) => x.id === o)).toBe(false);
   }, 60_000);
 });
