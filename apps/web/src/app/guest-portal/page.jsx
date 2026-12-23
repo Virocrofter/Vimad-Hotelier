@@ -5,6 +5,7 @@ import { Calendar, Clock, MapPin, KeyRound, Loader2, AlertTriangle } from 'lucid
 import { Button } from '@/components/ui/button';
 import { useStayDetails, getGuestToken } from '../../hooks/useGuestPortalData';
 import StayBanner from './StayBanner';
+import ServicesSection from './ServicesSection';
 import { formatDate } from '../../lib/guest-utils';
 
 export default function GuestPortalPage() {
@@ -85,6 +86,8 @@ export default function GuestPortalPage() {
       </div>
 
       <StayBanner stay={stay} />
+
+      <ServicesSection stay={stay} />
 
       {/* Stay Summary */}
       <div className="rounded-lg border border-border p-6">

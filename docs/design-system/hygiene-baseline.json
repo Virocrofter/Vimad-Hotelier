@@ -4,7 +4,7 @@
     "inlineStyle": 719,
     "orderStyle": 0,
     "framerMotion": 0,
-    "jsx": 328,
+    "jsx": 329,
     "moneyToFixed": 9
   },
   "perFile": {
@@ -2680,6 +2680,14 @@
       "jsx": 0,
       "moneyToFixed": 0
     },
+    "apps/web/src/app/guest-portal/ServicesSection.jsx": {
+      "hex": 0,
+      "inlineStyle": 0,
+      "orderStyle": 0,
+      "framerMotion": 0,
+      "jsx": 1,
+      "moneyToFixed": 0
+    },
     "apps/web/src/app/guest-portal/StayBanner.jsx": {
       "hex": 0,
       "inlineStyle": 0,
@@ -5121,5 +5129,5 @@
       "moneyToFixed": 0
     }
   },
-  "updatedAt": "2026-12-23T08:48:02.398Z"
+  "updatedAt": "2026-12-23T12:11:03.592Z"
 }
