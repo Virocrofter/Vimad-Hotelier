@@ -149,3 +149,79 @@ export async function signDocument(
     signedAt: updated.signedAt,
   };
 }
+
+/* ─── F7-04 C-3: the ONE phase rule for in-stay request/order creation ───
+ * Allowed when deriveStayPhase returns in_house, OR pre_arrival for a
+ * concierge pickup-type item (kind concierge + type matching
+ * pickup|transfer|airport). departure / cancelled / no_show always reject.
+ * Blocked creations throw 409 PHASE_BLOCKED carrying {phase, reason}. */
+const PICKUP_TYPE = /pickup|transfer|airport/i;
+
+export async function assertStayRequestsOpen(
+  reservation: {
+    id: string;
+    tenantId: string;
+    propertyId: string;
+    status: string;
+    departureDate: Date;
+  },
+  input: { kind: string; type?: string | null }
+): Promise<void> {
+  const { deriveStayPhase, isRoomReady } = await import('./stay-phase.js');
+  const propertyRow = await prisma.property.findFirst({
+    where: { id: reservation.propertyId },
+    select: { currentBusinessDate: true, timezone: true },
+  });
+  const bridge = await prisma.reservationRoom.findFirst({
+    where: { reservationId: reservation.id },
+  });
+  const bridgeRoom = bridge?.roomId
+    ? await prisma.room.findFirst({
+        where: { id: bridge.roomId },
+        select: { housekeepingStatus: true },
+      })
+    : null;
+  // Readiness also follows an assigned stay's room (fixtures and some flows
+  // hold stays without a bridge row).
+  let stayRoomStatus: string | undefined;
+  if (!bridgeRoom) {
+    const stay = await prisma.reservationStay.findFirst({
+      where: { reservationId: reservation.id },
+      orderBy: { date: 'asc' },
+    });
+    if (stay) {
+      const stayRoom = await prisma.room.findFirst({
+        where: { id: stay.roomId },
+        select: { housekeepingStatus: true },
+      });
+      stayRoomStatus = stayRoom?.housekeepingStatus ?? undefined;
+    }
+  }
+  const folio = await prisma.folio.findFirst({
+    where: { reservationId: reservation.id },
+    select: { balance: true },
+  });
+  const balanceMinor = Math.round(Number(folio?.balance ?? 0) * 100);
+  const businessDate = propertyRow?.currentBusinessDate ?? new Date();
+  const { phase } = deriveStayPhase({
+    status: reservation.status,
+    departureDate: reservation.departureDate,
+    roomReady: isRoomReady(bridgeRoom?.housekeepingStatus ?? stayRoomStatus),
+    balanceMinor,
+    businessDate,
+  });
+
+  const isPickup = input.kind === 'concierge' && PICKUP_TYPE.test(String(input.type ?? ''));
+  if (phase === 'in_house') return;
+  if (phase === 'pre_arrival' && isPickup) return;
+
+  const reason =
+    phase === 'pre_arrival'
+      ? isPickup
+        ? 'Requests open at check-in'
+        : 'Requests open at check-in — only arrival pickups can be booked before then'
+      : phase === 'departure'
+        ? 'Your stay is at departure — contact the front desk for help'
+        : `This stay is ${reservation.status} — requests are not available`;
+  throw new AppError(409, reason, 'PHASE_BLOCKED', { phase, reason });
+}

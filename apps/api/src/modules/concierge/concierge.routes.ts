@@ -163,7 +163,7 @@ conciergeRouter.post(
         return;
       }
       const { itemId, status, delayMinutes } = req.validatedBody as z.infer<typeof simulateSchema>;
-      const result = await applyFlightAdjustment(itemId, delayMinutes, status, 'simulation');
+      const result = await applyFlightAdjustment(tenantOf(req), itemId, delayMinutes, status, 'simulation');
       res.json({ data: result });
     } catch (err) {
       next(err);
@@ -177,7 +177,7 @@ conciergeRouter.get(
   requirePermission('task', 'read'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const info = await getFlightInfo(req.params.itemId);
+      const info = await getFlightInfo(tenantOf(req), String(req.params.itemId));
       if (!info) {
         res.status(404).json({ error: { code: 'NOT_FOUND', message: 'concierge item not found' } });
         return;

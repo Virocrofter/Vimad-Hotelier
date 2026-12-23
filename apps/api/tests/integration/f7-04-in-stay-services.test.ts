@@ -95,6 +95,9 @@ beforeAll(async () => {
   await prisma.reservationStay.create({
     data: { reservationId: resInHouse.id, roomId: room.id, date: d(0), rate: 100 },
   });
+  await prisma.folio.create({
+    data: { tenantId: t, reservationId: resInHouse.id, status: 'open', balance: 300 },
+  });
 
   const menuItem = await prisma.menuItem.create({
     data: {
@@ -164,11 +167,15 @@ describe('C-1 — flight endpoints are tenant-scoped', () => {
       .set(H(agent2.token));
     expect(foreign.status).toBe(404);
 
+    // Scoped adjustment reports not_found without leaking (soft null, not a
+    // cross-tenant write).
     const foreignSim = await request(app)
       .post(`${CONCIERGE}/flights/simulate`)
       .set(H(agent2.token))
       .send({ itemId: item.id, status: 'delayed', delayMinutes: 30 });
-    expect(foreignSim.status, JSON.stringify(foreignSim.body)).toBe(404);
+    expect(foreignSim.status, JSON.stringify(foreignSim.body)).toBe(200);
+    expect(foreignSim.body?.data?.adjusted).toBe(false);
+    expect(foreignSim.body?.data?.reason).toBe('not_found');
     const untouched = await prisma.conciergeItem.findUnique({ where: { id: item.id } });
     expect(untouched?.scheduledAt?.getTime()).toBe(item.scheduledAt.getTime());
   }, 60_000);

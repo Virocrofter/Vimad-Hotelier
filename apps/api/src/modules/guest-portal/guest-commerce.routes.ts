@@ -8,6 +8,7 @@ import { prisma } from '../../common/prisma.js';
 import { AppError } from '../../common/errors.js';
 import { logger } from '../../common/logger.js';
 import { resolveToken } from './guest-portal.service.js';
+import { assertStayRequestsOpen } from './guest-stay-actions.js';
 import { postCharge, reverseCharge } from '../folios/folios.service.js';
 import { sellProduct } from '../upsell/upsell.service.js';
 import { myTimeline } from '../checkin/checkin.service.js';
@@ -99,10 +100,10 @@ guestCommerceRouter.post(
   '/:token/order',
   asyncRoute(async (req, res) => {
     const reservation = await resolveToken(String(req.params.token));
-    if (reservation.status !== 'checked_in') {
-      throw new AppError(409, 'Room service opens at check-in', 'NOT_CHECKED_IN');
-    }
     const input = orderSchema.parse(req.body ?? {});
+    // F7-04 C-3: orders follow the one stay-phase rule (in_house only —
+    // orders are never pickup-type, so pre_arrival stays blocked).
+    await assertStayRequestsOpen(reservation, { kind: 'order' });
 
     const existing = await prisma.guestOrder.findUnique({
       where: { idempotencyKey: input.idempotencyKey },
