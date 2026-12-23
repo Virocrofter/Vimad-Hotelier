@@ -236,6 +236,8 @@ model Property {
   billClosingRule        String               @default("always")
   billClosingWindowHours Int                  @default(12)
   tomsaLevyEnabled       Boolean              @default(false)
+  kdsWarnAfterMinutes    Int                  @default(10)
+  kdsUrgentAfterMinutes  Int                  @default(20)
   tomsaLevyPct           Decimal              @default(1) @db.Decimal(5, 2)
   currentBusinessDate    DateTime             @default(now()) @db.Date
   createdAt              DateTime             @default(now())
@@ -4165,6 +4167,11 @@ model FnBOrder {
   currency      String   @default("ZAR")
   status        String   @default("pending")
   reference     String   @unique
+  preparingAt   DateTime?
+  firedAt       DateTime?
+  servedAt      DateTime?
+  bumpedAt      DateTime?
+  firedCourses  Json?
   paystackId    BigInt?
   email         String?
   tableLabel    String?
@@ -4833,4 +4840,16 @@ model StaffPin {
 
   @@unique([tenantId, userId])
   @@map("staff_pins")
+}
+
+model FnBStation {
+  id         String   @id @default(cuid())
+  tenantId   String
+  propertyId String
+  name       String
+  sort       Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@unique([tenantId, propertyId, name])
+  @@map("fnb_stations")
 }
