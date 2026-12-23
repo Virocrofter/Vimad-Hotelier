@@ -404,9 +404,7 @@ async function payableMinorOf(
 ): Promise<number> {
   const c = await (tx ?? prisma).tillCheck.findFirst({ where: { id: checkId, tenantId } });
   if (!c) throw new AppError(404, 'Check not found', 'NOT_FOUND');
-  return (
-    toMinor(r2(Number(c.totalCharges) - Number(c.totalComps))) - c.discountMinor
-  );
+  return toMinor(r2(Number(c.totalCharges) - Number(c.totalComps))) - c.discountMinor;
 }
 
 export async function computeShares(
@@ -422,7 +420,10 @@ export async function computeShares(
   });
   const outstanding = (await payableMinorOf(tenantId, checkId)) - (await settledMinor(checkId));
 
-  const groups = new Map<number, { items: Array<{ name: string; quantity: number; lineMinor: number }>; totalMinor: number }>();
+  const groups = new Map<
+    number,
+    { items: Array<{ name: string; quantity: number; lineMinor: number }>; totalMinor: number }
+  >();
   const push = (seat: number, item: { name: string; quantity: number; lineMinor: number }) => {
     const g = groups.get(seat) ?? { items: [], totalMinor: 0 };
     g.items.push(item);
@@ -497,7 +498,13 @@ export async function settleShare(
       });
       closed = true;
     }
-    return { checkId, share, settledMinor: expected, remainingMinor: Math.max(0, payable - total), closed };
+    return {
+      checkId,
+      share,
+      settledMinor: expected,
+      remainingMinor: Math.max(0, payable - total),
+      closed,
+    };
   });
 }
 
@@ -511,7 +518,10 @@ async function computeShareMinor(
   });
   const bySeat = new Map<number, number>();
   for (const it of items) {
-    bySeat.set(it.seat, (bySeat.get(it.seat) ?? 0) + toMinor(r2(Number(it.unitPrice) * it.quantity)));
+    bySeat.set(
+      it.seat,
+      (bySeat.get(it.seat) ?? 0) + toMinor(r2(Number(it.unitPrice) * it.quantity))
+    );
   }
   const payable =
     toMinor(
@@ -559,7 +569,7 @@ export async function setMyPin(tenantId: string, userId: string, pin: string) {
   return prisma.staffPin.create({ data: { tenantId, userId, pinHash } });
 }
 
-async function verifyManagerPin(tenantId: string, pin: string) {
+export async function verifyManagerPin(tenantId: string, pin: string) {
   if (!pin) throw new AppError(400, 'A manager PIN is required', 'PIN_REQUIRED');
   const approvers = await prisma.user.findMany({
     where: { tenantId, status: 'active', role: { in: ['owner', 'admin', 'manager'] } },
@@ -568,7 +578,11 @@ async function verifyManagerPin(tenantId: string, pin: string) {
   for (const u of approvers) {
     for (const sp of u.staffPins) {
       if (await bcrypt.compare(pin, sp.pinHash)) {
-        return { id: u.id, name: `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.role, role: u.role };
+        return {
+          id: u.id,
+          name: `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.role,
+          role: u.role,
+        };
       }
     }
   }
@@ -594,7 +608,12 @@ async function auditApproval(
     entityId: checkId,
     propertyId,
     severity: 'medium',
-    metadata: { reason, approverId: approver.id, actor: approver.name, operatorId: operatorId ?? null },
+    metadata: {
+      reason,
+      approverId: approver.id,
+      actor: approver.name,
+      operatorId: operatorId ?? null,
+    },
   });
 }
 
@@ -614,7 +633,15 @@ export async function discountCheck(
     data: { discountMinor: { increment: input.amountMinor } },
   });
   await recompute(checkId);
-  await auditApproval(tenantId, 'till_discount', checkId, check.propertyId, input.reason, approver, operatorId);
+  await auditApproval(
+    tenantId,
+    'till_discount',
+    checkId,
+    check.propertyId,
+    input.reason,
+    approver,
+    operatorId
+  );
   return prisma.tillCheck.findFirst({ where: { id: checkId, tenantId } });
 }
 
@@ -634,7 +661,15 @@ export async function reopenCheck(
     where: { id: checkId },
     data: { status: 'open', closedAt: null },
   });
-  await auditApproval(tenantId, 'till_reopen', checkId, check.propertyId, input.reason, approver, operatorId);
+  await auditApproval(
+    tenantId,
+    'till_reopen',
+    checkId,
+    check.propertyId,
+    input.reason,
+    approver,
+    operatorId
+  );
   return updated;
 }
 
@@ -662,7 +697,15 @@ export async function transferCheck(
     where: { id: to.id },
     data: { checkId, status: 'occupied' },
   });
-  await auditApproval(tenantId, 'till_transfer', checkId, check.propertyId, input.reason, approver, operatorId);
+  await auditApproval(
+    tenantId,
+    'till_transfer',
+    checkId,
+    check.propertyId,
+    input.reason,
+    approver,
+    operatorId
+  );
   return prisma.fnBTable.findFirst({ where: { id: to.id } });
 }
 
